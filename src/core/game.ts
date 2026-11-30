@@ -77,7 +77,7 @@ export class Game {
       el.appendChild(this.canvas)
       this.ownsCanvas = true
     }
-    this.canvas.tabIndex = this.canvas.tabIndex >= 0 ? this.canvas.tabIndex : 0
+    if (!this.canvas.hasAttribute('tabindex')) this.canvas.tabIndex = 0
     if (!this.canvas.hasAttribute('role')) this.canvas.setAttribute('role', 'application')
     if (options.label !== undefined || !this.canvas.hasAttribute('aria-label')) {
       this.canvas.setAttribute('aria-label', options.label ?? 'Game')
