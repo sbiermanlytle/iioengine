@@ -114,10 +114,19 @@ export class Entity {
   /** Adds a child that moves with this entity. Its `pos` is relative to this one. */
   add(child: EntityOptions | Entity): Entity {
     const e = child instanceof Entity ? child : new Entity(child)
+    e.unlink()
     e.parent = this
     this.children.push(e)
     if (this.scene) this.scene.attach(e)
     return e
+  }
+
+  /** @internal Takes the entity out of its parent's children or its scene's top-level list, so it can be added elsewhere. */
+  unlink(): void {
+    const list = this.parent ? this.parent.children : this.scene?.entities
+    const i = list ? list.indexOf(this) : -1
+    if (i >= 0) list!.splice(i, 1)
+    this.parent = null
   }
 
   /** Removes the entity (and its children) at the end of the current update. */

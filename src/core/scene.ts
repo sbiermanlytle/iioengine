@@ -24,7 +24,7 @@ export class Scene {
 
   add(entity: EntityOptions | Entity): Entity {
     const e = entity instanceof Entity ? entity : new Entity(entity)
-    e.parent = null
+    e.unlink()
     this.entities.push(e)
     this.attach(e)
     return e
