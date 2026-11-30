@@ -1,0 +1,323 @@
+# iio Engine 2 — design (2026-11-29)
+
+iio 2 is a new version of iio Engine for 2D games that can be drawn from four camera views:
+top-down, side-scroller, isometric and a 2D racer. It keeps what made iio 1 pleasant (one call to
+start, declarative motion, collisions declared once, good defaults) and replaces the object model
+underneath it. It is not backwards-compatible with iio 1.
+
+Its first user is iio Varia, which generates game art in these views and needs to show that art in a
+playable scene.
+
+## Goals
+
+- One engine, four views. Switching view is one option on `iio.start`; game code does not change
+  for anything except the rules that are specific to a view (gravity, road curves).
+- Keep iio's feel: short, declarative, chainable, sensible defaults.
+- Typed from the start: TypeScript, ES modules, an npm package that a React page can import.
+- Several games on one page, each created and destroyed cleanly.
+- Fast enough for an isometric city with thousands of sprites.
+
+## Non-goals
+
+- 3D. The racer is a pseudo-3D road made of scaled 2D sprites, not a 3D scene.
+- An editor or level-design tool.
+- Compatibility with iio 1 code. iio 1 stays available at the `v1.4.0` tag and in `legacy/`.
+- Rigid-body physics. Box2D-style simulation can be a plugin later; the core has collision
+  detection with simple responses.
+
+## The shape of the API
+
+```ts
+const game = iio.start(canvas, { projection: iio.isometric({ tile: [64, 32] }) })
+
+const car = game.add({
+  sprite: assets.car,                 // what you see
+  collider: { box: [1, 2] },          // what collides, in world units
+  pos: [4, 7],                        // world coordinates; the projection maps them to the screen
+  behaviors: [iio.velocity([0, 2]), iio.fade(0.5)],
+})
+
+game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
+game.camera.follow(car)
+```
+
+What this shows:
+
+- `iio.start` takes a canvas (or a container element) and options, and returns a `Game`.
+- The projection is the only thing that says which view this is. Swap `iio.isometric(...)` for
+  `iio.topDown(...)`, `iio.sideScroller(...)` or `iio.road(...)` and the same entity is drawn in that view.
+- An entity is plain data: what it looks like, what it collides with, where it is, and what it does.
+- Behaviours replace iio 1's `vel`, `acc`, `rVel`, `fade` and `shrink` properties. They are small
+  objects updated with `dt`, so they run at the same speed at any frame rate.
+- Collisions are declared once between tags, as in iio 1 (`app.collision(a, b, fn)`).
+- The camera follows an entity in world space; the projection turns that into screen pixels.
+
+## Core concepts
+
+### Game
+
+```ts
+const game = iio.start(target, {
+  projection,               // required: which view
+  background?: Color,
+  pixelRatio?: number,      // defaults to devicePixelRatio
+  fixedStep?: number,       // seconds per update; default 1/60
+  renderer?: 'canvas' | 'webgl',
+})
+
+game.add(entityOptions): Entity
+game.remove(entity)
+game.collide(tagA, tagB, fn, options?)
+game.camera
+game.input
+game.assets
+game.pause() / game.resume()
+game.destroy()           // stops the loop, removes listeners, frees textures
+```
+
+A `Game` owns its loop, renderer, camera, input and assets. There is no global list of games and no
+listeners on `window` that outlive `destroy()`, so React can mount and unmount games freely.
+
+### World coordinates
+
+Every position is in **world units**, never pixels. The projection decides what a unit is on screen.
+
+- `pos: [x, y]` is the position on the ground plane.
+- `pos: [x, y, z]` adds height above the ground. Top-down and side-scroller ignore `z` for placement
+  but can use it for shadows; isometric lifts the sprite; the racer uses it for hills.
+- Draw order comes from the projection (see below). `layer` overrides it for things like UI and
+  backgrounds.
+
+This is the main break from iio 1, where `pos` was in canvas pixels.
+
+### Projection
+
+```ts
+interface Projection {
+  toScreen(world: Vec3, camera: Camera): Vec2
+  toWorld(screen: Vec2, camera: Camera): Vec3      // for picking: which tile was clicked
+  depth(entity: Entity): number                    // draw order, back to front
+  scale?(world: Vec3, camera: Camera): number      // racer: sprites shrink with distance
+}
+```
+
+| View | Constructor | World → screen | Draw order |
+|---|---|---|---|
+| Top-down | `iio.topDown({ unit: 32 })` | `x·unit, y·unit` | `layer`, then `y` |
+| Side-scroller | `iio.sideScroller({ unit: 32, gravity: 30 })` | `x·unit, −y·unit` (y up) | `layer`, parallax layers back to front |
+| Isometric | `iio.isometric({ tile: [64, 32] })` | `(x−y)·w/2, (x+y)·h/2 − z·h` | `x + y`, then `z` |
+| 2D racer | `iio.road({ segment: 200, lanes: 3 })` | Perspective divide per road segment | Far to near |
+
+A projection can also add rules specific to its view. `sideScroller` supplies gravity to the
+`iio.platformer()` behaviour, and `road` owns the track (curves and hills per segment).
+
+### Entity
+
+```ts
+game.add({
+  pos: [x, y, z?],
+  sprite?: Sprite | Animation | Shape,
+  collider?: { box: [w, h] } | { circle: r } | { poly: Vec2[] },
+  tags?: string[],
+  behaviors?: Behavior[],
+  layer?: number,
+  anchor?: [ax, ay],        // which point of the sprite sits on `pos`; default bottom-centre
+  children?: EntityOptions[],
+  onUpdate?(e: Entity, dt: number): void,
+})
+```
+
+- **Sprite and collider are separate.** In isometric, a building's art is tall but its footprint is
+  a diamond on the ground; in a side-scroller, a character's hitbox is narrower than its art.
+- **Tags** drive collisions and lookups: `game.find('enemy')`.
+- **Children** move with their parent (a turret on a tank).
+- Entities are typed objects, not property bags. Setting an unknown option is a type error.
+
+`Shape` (rect, circle, polygon, line, text) is still a kind of sprite, so iio 1's quick
+geometric drawing keeps working: `sprite: iio.rect([1, 1], 'red')`.
+
+### Behaviours
+
+```ts
+interface Behavior {
+  update(entity: Entity, dt: number): void | 'remove'
+}
+```
+
+Built in:
+
+| Behaviour | Replaces in iio 1 | Notes |
+|---|---|---|
+| `iio.velocity(v)` | `vel` | Units per second |
+| `iio.acceleration(a)` | `acc` | |
+| `iio.spin(radiansPerSecond)` | `rVel` | |
+| `iio.fade(seconds)` | `fade` | Removes the entity at alpha 0 |
+| `iio.shrink(seconds)` | `shrink` | |
+| `iio.bounds(rect, onExit)` | `bounds` | |
+| `iio.platformer({ speed, jump })` | — | Gravity, ground check, jumping; side-scroller |
+| `iio.carHandling({ accel, grip })` | — | Speed, steering, off-road slowdown; racer |
+| `iio.gridMove({ speed })` | — | Tile-to-tile movement; top-down and isometric |
+| `iio.tween(props, seconds, ease)` | — | Animate any number |
+
+A behaviour is a plain object, so games write their own without subclassing anything.
+
+### Collisions
+
+```ts
+game.collide('player', 'wall', fn, { response: 'block' })
+game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
+```
+
+- Detection uses the shape tests from iio 1's `collision.js` (box, circle, polygon, line), with a
+  spatial hash in front so each entity is only tested against its neighbours.
+- `response` is `'none'` (default: just call `fn`), `'block'` (push out of the other collider) or
+  `'slide'` (block, keeping the movement along the surface). Platformers and racers need these.
+- Collisions happen in world space, so they work the same in every view.
+
+### Camera
+
+```ts
+game.camera.follow(entity, { lerp: 0.1, deadzone: [2, 1] })
+game.camera.moveTo([x, y])
+game.camera.zoom = 2
+game.camera.bounds = { min: [0, 0], max: [100, 60] }
+```
+
+The camera lives in world space. The projection uses it to turn world positions into screen
+positions. Zoom, panning and limits work the same in every view.
+
+### Loop
+
+One loop per game, using `requestAnimationFrame` with a fixed update step:
+
+1. Add the elapsed time to an accumulator.
+2. While the accumulator holds at least `fixedStep`: run behaviours, `onUpdate` and collisions with
+   `dt = fixedStep`.
+3. Draw once, interpolating positions between the last two updates.
+
+Nothing else redraws. Unlike iio 1, `add()` and `set()` do not trigger a draw, and entities do not
+run their own loops.
+
+### Rendering
+
+```ts
+interface Renderer {
+  begin(camera: Camera): void
+  drawSprite(sprite: Sprite, screen: Vec2, scale: number, rotation: number, alpha: number): void
+  drawShape(shape: Shape, screen: Vec2, scale: number, rotation: number, alpha: number): void
+  end(): void
+  destroy(): void
+}
+```
+
+- **Canvas 2D** backend first: no dependencies, enough for top-down and side-scroller demos.
+- **WebGL** backend on PixiJS when isometric cities and the racer need it. Game code does not change.
+- Both scale for high-DPI screens.
+
+### Assets
+
+```ts
+const assets = await game.assets.load({
+  car: 'car.png',
+  explosion: { sheet: 'explosion.png', frames: 'explosion.json' },  // Aseprite or TexturePacker
+  engine: 'engine.ogg',
+})
+```
+
+- Promise-based, with progress events.
+- Sprite sheets from Aseprite or TexturePacker JSON, plus iio 1's simple grid-of-frames form.
+- Audio: one `AudioContext` per game, created on the first user input (browsers block it before then).
+
+### Input
+
+```ts
+game.input.isDown('left')
+game.input.on('press', 'jump', fn)
+game.input.map({ jump: ['space', 'w', 'pad:a'], left: ['a', 'arrowleft', 'pad:left'] })
+game.input.pointer.world        // pointer position in world coordinates, via the projection
+```
+
+Pointer events (mouse, touch and pen together), keyboard by `KeyboardEvent.key`, and gamepads. Input
+listeners are attached to the game's element and removed by `destroy()`.
+
+## The four views
+
+### Top-down
+
+Ground tiles plus entities sorted by `y`, so things lower on screen draw in front. `iio.tilemap()`
+draws a grid of tiles from a sprite sheet and gives each tile a collider when it is solid.
+
+### Side-scroller
+
+Gravity comes from the projection. `iio.platformer()` handles running, jumping and landing, using
+`'block'` collisions against tiles tagged `solid`. Background layers scroll at fractions of the
+camera's speed (`parallax: 0.3`).
+
+### Isometric
+
+Tiles are diamonds; `z` lifts sprites for height. Draw order is `x + y`, then `z`, with each entity's
+footprint considered so tall buildings sort correctly against things behind them. `toWorld` turns a
+click into a tile, using the diamond shape rather than the sprite's rectangle. The city builder's
+Canvas 2D renderer (tile caching, depth sorting) is the starting point for this projection.
+
+### 2D racer
+
+`iio.road()` builds a track from segments, each with a curve and a hill amount. Each frame it projects
+the segments from the camera forward, scales roadside sprites and cars by `1 / distance`, and draws far
+to near. World `pos` for things on the road is `[lateral offset, distance along track, height]`.
+`iio.carHandling()` drives the player. A top-down racer is the top-down view plus `carHandling`.
+
+## What carries over from iio 1
+
+| iio 1 | iio 2 |
+|---|---|
+| `iio.Vector`, `iio.Color`, `iio.Gradient` | Ported to TypeScript almost unchanged |
+| `iio.collision` shape tests | Ported, with the known bugs fixed, behind a spatial hash |
+| Shape geometry (`contains`, bounds, vertices) | Ported into `Shape` sprites and colliders |
+| `SpriteMap` frame animation | Becomes `Animation`; also reads Aseprite and TexturePacker JSON |
+| `Grid` | Becomes `iio.tilemap()` |
+| `iio.start`, `add`, collisions declared once, motion as data | Same ideas, new signatures |
+| `iio.loop`, per-object loops, redraw on `add`/`set` | Replaced by the single fixed-step loop |
+| Pixel `pos`, shapes as game objects | Replaced by world coordinates, separate sprite and collider |
+| Argument-guessing `create(...)` | Replaced by typed options |
+| Grunt build, globals | TypeScript, ES modules, Vite |
+
+## Repository layout
+
+```
+legacy/            iio 1.4 source, build and demos, unchanged
+src/
+  core/            Game, Loop, Entity, Camera
+  math/            Vec2, Vec3, Color, Rect
+  projection/      topDown, sideScroller, isometric, road
+  behavior/        velocity, fade, platformer, carHandling, ...
+  collision/       shape tests, spatial hash, responses
+  render/          Renderer interface, canvas, pixi
+  assets/          loader, sprite sheets, audio
+  input/
+  index.ts         the `iio` export
+demos/             one demo per view, plus ports of iio 1 demos
+tests/             Vitest unit tests (math, collision, projections, loop)
+docs/
+```
+
+The npm package name `iiojs` is kept and its major version moves to 2.
+
+## Milestones
+
+1. **Core.** Project setup, math, loop, entities, behaviours, Canvas 2D renderer, top-down projection,
+   camera, input and assets. Port snake and the scroll shooter as demos.
+2. **Collisions.** Shape tests from iio 1, spatial hash and responses, with unit tests.
+3. **Isometric.** Projection, depth sorting, picking, tilemap, and the PixiJS renderer. A small city
+   demo using the city builder's approach.
+4. **Side-scroller.** Gravity, `platformer`, parallax layers. Port the platformer demo.
+5. **2D racer.** `road` projection, track segments, `carHandling`.
+6. **Varia.** Embed in a Kamino page and show Varia's generated assets in each view.
+
+## Open questions
+
+- Should the WebGL (PixiJS) renderer become the only one once it exists, or should Canvas 2D stay for
+  small games with no dependency?
+- How does Varia describe a scene: an iio 2 JSON scene format the engine loads, or code that Kamino
+  writes against the API?
+- Is a top-down racer worth its own projection, or is it always top-down plus `carHandling`?
