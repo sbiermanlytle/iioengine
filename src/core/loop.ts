@@ -56,6 +56,9 @@ export class Loop {
   /** Advances to `nowMs`, running as many fixed updates as fit, then renders. */
   tick(nowMs: number): void {
     const step = this.options.step
+    // A scheduled frame stops catching up once an update stops the loop; a manual tick on a
+    // stopped loop runs all its updates.
+    const wasActive = this.active
     if (this.last === null) {
       this.last = nowMs
       this.render(1)
@@ -65,6 +68,7 @@ export class Loop {
     this.last = nowMs
     let steps = 0
     while (this.accumulator >= step && steps < this.maxSteps) {
+      if (wasActive && !this.active) break
       this.update(step)
       this.accumulator -= step
       steps++
