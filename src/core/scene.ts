@@ -1,0 +1,118 @@
+import { CollisionSystem, type CollideHandler, type CollideOptions } from '../collision/system'
+import { Entity, type EntityOptions } from './entity'
+
+export interface SceneOptions {
+  /** Size of the collision grid's cells in world units. Roughly the size of a typical entity or larger. */
+  readonly cellSize?: number
+}
+
+/**
+ * The entities and rules of a game, without any drawing or browser APIs. `Game` drives a scene;
+ * tests and servers can step one directly.
+ */
+export class Scene {
+  readonly entities: Entity[] = []
+  readonly collisions: CollisionSystem
+  /** Seconds of game time stepped so far. */
+  time = 0
+  private removals: Entity[] = []
+  private readonly listeners = new Set<(dt: number) => void>()
+
+  constructor(options: SceneOptions = {}) {
+    this.collisions = new CollisionSystem(options.cellSize)
+  }
+
+  add(entity: EntityOptions | Entity): Entity {
+    const e = entity instanceof Entity ? entity : new Entity(entity)
+    e.parent = null
+    this.entities.push(e)
+    this.attach(e)
+    return e
+  }
+
+  remove(entity: Entity): void {
+    entity.remove()
+  }
+
+  /** Entities with the tag, including children. */
+  find(tag: string): Entity[] {
+    const out: Entity[] = []
+    this.forEach((e) => {
+      if (!e.removed && e.has(tag)) out.push(e)
+    })
+    return out
+  }
+
+  /** Every entity, parents before their children. */
+  all(): Entity[] {
+    const out: Entity[] = []
+    this.forEach((e) => out.push(e))
+    return out
+  }
+
+  forEach(fn: (entity: Entity) => void): void {
+    const visit = (list: readonly Entity[]) => {
+      for (const e of list) {
+        fn(e)
+        if (e.children.length) visit(e.children)
+      }
+    }
+    visit(this.entities)
+  }
+
+  /** Calls `fn` whenever an entity tagged `a` overlaps one tagged `b`. Returns a function that removes the rule. */
+  collide(a: string, b: string, fn?: CollideHandler, options?: CollideOptions): () => void {
+    return this.collisions.add(a, b, fn, options)
+  }
+
+  /** Calls `fn` at the start of every update. Returns a function that stops it. */
+  onUpdate(fn: (dt: number) => void): () => void {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  /** Advances the game by `dt` seconds: listeners, entity updates, collisions, then removals. */
+  step(dt: number): void {
+    const list = this.all()
+    for (const e of list) e.savePrev()
+    for (const fn of [...this.listeners]) fn(dt)
+    for (const e of list) if (!e.removed) e.update(dt)
+    this.collisions.run(this.all())
+    this.flush()
+    this.time += dt
+  }
+
+  /** Removes every entity. */
+  clear(): void {
+    for (const e of this.entities) e.remove()
+    this.flush()
+  }
+
+  /** @internal */
+  attach(e: Entity): void {
+    e.scene = this
+    if (e.removed) this.removals.push(e)
+    for (const c of e.children) this.attach(c)
+  }
+
+  /** @internal */
+  queueRemoval(e: Entity): void {
+    this.removals.push(e)
+  }
+
+  private flush(): void {
+    const removals = this.removals
+    this.removals = []
+    for (const e of removals) {
+      const list = e.parent ? e.parent.children : this.entities
+      const i = list.indexOf(e)
+      if (i >= 0) list.splice(i, 1)
+      this.detach(e)
+    }
+  }
+
+  private detach(e: Entity): void {
+    e.scene = null
+    for (const c of e.children) this.detach(c)
+  }
+}

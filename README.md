@@ -1,104 +1,84 @@
-[![JS.ORG](https://img.shields.io/badge/js.org-iio-888888.svg?style=flat-square)](http://js.org)
+# iio Engine 2
 
-iio Engine v1.4.1
-=================
+A 2D game engine for the browser that draws the same game from different views: top-down,
+isometric and side-scrolling now, with a 2D racer to come. Written in TypeScript with no runtime
+dependencies.
 
-iio Engine is a javascript library that speeds the creation and deployment of HTML5 Canvas applications. This repo contains all versions iio Engine, and the sourcecode of the accompanying documentation website (iio.js.org)
+> **Alpha.** `2.0.0-alpha` is published under the npm `next` tag. The API will still change.
+> iio Engine 1 is in [`legacy/`](legacy/) and remains `iioengine@1` on npm.
 
-This branch contains the cutting edge version of iio Engine, updated regularly with new features.
+```bash
+npm install iioengine@next
+```
 
-The last stable release was v1.4.0: https://github.com/sbiermanlytle/iioEngine/tree/v1.4.0
+```ts
+import * as iio from 'iioengine'
 
-## links
-Homepage: http://iioengine.com
+const game = iio.start('#game', { projection: iio.isometric({ tile: [64, 32] }) })
 
-Documentation: http://iioengine.com/#api
+const car = game.add({
+  sprite: iio.rect([1, 2], 'tomato'),   // what you see
+  collider: { box: [1, 2] },            // what collides, in world units
+  pos: [4, 7],                          // world coordinates; the projection maps them to the screen
+  tags: ['car'],
+  behaviors: [iio.velocity([0, 2])],
+})
 
-Demos: http://iioengine.com/#demos
+game.collide('car', 'wall', undefined, { response: 'block' })
+game.camera.follow(car)
+```
 
-Tutorials: http://iioinc.com/tutorials
+Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from above.
 
-Twitter: @iioinc
+## Concepts
 
-## loading iio Engine
-To use the library, load the iio Engine build file from a local folder or the iio Engine URL:
+- **World coordinates.** Every position is in world units. `pos: [x, y]` is on the ground and
+  `pos: [x, y, z]` adds height. The projection turns world units into pixels.
+- **Projections.** `iio.topDown({ unit })`, `iio.sideScroller({ unit, gravity })` and
+  `iio.isometric({ tile })` decide where things are drawn, what is in front, and which world
+  point is under the pointer. `game.projection` can be swapped while the game runs.
+- **Entities.** `game.add({...})` takes a sprite, a collider, tags, behaviours, a layer and
+  children, and returns the `Entity`. Sprite and collider are separate.
+- **Behaviours.** `velocity`, `acceleration`, `spin`, `fade`, `shrink`, `bounds` and `tween`.
+  They update with `dt`, so speed does not depend on frame rate. A behaviour is a plain object with
+  `init` and `update`, so writing your own is easy. Entities also have `vel` and `spin` fields and
+  an `onUpdate` callback.
+- **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
+  through a spatial hash. `response: 'block'` pushes the first entity out of the second.
+- **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
+  `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
+  becomes a diamond in isometric.
+- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`.
+- **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
+- **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
+  then `isDown`, `wasPressed` or `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground
+  point under the pointer.
+- **Assets.** `await game.assets.load({ hero: 'hero.png', run: { sheet: 'run.png', grid: { w: 32, h: 32 } }, jump: 'jump.ogg' })`.
+- **Loop.** One fixed-step loop per game, drawing with interpolation. `game.pause()`,
+  `game.resume()` and `game.destroy()`, so games can be mounted and unmounted (in React, for example).
+- **Scene.** `iio.Scene` is the simulation without the browser, for tests and servers.
 
-    <script type="text/javascript" src="http://iioengine.com/iio.js"></script>
+The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 
-iio Engine has a debugging version with extra features:
+## Status
 
-    <script type="text/javascript" src="http://iioengine.com/iio.debug.js"></script>
+Done in this alpha: the core, top-down, isometric (basic depth sorting) and side-scroller
+projections, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
+camera.
 
-## mobile deployment
-iio can run on iOS, Android, and other mobile environments using PhoneGap: http://phonegap.com
+Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer,
+`platformer` and parallax for side-scrollers, and the 2D racer (`iio.road`, `carHandling`).
 
-A demo is provided in the `mobile/phonegap.www` directory. To use the demo, install phonegap using npm.
+## Developing
 
-    npm install -g phonegap@latest
+```bash
+npm install
+npm run dev        # demos at http://localhost:5173/demos/
+npm test
+npm run typecheck
+npm run build
+```
 
-Then create a new phonegap project.
+## License
 
-    phonegap create myApp
-
-Then replace the contents of `myApp/www` with the contents of the `mobile/phonegap.www` directory in this repo.
-
-This is a complete phonegap environment that loads iio applications. You can test it by starting a local phonegap server.
-
-    phonegap serve
-
-You can now see the app in a browser at `localhost:3000` and on your mobile phone by downloading the PhoneGap developer 
-mobile application and signing in with the IP address given in the console logs when the phonegap server is created.
-
-More info is available here: http://docs.phonegap.com/getting-started/4-preview-your-app/cli/
-
-## building Source Files (optional)
-If you would like to edit iio Engine source code files, use Grunt to re-build. Grunt depends on nodejs and npm.
-
-#### installing nodejs and grunt
-If you have brew you can install node easily
-
-    brew install node
-
-Then install the Grunt CLI.
-
-    npm install -g grunt-cli
-
-Install dependencies with npm.
-
-    npm install
-
-You can now run Grunt to build and minify iio Engine
-
-    grunt
-
-Include the debug flag to build the debugging versions
-
-    grunt debug
-
-## license
-
-iio Engine is licensed under the BSD 2-clause Open Source license
-
-Copyright (c) 2018, Sebastian Bierman-Lytle
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without modification, 
-are permitted provided that the following conditions are met:
-
-Redistributions of source code must retain the above copyright notice, this list 
-of conditions and the following disclaimer.
-
-Redistributions in binary form must reproduce the above copyright notice, this
-list of conditions and the following disclaimer in the documentation and/or other 
-materials provided with the distribution.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
-ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED 
-WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. 
-IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, 
-INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT 
-NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, 
-OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, 
-WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) 
-ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE 
-POSSIBILITY OF SUCH DAMAGE.
+BSD 2-Clause. See [LICENSE](LICENSE).

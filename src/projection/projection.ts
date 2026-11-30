@@ -1,0 +1,105 @@
+import type { CameraView } from '../core/camera'
+import { Vec2, Vec3, type XY, type XYZ } from '../math/vec'
+
+/**
+ * Decides how the world looks on screen: where a world position is drawn, which way a click
+ * points back into the world, and what is drawn in front of what.
+ */
+export interface Projection {
+  readonly name: string
+  /** Default sprite anchor for this view: centre for top-down, bottom-centre for isometric. */
+  readonly anchor: readonly [number, number]
+  /** World position to screen position in CSS pixels. */
+  toScreen(p: XYZ, view: CameraView, out?: Vec2): Vec2
+  /** Screen position to the world position on the ground (z = 0). */
+  toWorld(s: XY, view: CameraView, out?: Vec3): Vec3
+  /** Sort key within a layer: higher draws in front. */
+  depth(p: XYZ): number
+  /** Screen pixels per world unit, for sizing sprites and shapes measured in world units. */
+  pixelsPerUnit(view: CameraView): number
+}
+
+export interface TopDownOptions {
+  /** Screen pixels per world unit at zoom 1. */
+  readonly unit?: number
+}
+
+/** Looking straight down. x goes right, y goes down. Things lower on screen draw in front. */
+export function topDown(options: TopDownOptions = {}): Projection {
+  const unit = options.unit ?? 32
+  return {
+    name: 'topDown',
+    anchor: [0.5, 0.5],
+    toScreen(p, v, out = new Vec2()) {
+      const s = unit * v.zoom
+      return out.set((p.x - v.x) * s + v.width / 2, (p.y - v.y) * s + v.height / 2)
+    },
+    toWorld(p, v, out = new Vec3()) {
+      const s = unit * v.zoom
+      return out.set((p.x - v.width / 2) / s + v.x, (p.y - v.height / 2) / s + v.y, 0)
+    },
+    depth: (p) => p.y,
+    pixelsPerUnit: (v) => unit * v.zoom,
+  }
+}
+
+export interface SideScrollerOptions {
+  readonly unit?: number
+  /** Downward acceleration in world units per second², for platformer behaviours. */
+  readonly gravity?: number
+}
+
+export interface SideScrollerProjection extends Projection {
+  readonly gravity: number
+}
+
+/** Seen from the side. x goes right, y goes up. Draw order comes from layers only. */
+export function sideScroller(options: SideScrollerOptions = {}): SideScrollerProjection {
+  const unit = options.unit ?? 32
+  return {
+    name: 'sideScroller',
+    anchor: [0.5, 0.5],
+    gravity: options.gravity ?? 30,
+    toScreen(p, v, out = new Vec2()) {
+      const s = unit * v.zoom
+      return out.set((p.x - v.x) * s + v.width / 2, -(p.y - v.y) * s + v.height / 2)
+    },
+    toWorld(p, v, out = new Vec3()) {
+      const s = unit * v.zoom
+      return out.set((p.x - v.width / 2) / s + v.x, -(p.y - v.height / 2) / s + v.y, 0)
+    },
+    depth: () => 0,
+    pixelsPerUnit: (v) => unit * v.zoom,
+  }
+}
+
+export interface IsometricOptions {
+  /** Width and height in pixels of one ground tile's diamond at zoom 1. */
+  readonly tile?: readonly [number, number]
+}
+
+/**
+ * Isometric (2:1 dimetric by default). World x runs down-right, y runs down-left, and z lifts
+ * things up by one tile height per unit. Things nearer the viewer (higher x + y) draw in front.
+ */
+export function isometric(options: IsometricOptions = {}): Projection {
+  const [tw, th] = options.tile ?? [64, 32]
+  const hw = tw / 2
+  const hh = th / 2
+  return {
+    name: 'isometric',
+    anchor: [0.5, 1],
+    toScreen(p, v, out = new Vec2()) {
+      const sx = (p.x - p.y - (v.x - v.y)) * hw
+      const sy = (p.x + p.y - (v.x + v.y)) * hh - p.z * th
+      return out.set(sx * v.zoom + v.width / 2, sy * v.zoom + v.height / 2)
+    },
+    toWorld(p, v, out = new Vec3()) {
+      const a = (p.x - v.width / 2) / v.zoom / hw + (v.x - v.y)
+      const b = (p.y - v.height / 2) / v.zoom / hh + (v.x + v.y)
+      return out.set((a + b) / 2, (b - a) / 2, 0)
+    },
+    depth: (p) => p.x + p.y + p.z * 1e-3,
+    pixelsPerUnit: (v) => hw * v.zoom,
+  }
+}

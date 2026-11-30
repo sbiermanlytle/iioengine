@@ -1,0 +1,261 @@
+import { Assets } from '../assets/assets'
+import type { CollideHandler, CollideOptions } from '../collision/system'
+import { Input } from '../input/input'
+import type { ColorLike } from '../math/color'
+import { Vec2, Vec3, type XY } from '../math/vec'
+import type { Projection } from '../projection/projection'
+import { CanvasRenderer } from '../render/canvas'
+import type { DrawParams, Renderer } from '../render/renderer'
+import { frameAt, type Shape } from '../sprite'
+import { Camera, type CameraView } from './camera'
+import type { Entity, EntityOptions } from './entity'
+import { Loop } from './loop'
+import { Scene } from './scene'
+
+export interface GameOptions {
+  /** Which view: `iio.topDown()`, `iio.sideScroller()` or `iio.isometric()`. */
+  readonly projection: Projection
+  readonly background?: ColorLike
+  /** Canvas pixels per CSS pixel. Defaults to the screen's. */
+  readonly pixelRatio?: number
+  /** Seconds per update. Defaults to 1/60. */
+  readonly fixedStep?: number
+  /** Collision grid cell size in world units. */
+  readonly cellSize?: number
+  /** Keeps pixel art sharp when scaled. */
+  readonly pixelArt?: boolean
+  /** Create the game without starting its loop; call `resume()` to start. */
+  readonly paused?: boolean
+}
+
+interface DrawItem {
+  readonly entity: Entity
+  readonly world: Vec3
+  readonly depth: number
+}
+
+const CIRCLE_SEGMENTS = 24
+
+/**
+ * One running game: a scene, its loop, camera, input, assets and a canvas to draw on.
+ * Several games can share a page; `destroy()` removes everything a game added.
+ */
+export class Game {
+  readonly canvas: HTMLCanvasElement
+  readonly scene: Scene
+  readonly camera = new Camera()
+  readonly input: Input
+  readonly assets = new Assets()
+  /** Can be swapped while the game runs to change the view. */
+  projection: Projection
+  background: ColorLike | undefined
+  private readonly renderer: Renderer
+  private readonly loop: Loop
+  private readonly resizeObserver: ResizeObserver | null
+  private readonly ownsCanvas: boolean
+  private readonly pixelRatio: number | undefined
+  private destroyed = false
+
+  constructor(target: HTMLCanvasElement | HTMLElement | string, options: GameOptions) {
+    const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target
+    if (!el) throw new Error(`iio: no element matches ${String(target)}`)
+    if (el instanceof HTMLCanvasElement) {
+      this.canvas = el
+      this.ownsCanvas = false
+      // Fix the canvas's CSS size first, so changing its pixel size for the screen's pixel ratio
+      // does not change its size on the page.
+      const r = el.getBoundingClientRect()
+      if (!el.style.width) el.style.width = `${r.width || el.width}px`
+      if (!el.style.height) el.style.height = `${r.height || el.height}px`
+    } else {
+      this.canvas = document.createElement('canvas')
+      this.canvas.style.display = 'block'
+      this.canvas.style.width = '100%'
+      this.canvas.style.height = '100%'
+      el.appendChild(this.canvas)
+      this.ownsCanvas = true
+    }
+    this.canvas.tabIndex = this.canvas.tabIndex >= 0 ? this.canvas.tabIndex : 0
+    this.projection = options.projection
+    this.background = options.background
+    this.pixelRatio = options.pixelRatio
+    this.scene = new Scene(options.cellSize !== undefined ? { cellSize: options.cellSize } : {})
+    this.renderer = new CanvasRenderer(this.canvas, options.pixelArt !== undefined ? { pixelArt: options.pixelArt } : {})
+    this.input = new Input(this.canvas, (s: XY, out: Vec3) => {
+      this.projection.toWorld(s, this.camera.view(1), out)
+    })
+    this.input.onFirstGesture = () => this.assets.unlockAudio()
+    this.loop = new Loop(
+      (dt) => this.step(dt),
+      (alpha) => this.render(alpha),
+      { step: options.fixedStep ?? 1 / 60 },
+    )
+    this.resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.resize())
+    this.resizeObserver?.observe(this.canvas)
+    this.resize()
+    if (!options.paused) this.loop.start()
+  }
+
+  /** Width of the drawing area in CSS pixels. */
+  get width(): number {
+    return this.camera.width
+  }
+
+  get height(): number {
+    return this.camera.height
+  }
+
+  get paused(): boolean {
+    return !this.loop.running
+  }
+
+  add(entity: EntityOptions | Entity): Entity {
+    return this.scene.add(entity)
+  }
+
+  remove(entity: Entity): void {
+    entity.remove()
+  }
+
+  find(tag: string): Entity[] {
+    return this.scene.find(tag)
+  }
+
+  collide(a: string, b: string, fn?: CollideHandler, options?: CollideOptions): () => void {
+    return this.scene.collide(a, b, fn, options)
+  }
+
+  onUpdate(fn: (dt: number) => void): () => void {
+    return this.scene.onUpdate(fn)
+  }
+
+  pause(): void {
+    this.loop.stop()
+  }
+
+  resume(): void {
+    if (!this.destroyed) this.loop.start()
+  }
+
+  /** Stops the game and removes its listeners, and its canvas if iio created it. */
+  destroy(): void {
+    if (this.destroyed) return
+    this.destroyed = true
+    this.loop.stop()
+    this.input.destroy()
+    this.resizeObserver?.disconnect()
+    this.renderer.destroy()
+    this.assets.destroy()
+    if (this.ownsCanvas) this.canvas.remove()
+  }
+
+  /** Runs one fixed update. The loop calls this; call it yourself only on a paused game. */
+  step(dt: number): void {
+    this.input.update()
+    this.camera.savePrev()
+    this.scene.step(dt)
+    this.camera.update()
+    this.input.endStep()
+  }
+
+  /** Draws the scene, `alpha` of the way from the previous update to the latest one. */
+  render(alpha = 1): void {
+    const view = this.camera.view(alpha)
+    const items: DrawItem[] = []
+    this.scene.forEach((entity) => {
+      if (!entity.sprite || entity.removed) return
+      const world = entity.drawPos(alpha)
+      items.push({ entity, world, depth: entity.fixed ? 0 : this.projection.depth(world) })
+    })
+    items.sort(
+      (a, b) =>
+        Number(a.entity.fixed) - Number(b.entity.fixed) ||
+        a.entity.layer - b.entity.layer ||
+        a.depth - b.depth ||
+        a.entity.id - b.entity.id,
+    )
+    this.renderer.begin(this.background)
+    for (const item of items) this.draw(item, view, alpha)
+    this.renderer.end()
+  }
+
+  private draw({ entity, world }: DrawItem, view: CameraView, alpha: number): void {
+    const sprite = entity.sprite
+    if (!sprite || entity.alpha <= 0) return
+    const rotation = entity.drawRotation(alpha)
+    const screen = entity.fixed ? new Vec2(world.x, world.y) : this.projection.toScreen(world, view)
+    const scale = (entity.fixed ? 1 : this.projection.pixelsPerUnit(view)) * entity.scale
+    const zoom = (entity.fixed ? 1 : view.zoom) * entity.scale
+    const anchor = entity.anchor ?? (entity.fixed ? ([0, 0] as const) : this.projection.anchor)
+    const p: DrawParams = { x: screen.x, y: screen.y, scale, rotation, alpha: entity.alpha, anchor }
+
+    if (sprite.kind === 'image' || sprite.kind === 'animation') {
+      const frame = sprite.kind === 'image' ? sprite.frame : frameAt(sprite, entity.animTime)
+      const w = sprite.size ? sprite.size[0] * scale : frame.w * zoom
+      const h = sprite.size ? sprite.size[1] * scale : frame.h * zoom
+      this.renderer.drawFrame(frame, w, h, p)
+      return
+    }
+    if (sprite.kind !== 'text' && sprite.flat && !entity.fixed) {
+      this.drawFlat(sprite, entity, world, rotation, view)
+      return
+    }
+    this.renderer.drawShape(sprite, p)
+  }
+
+  /** Projects each point of a flat shape onto the ground so it takes the view's perspective. */
+  private drawFlat(shape: Exclude<Shape, { kind: 'text' }>, entity: Entity, world: Vec3, rotation: number, view: CameraView): void {
+    let local: (readonly [number, number])[]
+    let closed = true
+    switch (shape.kind) {
+      case 'rect': {
+        const [w, h] = shape.size
+        local = [
+          [-w / 2, -h / 2],
+          [w / 2, -h / 2],
+          [w / 2, h / 2],
+          [-w / 2, h / 2],
+        ]
+        break
+      }
+      case 'circle':
+        local = Array.from({ length: CIRCLE_SEGMENTS }, (_, i) => {
+          const a = (i / CIRCLE_SEGMENTS) * Math.PI * 2
+          return [Math.cos(a) * shape.radius, Math.sin(a) * shape.radius] as const
+        })
+        break
+      case 'poly':
+        local = [...shape.points]
+        break
+      case 'line':
+        local = [shape.from, shape.to]
+        closed = false
+        break
+    }
+    const c = Math.cos(rotation)
+    const s = Math.sin(rotation)
+    const k = entity.scale
+    const point = new Vec3()
+    const points = local.map(([x, y]) => {
+      point.set(world.x + (x * c - y * s) * k, world.y + (x * s + y * c) * k, world.z)
+      return this.projection.toScreen(point, view)
+    })
+    this.renderer.drawPath(points, closed, shape, entity.alpha)
+  }
+
+  private resize(): void {
+    const r = this.canvas.getBoundingClientRect()
+    const width = r.width || this.canvas.width
+    const height = r.height || this.canvas.height
+    const ratio = this.pixelRatio ?? (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1)
+    this.renderer.resize(width, height, ratio)
+    this.camera.width = width
+    this.camera.height = height
+    if (!this.destroyed) this.render(1)
+  }
+}
+
+/** Creates a game on a canvas, a container element (iio adds a canvas) or a CSS selector, and starts it. */
+export function start(target: HTMLCanvasElement | HTMLElement | string, options: GameOptions): Game {
+  return new Game(target, options)
+}

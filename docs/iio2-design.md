@@ -121,7 +121,7 @@ game.add({
   tags?: string[],
   behaviors?: Behavior[],
   layer?: number,
-  anchor?: [ax, ay],        // which point of the sprite sits on `pos`; default bottom-centre
+  anchor?: [ax, ay],        // which point of the sprite sits on `pos`; default set by the projection: centre for top-down and side-scroller, bottom-centre for isometric
   children?: EntityOptions[],
   onUpdate?(e: Entity, dt: number): void,
 })
@@ -301,7 +301,7 @@ tests/             Vitest unit tests (math, collision, projections, loop)
 docs/
 ```
 
-The npm package name `iiojs` is kept and its major version moves to 2.
+The npm package is `iioengine` (iio 1 is `iioengine@1`). iio 2 is published as `2.0.0-alpha.*` under the `next` tag until it is stable.
 
 ## Milestones
 

@@ -1,0 +1,203 @@
+import { Vec3, type XY } from '../math/vec'
+
+/** Standard gamepad button names, in the browser's standard mapping order. */
+const PAD_BUTTONS = [
+  'pad:a',
+  'pad:b',
+  'pad:x',
+  'pad:y',
+  'pad:lb',
+  'pad:rb',
+  'pad:lt',
+  'pad:rt',
+  'pad:select',
+  'pad:start',
+  'pad:ls',
+  'pad:rs',
+  'pad:up',
+  'pad:down',
+  'pad:left',
+  'pad:right',
+] as const
+
+const STICK_THRESHOLD = 0.5
+
+/** Key name iio uses for a keyboard event: `KeyboardEvent.key` in lower case, with `space` for ' '. */
+export function keyName(e: Pick<KeyboardEvent, 'key'>): string {
+  return e.key === ' ' ? 'space' : e.key.toLowerCase()
+}
+
+export interface Pointer {
+  /** CSS pixels from the canvas's top-left corner. */
+  x: number
+  y: number
+  /** The point on the ground under the pointer. */
+  readonly world: Vec3
+  down: boolean
+}
+
+export type InputEvent = 'press' | 'release'
+
+/**
+ * Keyboard, pointer and gamepad input, read once per update. Names are keys (`a`, `arrowleft`,
+ * `space`), `pointer` for the primary pointer button, `pad:*` for gamepad buttons and stick
+ * directions, or action names set up with `map()`.
+ */
+export class Input {
+  readonly pointer: Pointer = { x: 0, y: 0, world: new Vec3(), down: false }
+  /** Called once, on the first key or pointer press. Browsers only allow audio after one. */
+  onFirstGesture: (() => void) | null = null
+  private readonly down = new Set<string>()
+  private padDown = new Set<string>()
+  private readonly pressed = new Set<string>()
+  private readonly released = new Set<string>()
+  private readonly bindings = new Map<string, readonly string[]>()
+  private readonly handlers: Record<InputEvent, Map<string, Set<() => void>>> = { press: new Map(), release: new Map() }
+  private readonly cleanup: (() => void)[] = []
+  private gestured = false
+
+  constructor(
+    private readonly element: HTMLElement,
+    private readonly toWorld: (screen: XY, out: Vec3) => void,
+  ) {
+    this.listen(window, 'keydown', (e) => {
+      const key = keyName(e)
+      if (this.isBound(key)) e.preventDefault()
+      if (!e.repeat) this.press(key)
+      this.gesture()
+    })
+    this.listen(window, 'keyup', (e) => this.release(keyName(e)))
+    this.listen(window, 'blur', () => {
+      for (const k of [...this.down]) this.release(k)
+    })
+    this.listen(element, 'pointerdown', (e) => {
+      this.movePointer(e)
+      this.pointer.down = true
+      this.press('pointer')
+      element.setPointerCapture?.(e.pointerId)
+      this.gesture()
+    })
+    this.listen(element, 'pointermove', (e) => this.movePointer(e))
+    const up = (e: PointerEvent) => {
+      this.movePointer(e)
+      this.pointer.down = false
+      this.release('pointer')
+    }
+    this.listen(element, 'pointerup', up)
+    this.listen(element, 'pointercancel', up)
+    element.style.touchAction = 'none'
+  }
+
+  /** Names actions after one or more inputs: `map({ jump: ['space', 'w', 'pad:a'] })`. */
+  map(bindings: Readonly<Record<string, readonly string[]>>): this {
+    for (const [action, keys] of Object.entries(bindings)) this.bindings.set(action, keys)
+    return this
+  }
+
+  isDown(name: string): boolean {
+    return this.matches(name, (k) => this.down.has(k) || this.padDown.has(k))
+  }
+
+  /** True during the first update after the input went down. */
+  wasPressed(name: string): boolean {
+    return this.matches(name, (k) => this.pressed.has(k))
+  }
+
+  /** True during the first update after the input came up. */
+  wasReleased(name: string): boolean {
+    return this.matches(name, (k) => this.released.has(k))
+  }
+
+  /** Calls `fn` at the start of the update after `name` is pressed or released. Returns a function that stops it. */
+  on(event: InputEvent, name: string, fn: () => void): () => void {
+    const map = this.handlers[event]
+    let set = map.get(name)
+    if (!set) map.set(name, (set = new Set()))
+    set.add(fn)
+    return () => set.delete(fn)
+  }
+
+  /** @internal Called at the start of each update. */
+  update(): void {
+    this.pollGamepads()
+    this.toWorld(this.pointer, this.pointer.world)
+    for (const [event, map] of Object.entries(this.handlers) as [InputEvent, Map<string, Set<() => void>>][]) {
+      for (const [name, fns] of map) {
+        const hit = event === 'press' ? this.wasPressed(name) : this.wasReleased(name)
+        if (hit) for (const fn of [...fns]) fn()
+      }
+    }
+  }
+
+  /** @internal Called at the end of each update. */
+  endStep(): void {
+    this.pressed.clear()
+    this.released.clear()
+  }
+
+  destroy(): void {
+    for (const fn of this.cleanup) fn()
+    this.cleanup.length = 0
+  }
+
+  private matches(name: string, test: (key: string) => boolean): boolean {
+    const keys = this.bindings.get(name)
+    return keys ? keys.some(test) : test(name)
+  }
+
+  private isBound(key: string): boolean {
+    for (const keys of this.bindings.values()) if (keys.includes(key)) return true
+    return false
+  }
+
+  private press(key: string): void {
+    if (!this.down.has(key)) this.pressed.add(key)
+    this.down.add(key)
+  }
+
+  private release(key: string): void {
+    if (this.down.delete(key)) this.released.add(key)
+  }
+
+  private gesture(): void {
+    if (this.gestured) return
+    this.gestured = true
+    this.onFirstGesture?.()
+  }
+
+  private movePointer(e: PointerEvent): void {
+    const r = this.element.getBoundingClientRect()
+    this.pointer.x = e.clientX - r.left
+    this.pointer.y = e.clientY - r.top
+  }
+
+  private pollGamepads(): void {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) return
+    const now = new Set<string>()
+    for (const pad of navigator.getGamepads()) {
+      if (!pad) continue
+      pad.buttons.forEach((b, i) => {
+        const name = PAD_BUTTONS[i]
+        if (name && b.pressed) now.add(name)
+      })
+      const [x = 0, y = 0] = pad.axes
+      if (x < -STICK_THRESHOLD) now.add('pad:left')
+      if (x > STICK_THRESHOLD) now.add('pad:right')
+      if (y < -STICK_THRESHOLD) now.add('pad:up')
+      if (y > STICK_THRESHOLD) now.add('pad:down')
+    }
+    for (const k of now) if (!this.padDown.has(k)) this.pressed.add(k)
+    for (const k of this.padDown) if (!now.has(k)) this.released.add(k)
+    this.padDown = now
+  }
+
+  private listen<K extends keyof WindowEventMap & keyof HTMLElementEventMap>(
+    target: Window | HTMLElement,
+    type: K,
+    fn: (e: WindowEventMap[K] & HTMLElementEventMap[K]) => void,
+  ): void {
+    const handler = fn as EventListener
+    target.addEventListener(type, handler)
+    this.cleanup.push(() => target.removeEventListener(type, handler))
+  }
+}

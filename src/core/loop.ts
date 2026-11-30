@@ -1,0 +1,81 @@
+export interface LoopOptions {
+  /** Seconds per update. */
+  readonly step: number
+  /** Most updates to run for one frame, so a long pause does not freeze the page catching up. */
+  readonly maxSteps?: number
+  /** Milliseconds; defaults to `performance.now`. */
+  readonly now?: () => number
+  readonly request?: (cb: (time: number) => void) => number
+  readonly cancel?: (id: number) => void
+}
+
+/**
+ * Runs `update` at a fixed step and `render` once per animation frame. `render` receives how far
+ * the time is between the last update and the next one (0–1), for interpolating positions.
+ */
+export class Loop {
+  private accumulator = 0
+  private last: number | null = null
+  private id: number | null = null
+  private active = false
+  private readonly maxSteps: number
+  private readonly now: () => number
+  private readonly request: (cb: (time: number) => void) => number
+  private readonly cancel: (id: number) => void
+
+  constructor(
+    private readonly update: (dt: number) => void,
+    private readonly render: (alpha: number) => void,
+    private readonly options: LoopOptions,
+  ) {
+    if (options.step <= 0) throw new Error('iio: step must be positive')
+    this.maxSteps = options.maxSteps ?? 8
+    this.now = options.now ?? (() => performance.now())
+    this.request = options.request ?? ((cb) => requestAnimationFrame(cb))
+    this.cancel = options.cancel ?? ((id) => cancelAnimationFrame(id))
+  }
+
+  get running(): boolean {
+    return this.active
+  }
+
+  start(): void {
+    if (this.active) return
+    this.active = true
+    this.last = null
+    this.accumulator = 0
+    this.id = this.request(this.frame)
+  }
+
+  stop(): void {
+    this.active = false
+    if (this.id !== null) this.cancel(this.id)
+    this.id = null
+  }
+
+  /** Advances to `nowMs`, running as many fixed updates as fit, then renders. */
+  tick(nowMs: number): void {
+    const step = this.options.step
+    if (this.last === null) {
+      this.last = nowMs
+      this.render(1)
+      return
+    }
+    this.accumulator += Math.min((nowMs - this.last) / 1000, 0.25)
+    this.last = nowMs
+    let steps = 0
+    while (this.accumulator >= step && steps < this.maxSteps) {
+      this.update(step)
+      this.accumulator -= step
+      steps++
+    }
+    if (steps === this.maxSteps) this.accumulator = Math.min(this.accumulator, step)
+    this.render(this.accumulator / step)
+  }
+
+  private readonly frame = (): void => {
+    this.id = null
+    this.tick(this.now())
+    if (this.active) this.id = this.request(this.frame)
+  }
+}
