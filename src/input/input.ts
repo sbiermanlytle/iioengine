@@ -52,6 +52,8 @@ export class Input {
   private readonly pressed = new Set<string>()
   private readonly released = new Set<string>()
   private readonly bindings = new Map<string, readonly string[]>()
+  /** Name each held physical key was pressed as, since `key` can change with Shift before release. */
+  private readonly keyCodes = new Map<string, string>()
   private readonly handlers: Record<InputEvent, Map<string, Set<() => void>>> = { press: new Map(), release: new Map() }
   private readonly cleanup: (() => void)[] = []
   private gestured = false
@@ -65,11 +67,18 @@ export class Input {
     this.listen(element, 'keydown', (e) => {
       const key = keyName(e)
       if (this.isBound(key)) e.preventDefault()
-      if (!e.repeat) this.press(key)
+      if (!e.repeat) {
+        this.keyCodes.set(e.code, key)
+        this.press(key)
+      }
       this.gesture()
     })
-    this.listen(element, 'keyup', (e) => this.release(keyName(e)))
+    this.listen(element, 'keyup', (e) => {
+      this.release(this.keyCodes.get(e.code) ?? keyName(e))
+      this.keyCodes.delete(e.code)
+    })
     const releaseAll = () => {
+      this.keyCodes.clear()
       for (const k of [...this.down]) this.release(k)
     }
     this.listen(element, 'blur', releaseAll)
