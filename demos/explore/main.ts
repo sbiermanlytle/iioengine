@@ -20,6 +20,7 @@ const views = [iio.topDown({ unit: 40 }), iio.isometric({ tile: [64, 32] })]
 let view = 0
 
 const game = iio.start('#game', { projection: views[0]!, background: '#14161c', label: 'Explore demo' })
+game.canvas.setAttribute('aria-describedby', 'controls')
 // Keys go to the focused game canvas.
 game.canvas.focus()
 
@@ -71,10 +72,13 @@ const player = game.add({
 })
 
 let score = 0
+const status = document.getElementById('status')
 const hud = game.add({ fixed: true, pos: [16, 24], sprite: hudText() })
 
+/** The HUD sprite, also mirrored into a live region for screen readers. */
 function hudText(): iio.TextShape {
   const label = view === 0 ? 'top-down' : 'isometric'
+  if (status) status.textContent = `Coins ${score} of ${total}. ${label} view.`
   return iio.text(`Coins ${score}/${total}   ·   ${label} (P to switch)   ·   click to ping`, {
     size: 16,
     color: '#eceff4',
