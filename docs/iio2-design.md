@@ -62,7 +62,11 @@ const game = iio.start(target, {
   background?: Color,
   pixelRatio?: number,      // defaults to devicePixelRatio
   fixedStep?: number,       // seconds per update; default 1/60
-  renderer?: 'canvas' | 'webgl',
+  cellSize?: number,        // collision grid cell size in world units
+  pixelArt?: boolean,       // keep pixel art sharp when scaled
+  paused?: boolean,         // create without starting the loop
+  label?: string,           // accessible name for the canvas; default "Game"
+  // to come: renderer?: 'canvas' | 'webgl', once the WebGL renderer exists
 })
 
 game.add(entityOptions): Entity
@@ -119,7 +123,7 @@ A projection can also add rules specific to its view. `sideScroller` supplies gr
 game.add({
   pos: [x, y, z?],
   sprite?: Sprite | Animation | Shape,
-  collider?: { box: [w, h] } | { circle: r } | { poly: Vec2[] },
+  collider?: { box: [w, h] } | { circle: r },   // { poly: Vec2[] } to come
   tags?: string[],
   behaviors?: Behavior[],
   layer?: number,
@@ -171,10 +175,11 @@ game.collide('player', 'wall', fn, { response: 'block' })
 game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
 ```
 
-- Detection uses the shape tests from iio 1's `collision.js` (box, circle, polygon, line), with a
-  spatial hash in front so each entity is only tested against its neighbours.
-- `response` is `'none'` (default: just call `fn`), `'block'` (push out of the other collider) or
-  `'slide'` (block, keeping the movement along the surface). Platformers and racers need these.
+- Detection uses box and circle shape tests, with a spatial hash in front so each entity is only
+  tested against its neighbours. Polygon and line tests from iio 1's `collision.js` are to come.
+- `response` is `'none'` (default: just call `fn`) or `'block'` (push out of the other collider).
+  `'slide'` (block, keeping the movement along the surface) is to come. Platformers and racers need
+  these.
 - Collisions happen in world space, so they work the same in every view.
 
 ### Camera
@@ -233,8 +238,9 @@ const assets = await game.assets.load({
 
 - Promise-based, with progress events.
 - Sprite sheets from Aseprite or TexturePacker JSON, plus iio 1's simple grid-of-frames form.
-- Audio: one `AudioContext` per game, created when sounds first load and resumed on the first user
-  input (browsers block it before then). A context created after that input is resumed at once.
+- Audio: one `AudioContext` per game, created when sounds first load. Browsers keep it suspended until
+  a user gesture, so it is resumed on the first key or pointer press on the game, and again by
+  `sound.play()` if it is still suspended (a Play button outside the canvas, for example).
 
 ### Input
 
