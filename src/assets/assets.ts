@@ -54,6 +54,8 @@ export class Sound {
   ) {}
 
   play(options: { volume?: number; loop?: boolean; rate?: number } = {}): { stop(): void } {
+    // Playing from a click outside the canvas is a user gesture too, so it can unlock audio.
+    if (this.ctx.state === 'suspended') void this.ctx.resume()
     const source = this.ctx.createBufferSource()
     source.buffer = this.buffer
     source.loop = options.loop ?? false
