@@ -48,14 +48,14 @@ export { tilemap, type TilemapOptions, type TileDef } from './tilemap'
 
 export { overlap, resolveCollider, boundsOf, type Collider, type Shape2D, type Bounds } from './collision/collider'
 export { SpatialHash } from './collision/spatialHash'
-export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse } from './collision/system'
+export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse } from './collision/collisionSystem'
 
 export { Input, keyName, type Pointer, type InputEvent } from './input/input'
 export { Assets, Sound, type AssetSource, type AssetOf, type JsonSheetSource, type GridSheetSource, type LoadOptions } from './assets/assets'
 
-export { CanvasRenderer, type CanvasRendererOptions } from './render/canvas'
+export { CanvasRenderer, type CanvasRendererOptions } from './render/canvasRenderer'
 export type { Renderer, DrawParams } from './render/renderer'
 
 export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XYZ } from './math/vec'
-export { Color, css, type ColorLike } from './math/color'
+export { Color, css, type ColorLike } from './math/colorMath'
 export { linear, easeIn, easeOut, easeInOut, type Ease } from './math/ease'

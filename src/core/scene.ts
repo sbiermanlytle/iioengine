@@ -1,4 +1,4 @@
-import { CollisionSystem, type CollideHandler, type CollideOptions } from '../collision/system'
+import { CollisionSystem, type CollideHandler, type CollideOptions } from '../collision/collisionSystem'
 import { Entity, type EntityOptions } from './entity'
 
 export interface SceneOptions {

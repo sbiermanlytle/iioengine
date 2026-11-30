@@ -1,4 +1,4 @@
-import type { ColorLike } from './math/color'
+import type { ColorLike } from './math/colorMath'
 
 /** Image types iio can draw. All of them have a pixel width and height. */
 export type ImageSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas

@@ -1,4 +1,4 @@
-import type { ColorLike } from '../math/color'
+import type { ColorLike } from '../math/colorMath'
 import type { XY } from '../math/vec'
 import type { Frame, Shape, ShapeStyle } from '../sprite'
 
