@@ -19,7 +19,9 @@ const MAP = [
 const views = [iio.topDown({ unit: 40 }), iio.isometric({ tile: [64, 32] })]
 let view = 0
 
-const game = iio.start('#game', { projection: views[0]!, background: '#14161c' })
+const game = iio.start('#game', { projection: views[0]!, background: '#14161c', label: 'Explore demo' })
+// Keys go to the focused game canvas.
+game.canvas.focus()
 
 game.input.map({
   left: ['arrowleft', 'a', 'pad:left'],

@@ -52,7 +52,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
 - **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
 - **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
   then `isDown`, `wasPressed` or `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground
-  point under the pointer.
+  point under the pointer. Keys reach the game while its canvas has focus (a click focuses it, or call
+  `game.canvas.focus()`).
 - **Assets.** `await game.assets.load({ hero: 'hero.png', run: { sheet: 'run.png', grid: { w: 32, h: 32 } }, jump: 'jump.ogg' })`.
 - **Loop.** One fixed-step loop per game, drawing with interpolation. `game.pause()`,
   `game.resume()` and `game.destroy()`, so games can be mounted and unmounted (in React, for example).

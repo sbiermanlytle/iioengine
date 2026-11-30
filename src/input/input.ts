@@ -60,16 +60,20 @@ export class Input {
     private readonly element: HTMLElement,
     private readonly toWorld: (screen: XY, out: Vec3) => void,
   ) {
-    this.listen(window, 'keydown', (e) => {
+    // Keys go to the game's element (focusable, and focused by a click), so typing elsewhere on
+    // the page and other games on it are left alone.
+    this.listen(element, 'keydown', (e) => {
       const key = keyName(e)
       if (this.isBound(key)) e.preventDefault()
       if (!e.repeat) this.press(key)
       this.gesture()
     })
-    this.listen(window, 'keyup', (e) => this.release(keyName(e)))
-    this.listen(window, 'blur', () => {
+    this.listen(element, 'keyup', (e) => this.release(keyName(e)))
+    const releaseAll = () => {
       for (const k of [...this.down]) this.release(k)
-    })
+    }
+    this.listen(element, 'blur', releaseAll)
+    this.listen(window, 'blur', releaseAll)
     this.listen(element, 'pointerdown', (e) => {
       this.movePointer(e)
       this.pointer.down = true
