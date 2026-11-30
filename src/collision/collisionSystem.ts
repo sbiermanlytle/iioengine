@@ -27,6 +27,7 @@ export class CollisionSystem {
   private readonly rules = new Set<Rule>()
   private readonly hash: SpatialHash<Entity>
   private readonly scratch = new Vec3()
+  private readonly otherScratch = new Vec3()
 
   constructor(cellSize = 4) {
     this.hash = new SpatialHash<Entity>(cellSize)
@@ -58,7 +59,8 @@ export class CollisionSystem {
           if (rule.a === rule.b && other.id < e.id) continue
           if (!e.collider || !other.collider) continue
           const mine = resolveCollider(e.collider, e.worldPos(this.scratch))
-          const theirs = shapes.get(other) as Shape2D
+          // Resolve both from current positions: an earlier handler may have moved either one.
+          const theirs = resolveCollider(other.collider, other.worldPos(this.otherScratch))
           const push = overlap(mine, theirs)
           if (!push) continue
           if (rule.response === 'block') {
