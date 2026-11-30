@@ -74,7 +74,8 @@ export class Loop {
       steps++
     }
     if (steps === this.maxSteps) this.accumulator = Math.min(this.accumulator, step)
-    this.render(this.accumulator / step)
+    // Capped at 1 for when an update stopped the loop with steps left over.
+    this.render(Math.min(this.accumulator / step, 1))
   }
 
   private readonly frame = (): void => {
