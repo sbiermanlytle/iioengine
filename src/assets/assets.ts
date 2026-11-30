@@ -71,6 +71,7 @@ export class Assets {
   /** Prefixed to every path. */
   basePath = ''
   private ctx: AudioContext | null = null
+  private unlocked = false
 
   /**
    * Loads every entry of `manifest` and resolves with the same keys:
@@ -93,14 +94,18 @@ export class Assets {
     return Object.fromEntries(results) as { [K in keyof M]: AssetOf<M[K]> }
   }
 
-  /** The audio context, created on first use. */
+  /** The audio context, created on first use and resumed at once if a gesture has already happened. */
   audioContext(): AudioContext {
-    this.ctx ??= new AudioContext()
+    if (!this.ctx) {
+      this.ctx = new AudioContext()
+      if (this.unlocked) this.unlockAudio()
+    }
     return this.ctx
   }
 
   /** Resumes audio after a user gesture. `Game` calls this on the first key or pointer press. */
   unlockAudio(): void {
+    this.unlocked = true
     if (this.ctx?.state === 'suspended') void this.ctx.resume()
   }
 
