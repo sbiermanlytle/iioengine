@@ -68,7 +68,11 @@ export class CollisionSystem {
             e.pos.y += push.y
             if (push.x !== 0 && Math.sign(e.vel.x) === -Math.sign(push.x)) e.vel.x = 0
             if (push.y !== 0 && Math.sign(e.vel.y) === -Math.sign(push.y)) e.vel.y = 0
-            shapes.set(e, resolveCollider(e.collider, e.worldPos(this.scratch)))
+            const moved = resolveCollider(e.collider, e.worldPos(this.scratch))
+            shapes.set(e, moved)
+            // Also file it under its new cells so later rules find it there. Its old entries stay,
+            // which is harmless: the overlap test uses current positions.
+            this.hash.insert(e, boundsOf(moved))
           }
           rule.fn?.(e, other)
           if (e.removed) break
