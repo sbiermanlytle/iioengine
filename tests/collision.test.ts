@@ -70,6 +70,53 @@ describe('Scene collisions', () => {
     expect(player.vel.x).toBe(0)
   })
 
+  it('blocks only the part of the velocity that points into a diagonal contact', () => {
+    const blockedWith = (vx: number, vy: number) => {
+      const scene = new Scene()
+      const ball = scene.add({ pos: [0, 0], collider: { circle: 1 }, tags: ['ball'] })
+      scene.add({ pos: [1, 1], collider: { circle: 1 }, tags: ['solid'] })
+      scene.collide('ball', 'solid', undefined, { response: 'block' })
+      ball.vel.set(vx, vy)
+      scene.step(1 / 1000)
+      return [ball.vel.x, ball.vel.y]
+    }
+    // Moving away from the contact: nothing to remove.
+    expect(blockedWith(1, -2)).toEqual([1, -2])
+    // Straight into it: all of it goes.
+    expect(blockedWith(1, 1).map((v) => Math.abs(v))).toEqual([expect.closeTo(0), expect.closeTo(0)])
+    // Partly into it: the rest slides along the surface.
+    expect(blockedWith(2, 1)).toEqual([expect.closeTo(0.5), expect.closeTo(-0.5)])
+  })
+
+  it('finds overlaps at the place a handler moves an entity to, in the same step', () => {
+    const scene = new Scene()
+    scene.add({ pos: [0, 0], collider: { box: [1, 1] }, tags: ['mover'] })
+    scene.add({ pos: [0.5, 0], collider: { box: [1, 1] }, tags: ['target'] })
+    scene.add({ pos: [100, 0], collider: { box: [1, 1] }, tags: ['target'] })
+    const hit: number[] = []
+    scene.collide('mover', 'target', (m, t) => {
+      hit.push(t.pos.x)
+      m.pos.x = 100
+    })
+    scene.step(1 / 60)
+    expect(hit).toEqual([0.5, 100])
+  })
+
+  it('checks again a nearby entity that was apart until a handler moved onto it', () => {
+    const scene = new Scene()
+    scene.add({ pos: [0, 0], collider: { box: [1, 1] }, tags: ['mover'] })
+    // Filed first, so it is tested (and found apart) before the handler moves onto it.
+    scene.add({ pos: [2, 0], collider: { box: [1, 1] }, tags: ['target'] })
+    scene.add({ pos: [0.5, 0], collider: { box: [1, 1] }, tags: ['target'] })
+    const hit: number[] = []
+    scene.collide('mover', 'target', (m, t) => {
+      hit.push(t.pos.x)
+      m.pos.x = 2
+    })
+    scene.step(1 / 60)
+    expect(hit).toEqual([0.5, 2])
+  })
+
   it('visits each pair once when both sides use the same tag', () => {
     const scene = new Scene()
     scene.add({ pos: [0, 0], collider: { circle: 1 }, tags: ['ball'] })

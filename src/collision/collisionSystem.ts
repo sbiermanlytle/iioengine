@@ -43,41 +43,71 @@ export class CollisionSystem {
   run(entities: readonly Entity[]): void {
     if (this.rules.size === 0) return
     this.hash.clear()
-    const shapes = new Map<Entity, Shape2D>()
+    const colliding: Entity[] = []
     for (const e of entities) {
       if (!e.collider || e.removed) continue
-      const s = resolveCollider(e.collider, e.worldPos(this.scratch))
-      shapes.set(e, s)
-      this.hash.insert(e, boundsOf(s))
+      colliding.push(e)
+      this.hash.insert(e, boundsOf(this.shapeOf(e, this.scratch)))
     }
     for (const rule of this.rules) {
-      for (const e of shapes.keys()) {
-        if (e.removed || !e.has(rule.a)) continue
-        for (const other of this.hash.query(boundsOf(shapes.get(e) as Shape2D))) {
-          if (other === e || other.removed || !other.has(rule.b)) continue
-          // With the same tag on both sides, visit each pair once.
-          if (rule.a === rule.b && other.id < e.id) continue
-          if (!e.collider || !other.collider) continue
-          const mine = resolveCollider(e.collider, e.worldPos(this.scratch))
-          // Resolve both from current positions: an earlier handler may have moved either one.
-          const theirs = resolveCollider(other.collider, other.worldPos(this.otherScratch))
-          const push = overlap(mine, theirs)
-          if (!push) continue
-          if (rule.response === 'block') {
-            e.pos.x += push.x
-            e.pos.y += push.y
-            if (push.x !== 0 && Math.sign(e.vel.x) === -Math.sign(push.x)) e.vel.x = 0
-            if (push.y !== 0 && Math.sign(e.vel.y) === -Math.sign(push.y)) e.vel.y = 0
-            const moved = resolveCollider(e.collider, e.worldPos(this.scratch))
-            shapes.set(e, moved)
-            // Also file it under its new cells so later rules find it there. Its old entries stay,
-            // which is harmless: the overlap test uses current positions.
-            this.hash.insert(e, boundsOf(moved))
-          }
-          rule.fn?.(e, other)
-          if (e.removed) break
-        }
+      for (const e of colliding) {
+        if (!e.removed && e.has(rule.a)) this.check(rule, e)
       }
     }
+  }
+
+  /**
+   * Runs `rule` for `e` against every entity it overlaps. When the response or the handler moves
+   * `e`, it looks again around the new position, so it also meets what is there in this pass.
+   */
+  private check(rule: Rule, e: Entity): void {
+    // Pairs already handled. Ones found apart are tested again after a move, since it may reach them.
+    const met = new Set<Entity>()
+    let at = this.shapeOf(e, this.scratch)
+    for (;;) {
+      let moved = false
+      for (const other of this.hash.query(boundsOf(at))) {
+        if (other === e || met.has(other) || other.removed || !other.collider || !other.has(rule.b)) continue
+        // With the same tag on both sides, visit each pair once.
+        if (rule.a === rule.b && other.id < e.id) continue
+        // Both from current positions: an earlier handler may have moved either one.
+        const push = overlap(this.shapeOf(e, this.scratch), this.shapeOf(other, this.otherScratch))
+        if (!push) continue
+        met.add(other)
+        if (rule.response === 'block') this.block(e, push.x, push.y)
+        rule.fn?.(e, other)
+        if (e.removed || !e.collider) return
+        // Either may have moved, so file both where they are now. Old entries stay, which is
+        // harmless: every overlap test uses current positions.
+        if (!other.removed && other.collider) this.hash.insert(other, boundsOf(this.shapeOf(other, this.otherScratch)))
+        const now = this.shapeOf(e, this.scratch)
+        if (now.x !== at.x || now.y !== at.y) {
+          this.hash.insert(e, boundsOf(now))
+          at = now
+          moved = true
+          break
+        }
+      }
+      if (!moved) return
+    }
+  }
+
+  /** Moves `e` out by the push and removes the part of its velocity that points into the contact. */
+  private block(e: Entity, px: number, py: number): void {
+    e.pos.x += px
+    e.pos.y += py
+    const len = Math.hypot(px, py)
+    if (len === 0) return
+    const nx = px / len
+    const ny = py / len
+    const into = e.vel.x * nx + e.vel.y * ny
+    if (into < 0) {
+      e.vel.x -= into * nx
+      e.vel.y -= into * ny
+    }
+  }
+
+  private shapeOf(e: Entity, out: Vec3): Shape2D {
+    return resolveCollider(e.collider as NonNullable<Entity['collider']>, e.worldPos(out))
   }
 }
