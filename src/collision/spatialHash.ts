@@ -5,7 +5,8 @@ export class SpatialHash<T> {
   private readonly cells = new Map<string, T[]>()
 
   constructor(readonly cellSize = 4) {
-    if (cellSize <= 0) throw new Error('iio: cellSize must be positive')
+    // NaN would match no cells and silently turn collisions off.
+    if (!(cellSize > 0) || !Number.isFinite(cellSize)) throw new RangeError(`iio: cellSize must be a positive number, got ${cellSize}`)
   }
 
   clear(): void {

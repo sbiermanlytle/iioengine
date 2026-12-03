@@ -34,6 +34,13 @@ describe('overlap', () => {
 })
 
 describe('SpatialHash', () => {
+  it('refuses a cell size that is not a positive number', () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => new SpatialHash(bad)).toThrow(/cellSize must be a positive/)
+      expect(() => new Scene({ cellSize: bad })).toThrow(/cellSize must be a positive/)
+    }
+  })
+
   it('only returns items in nearby cells', () => {
     const hash = new SpatialHash<string>(2)
     hash.insert('near', { minX: 0, minY: 0, maxX: 1, maxY: 1 })
@@ -125,6 +132,22 @@ describe('Scene collisions', () => {
     scene.collide('ball', 'ball', () => calls++)
     scene.step(1 / 60)
     expect(calls).toBe(1)
+  })
+
+  it('with the same tag, meets an older entity a handler moved it onto, in the same step', () => {
+    const scene = new Scene()
+    // Created first, so its id is lower than the mover's.
+    scene.add({ pos: [10, 0], collider: { circle: 0.5 }, tags: ['ball'], data: { name: 'destination' } })
+    const mover = scene.add({ pos: [0, 0], collider: { circle: 0.5 }, tags: ['ball'], data: { name: 'mover' } })
+    scene.add({ pos: [0.5, 0], collider: { circle: 0.5 }, tags: ['ball'], data: { name: 'trigger' } })
+    const hits: unknown[] = []
+    scene.collide('ball', 'ball', (a, b) => {
+      if (a !== mover) return
+      hits.push(b.data.name)
+      if (b.data.name === 'trigger') mover.pos.set(10, 0)
+    })
+    scene.step(0)
+    expect(hits).toEqual(['trigger', 'destination'])
   })
 
   it('skips an entity whose collider an earlier rule cleared, in the same step', () => {
