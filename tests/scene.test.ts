@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceleration, bounds, Camera, fade, linear, Loop, Scene, spin, tween, velocity } from '../src'
+import { acceleration, bounds, Camera, Entity, fade, linear, Loop, Scene, spin, tween, velocity } from '../src'
 
 const dt = 1 / 60
 
@@ -99,6 +99,32 @@ describe('Entity', () => {
     grandchild.pos.set(50, 50)
     camera.update()
     expect([camera.pos.x, camera.pos.y]).toEqual([0, 0])
+  })
+
+  it('marks every descendant removed when the tree is not in a scene', () => {
+    const parent = new Entity({ children: [{ children: [{}] }] })
+    const child = parent.children[0]!
+    const grandchild = child.children[0]!
+    parent.remove()
+    expect([parent.removed, child.removed, grandchild.removed]).toEqual([true, true, true])
+    const scene = new Scene()
+    scene.add(parent)
+    scene.step(dt)
+    expect(scene.all()).toEqual([])
+  })
+
+  it('takes a child out of its old scene when it moves under a parent outside any scene', () => {
+    const scene = new Scene()
+    const old = scene.add({ children: [{ children: [{}] }] })
+    const child = old.children[0]!
+    const grandchild = child.children[0]!
+    const parent = new Entity()
+    parent.add(child)
+    expect([child.scene, grandchild.scene]).toEqual([null, null])
+    child.remove()
+    expect([child.removed, grandchild.removed]).toEqual([true, true])
+    scene.step(dt)
+    expect(scene.all()).toEqual([old])
   })
 
   it('refuses to add an entity under itself or its own descendant', () => {
