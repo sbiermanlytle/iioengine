@@ -124,6 +124,40 @@ describe('Scene collisions', () => {
     expect(hit).toEqual([0.5, 2])
   })
 
+  it.each([
+    ['keeps', false],
+    ['removes', true],
+  ])('meets a second entity at the place a handler moves it to, when the handler %s the first', (_how, removeFirst) => {
+    const scene = new Scene()
+    // Checked before the pair below, so only a recheck can find it.
+    scene.add({ pos: [10, 0], collider: { circle: 0.5 }, tags: ['a'], data: { name: 'early' } })
+    scene.add({ pos: [0, 0], collider: { circle: 0.5 }, tags: ['a'], data: { name: 'mover' } })
+    scene.add({ pos: [0.5, 0], collider: { circle: 0.5 }, tags: ['b'], data: { name: 'target' } })
+    const hits: unknown[] = []
+    scene.collide('a', 'b', (a, b) => {
+      hits.push(`${a.data.name}-${b.data.name}`)
+      if (a.data.name !== 'mover') return
+      b.pos.set(10, 0)
+      if (removeFirst) a.remove()
+    })
+    scene.step(0)
+    expect(hits).toEqual(['mover-target', 'early-target'])
+  })
+
+  it('handles each pair once per step even when handlers keep moving things back and forth', () => {
+    const scene = new Scene()
+    scene.add({ pos: [0, 0], collider: { circle: 0.5 }, tags: ['a'] })
+    scene.add({ pos: [10, 0], collider: { circle: 0.5 }, tags: ['a'] })
+    const ball = scene.add({ pos: [0.5, 0], collider: { circle: 0.5 }, tags: ['b'] })
+    let calls = 0
+    scene.collide('a', 'b', (a) => {
+      calls++
+      ball.pos.set(a.pos.x === 0 ? 10.5 : 0.5, 0)
+    })
+    scene.step(0)
+    expect(calls).toBe(2)
+  })
+
   it('visits each pair once when both sides use the same tag', () => {
     const scene = new Scene()
     scene.add({ pos: [0, 0], collider: { circle: 1 }, tags: ['ball'] })
