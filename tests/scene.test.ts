@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest'
+import { acceleration, bounds, Camera, fade, linear, Loop, Scene, spin, tween, velocity } from '../src'
+
+const dt = 1 / 60
+
+function run(scene: Scene, seconds: number): void {
+  for (let i = 0; i < Math.round(seconds / dt); i++) scene.step(dt)
+}
+
+describe('behaviours', () => {
+  it('moves by velocity in world units per second', () => {
+    const scene = new Scene()
+    const e = scene.add({ behaviors: [velocity([0, 2])] })
+    run(scene, 1)
+    expect(e.pos.y).toBeCloseTo(2)
+  })
+
+  it('accelerates velocity over time', () => {
+    const scene = new Scene()
+    const e = scene.add({ behaviors: [acceleration([1, 0])] })
+    run(scene, 2)
+    expect(e.vel.x).toBeCloseTo(2)
+  })
+
+  it('spins at a steady rate', () => {
+    const scene = new Scene()
+    const e = scene.add({ behaviors: [spin(Math.PI)] })
+    run(scene, 0.5)
+    expect(e.rotation).toBeCloseTo(Math.PI / 2)
+  })
+
+  it('fades out and then removes the entity', () => {
+    const scene = new Scene()
+    const e = scene.add({ behaviors: [fade(0.5)] })
+    run(scene, 0.25)
+    expect(e.alpha).toBeCloseTo(0.5)
+    run(scene, 0.3)
+    expect(e.removed).toBe(true)
+    expect(scene.entities).toEqual([])
+  })
+
+  it('tweens to a target, calls onDone and detaches itself', () => {
+    const scene = new Scene()
+    let done = 0
+    const e = scene.add({ pos: [0, 0], behaviors: [tween({ x: 10, scale: 2 }, 1, linear, () => done++)] })
+    run(scene, 0.5)
+    expect(e.pos.x).toBeCloseTo(5)
+    run(scene, 1)
+    expect(e.pos.x).toBe(10)
+    expect(e.scale).toBe(2)
+    expect(done).toBe(1)
+    expect(e.behaviors).toEqual([])
+  })
+
+  it('removes entities that leave bounds, or calls onExit instead', () => {
+    const scene = new Scene()
+    const gone = scene.add({ pos: [0, 0], behaviors: [velocity([10, 0]), bounds({ min: [-1, -1], max: [1, 1] })] })
+    const wrapped = scene.add({
+      pos: [0, 0],
+      behaviors: [velocity([10, 0]), bounds({ min: [-1, -1], max: [1, 1] }, (e) => (e.pos.x = -1))],
+    })
+    run(scene, 0.5)
+    expect(gone.removed).toBe(true)
+    expect(wrapped.removed).toBe(false)
+    expect(wrapped.pos.x).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('Entity', () => {
+  it('adds up parent positions', () => {
+    const scene = new Scene()
+    const tank = scene.add({ pos: [5, 5], children: [{ pos: [0, -1], tags: ['turret'] }] })
+    const [turret] = scene.find('turret')
+    expect(turret!.worldPos()).toMatchObject({ x: 5, y: 4 })
+    tank.pos.x = 7
+    expect(turret!.worldPos().x).toBe(7)
+  })
+
+  it('removes children with their parent', () => {
+    const scene = new Scene()
+    const parent = scene.add({ children: [{ tags: ['child'] }] })
+    parent.remove()
+    scene.step(dt)
+    expect(scene.find('child')).toEqual([])
+    expect(scene.all()).toEqual([])
+  })
+
+  it('interpolates its drawing position between updates', () => {
+    const scene = new Scene()
+    const e = scene.add({ behaviors: [velocity([60, 0])] })
+    scene.step(dt)
+    expect(e.drawPos(0).x).toBeCloseTo(0)
+    expect(e.drawPos(0.5).x).toBeCloseTo(0.5)
+    expect(e.drawPos(1).x).toBeCloseTo(1)
+  })
+})
+
+describe('Loop', () => {
+  it('runs fixed updates for the elapsed time and renders with the leftover fraction', () => {
+    const updates: number[] = []
+    const renders: number[] = []
+    const loop = new Loop((d) => updates.push(d), (a) => renders.push(a), {
+      step: 0.01,
+      request: () => 0,
+      cancel: () => {},
+    })
+    loop.tick(1000)
+    loop.tick(1035)
+    expect(updates).toHaveLength(3)
+    expect(renders.at(-1)).toBeCloseTo(0.5)
+  })
+
+  it('caps the updates after a long pause', () => {
+    let updates = 0
+    const loop = new Loop(() => updates++, () => {}, { step: 0.01, maxSteps: 5, request: () => 0, cancel: () => {} })
+    loop.tick(0)
+    loop.tick(10_000)
+    expect(updates).toBe(5)
+  })
+})
+
+describe('Camera', () => {
+  it('follows a target, easing and respecting the dead zone', () => {
+    const scene = new Scene()
+    const target = scene.add({ pos: [10, 0] })
+    const cam = new Camera().follow(target, { lerp: 0.5, deadzone: [2, 0] })
+    cam.update()
+    expect(cam.pos.x).toBeCloseTo(4)
+    for (let i = 0; i < 50; i++) cam.update()
+    expect(cam.pos.x).toBeCloseTo(8)
+  })
+
+  it('stays inside its bounds', () => {
+    const cam = new Camera()
+    cam.bounds = { min: [0, 0], max: [5, 5] }
+    cam.moveTo([20, -3])
+    expect(cam.pos).toMatchObject({ x: 5, y: 0 })
+  })
+})
