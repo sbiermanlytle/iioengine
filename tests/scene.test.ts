@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceleration, bounds, Camera, Entity, fade, frameAt, linear, Loop, Scene, spin, tween, velocity, type Frame } from '../src'
+import { acceleration, bounds, Camera, Entity, fade, frameAt, linear, Loop, Scene, spin, tilemap, tween, velocity, type Frame } from '../src'
 
 const dt = 1 / 60
 
@@ -189,6 +189,21 @@ describe('Camera', () => {
     cam.bounds = { min: [0, 0], max: [5, 5] }
     cam.moveTo([20, -3])
     expect(cam.pos).toMatchObject({ x: 5, y: 0 })
+  })
+})
+
+describe('tilemap', () => {
+  it('builds a child per tile, centred in its cell, with solid tiles collidable', () => {
+    const map = tilemap({ rows: ['#.', '.#'], tiles: { '#': { solid: true }, '.': {} } })
+    const scene = new Scene()
+    scene.add(map)
+    const solid = scene.find('solid')
+    expect(solid.map((e) => [e.pos.x, e.pos.y])).toEqual([
+      [0.5, 0.5],
+      [1.5, 1.5],
+    ])
+    expect(solid[0]!.collider).toEqual({ box: [1, 1] })
+    expect(scene.all()).toHaveLength(5)
   })
 })
 

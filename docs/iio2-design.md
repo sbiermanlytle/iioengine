@@ -62,7 +62,11 @@ const game = iio.start(target, {
   background?: Color,
   pixelRatio?: number,      // defaults to devicePixelRatio
   fixedStep?: number,       // seconds per update; default 1/60
-  renderer?: 'canvas' | 'webgl',
+  cellSize?: number,        // collision grid cell size in world units
+  pixelArt?: boolean,       // keep pixel art sharp when scaled
+  paused?: boolean,         // create without starting the loop
+  label?: string,           // accessible name for the canvas; default "Game"
+  // to come: renderer?: 'canvas' | 'webgl', once the WebGL renderer exists
 })
 
 game.add(entityOptions): Entity
@@ -94,10 +98,12 @@ This is the main break from iio 1, where `pos` was in canvas pixels.
 
 ```ts
 interface Projection {
-  toScreen(world: Vec3, camera: Camera): Vec2
-  toWorld(screen: Vec2, camera: Camera): Vec3      // for picking: which tile was clicked
-  depth(entity: Entity): number                    // draw order, back to front
-  scale?(world: Vec3, camera: Camera): number      // racer: sprites shrink with distance
+  readonly name: string
+  readonly anchor: readonly [number, number]                // default sprite anchor for this view
+  toScreen(p: XYZ, view: CameraView, out?: Vec2): Vec2       // CSS pixels
+  toWorld(s: XY, view: CameraView, out?: Vec3): Vec3         // for picking: the ground point under s
+  depth(p: XYZ): number                                      // sort key within a layer; higher draws in front
+  pixelsPerUnit(view: CameraView): number                    // for sizing sprites measured in world units
 }
 ```
 
@@ -117,11 +123,11 @@ A projection can also add rules specific to its view. `sideScroller` supplies gr
 game.add({
   pos: [x, y, z?],
   sprite?: Sprite | Animation | Shape,
-  collider?: { box: [w, h] } | { circle: r } | { poly: Vec2[] },
+  collider?: { box: [w, h] } | { circle: r },   // { poly: Vec2[] } to come
   tags?: string[],
   behaviors?: Behavior[],
   layer?: number,
-  anchor?: [ax, ay],        // which point of the sprite sits on `pos`; default bottom-centre
+  anchor?: [ax, ay],        // which point of the sprite sits on `pos`; default set by the projection: centre for top-down and side-scroller, bottom-centre for isometric
   children?: EntityOptions[],
   onUpdate?(e: Entity, dt: number): void,
 })
@@ -140,7 +146,8 @@ geometric drawing keeps working: `sprite: iio.rect([1, 1], 'red')`.
 
 ```ts
 interface Behavior {
-  update(entity: Entity, dt: number): void | 'remove'
+  init?(entity: Entity): void
+  update?(entity: Entity, dt: number): void | 'remove' | 'done'   // 'done' detaches the behaviour
 }
 ```
 
@@ -168,10 +175,11 @@ game.collide('player', 'wall', fn, { response: 'block' })
 game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
 ```
 
-- Detection uses the shape tests from iio 1's `collision.js` (box, circle, polygon, line), with a
-  spatial hash in front so each entity is only tested against its neighbours.
-- `response` is `'none'` (default: just call `fn`), `'block'` (push out of the other collider) or
-  `'slide'` (block, keeping the movement along the surface). Platformers and racers need these.
+- Detection uses box and circle shape tests, with a spatial hash in front so each entity is only
+  tested against its neighbours. Polygon and line tests from iio 1's `collision.js` are to come.
+- `response` is `'none'` (default: just call `fn`) or `'block'` (push out of the other collider).
+  `'slide'` (block, keeping the movement along the surface) is to come. Platformers and racers need
+  these.
 - Collisions happen in world space, so they work the same in every view.
 
 ### Camera
@@ -202,12 +210,16 @@ run their own loops.
 
 ```ts
 interface Renderer {
-  begin(camera: Camera): void
-  drawSprite(sprite: Sprite, screen: Vec2, scale: number, rotation: number, alpha: number): void
-  drawShape(shape: Shape, screen: Vec2, scale: number, rotation: number, alpha: number): void
+  resize(width: number, height: number, pixelRatio: number): void
+  begin(background: ColorLike | undefined): void
+  drawFrame(frame: Frame, width: number, height: number, p: DrawParams): void
+  drawShape(shape: Shape, p: DrawParams): void
+  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number): void  // flat shapes on the ground
   end(): void
   destroy(): void
 }
+// DrawParams: screen x, y, scale (pixels per world unit), rotation, alpha and anchor.
+// Game does the projection, so a renderer only deals in screen pixels.
 ```
 
 - **Canvas 2D** backend first: no dependencies, enough for top-down and side-scroller demos.
@@ -226,7 +238,9 @@ const assets = await game.assets.load({
 
 - Promise-based, with progress events.
 - Sprite sheets from Aseprite or TexturePacker JSON, plus iio 1's simple grid-of-frames form.
-- Audio: one `AudioContext` per game, created on the first user input (browsers block it before then).
+- Audio: one `AudioContext` per game, created when sounds first load. Browsers keep it suspended until
+  a user gesture, so it is resumed on the first key or pointer press on the game, and again by
+  `sound.play()` if it is still suspended (a Play button outside the canvas, for example).
 
 ### Input
 
@@ -238,7 +252,8 @@ game.input.pointer.world        // pointer position in world coordinates, via th
 ```
 
 Pointer events (mouse, touch and pen together), keyboard by `KeyboardEvent.key`, and gamepads. Input
-listeners are attached to the game's element and removed by `destroy()`.
+listeners are attached to the game's canvas, so keys reach a game while its canvas has focus, and are
+removed by `destroy()`.
 
 ## The four views
 
@@ -287,21 +302,23 @@ to near. World `pos` for things on the road is `[lateral offset, distance along 
 ```
 archived-v1/       iio 1.4 source, build and demos, unchanged
 src/
-  core/            Game, Loop, Entity, Camera
-  math/            Vec2, Vec3, Color, Rect
-  projection/      topDown, sideScroller, isometric, road
-  behavior/        velocity, fade, platformer, carHandling, ...
-  collision/       shape tests, spatial hash, responses
-  render/          Renderer interface, canvas, pixi
+  core/            Game, Loop, Scene, Entity, Camera
+  math/            vec (Vec2, Vec3), colorMath (Color), ease
+  projection/      projection.ts: topDown, sideScroller, isometric (road to come)
+  collision/       collider (shape tests), spatialHash, collisionSystem (rules and responses)
+  render/          renderer (Renderer interface), canvasRenderer (pixi to come)
   assets/          loader, sprite sheets, audio
   input/
+  behaviors.ts     velocity, acceleration, spin, fade, shrink, bounds, tween (platformer, carHandling to come)
+  sprite.ts        images, animations and shapes
+  tilemap.ts       iio.tilemap()
   index.ts         the `iio` export
 demos/             one demo per view, plus ports of iio 1 demos
 tests/             Vitest unit tests (math, collision, projections, loop)
 docs/
 ```
 
-The npm package name `iiojs` is kept and its major version moves to 2.
+The npm package is `iioengine` (iio 1 is `iioengine@1`). iio 2 is published as `2.0.0-alpha.*` under the `next` tag until it is stable.
 
 ## Milestones
 

@@ -1,0 +1,222 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { Assets, Game, Input, topDown, type AssetOf, type ImageSprite, type Sound } from '../src'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  document.body.innerHTML = ''
+})
+
+/** A 2D context whose every method does nothing, since happy-dom does not draw. */
+function stubCanvasContext(): void {
+  const ctx = new Proxy({}, { get: (_, key) => (key === 'canvas' ? undefined : () => {}), set: () => true })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as CanvasRenderingContext2D)
+}
+
+function newInput(): { input: Input; el: HTMLElement } {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  return { input: new Input(el, () => {}), el }
+}
+
+const key = (type: 'keydown' | 'keyup', code: string, k: string) => new KeyboardEvent(type, { code, key: k })
+/**
+ * A primary mouse event. As in browsers, `button` is -1 on a move that changes no button and 0
+ * otherwise; `buttons` is the left button held for a down, and none otherwise.
+ */
+const pointer = (type: string, init: PointerEventInit = {}) =>
+  new PointerEvent(type, {
+    isPrimary: true,
+    button: type === 'pointermove' ? -1 : 0,
+    buttons: type === 'pointerdown' ? 1 : 0,
+    pointerId: 1,
+    ...init,
+  })
+
+describe('Game', () => {
+  it('returns a canvas it was given to the attributes and styles it had', () => {
+    stubCanvasContext()
+    const canvas = document.createElement('canvas')
+    canvas.setAttribute('style', 'border: 1px solid red')
+    canvas.width = 300
+    document.body.appendChild(canvas)
+    const before = { style: canvas.getAttribute('style'), width: canvas.getAttribute('width') }
+
+    const game = new Game(canvas, { projection: topDown(), paused: true })
+    expect(canvas.getAttribute('role')).toBe('application')
+    expect(canvas.style.touchAction).toBe('none')
+    game.destroy()
+
+    expect(canvas.getAttribute('style')).toBe(before.style)
+    expect(canvas.getAttribute('width')).toBe(before.width)
+    expect(canvas.hasAttribute('height')).toBe(false)
+    expect(canvas.hasAttribute('role')).toBe(false)
+    expect(canvas.hasAttribute('aria-label')).toBe(false)
+    expect(canvas.hasAttribute('tabindex')).toBe(false)
+    expect(canvas.isConnected).toBe(true)
+  })
+
+  it('removes a canvas it created', () => {
+    stubCanvasContext()
+    const box = document.createElement('div')
+    document.body.appendChild(box)
+    const game = new Game(box, { projection: topDown(), paused: true })
+    expect(box.querySelector('canvas')).not.toBeNull()
+    game.destroy()
+    expect(box.querySelector('canvas')).toBeNull()
+  })
+})
+
+describe('Input', () => {
+  it('keeps a name down while another key with that name is held', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(key('keydown', 'ShiftLeft', 'Shift'))
+    el.dispatchEvent(key('keydown', 'ShiftRight', 'Shift'))
+    el.dispatchEvent(key('keyup', 'ShiftLeft', 'Shift'))
+    expect(input.isDown('shift')).toBe(true)
+    el.dispatchEvent(key('keyup', 'ShiftRight', 'Shift'))
+    expect(input.isDown('shift')).toBe(false)
+    expect(input.wasReleased('shift')).toBe(true)
+  })
+
+  it('lets go of the pointer when the window loses focus', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown'))
+    expect(input.pointer.down).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(input.isDown('pointer')).toBe(false)
+    expect(input.pointer.down).toBe(false)
+  })
+
+  it('stays released after a blur until the button is pressed again', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown'))
+    window.dispatchEvent(new Event('blur'))
+    // The same button, still held, moving after focus returns.
+    el.dispatchEvent(pointer('pointermove', { buttons: 1 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+    el.dispatchEvent(pointer('pointerup', { buttons: 0 }))
+    el.dispatchEvent(pointer('pointerdown'))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+  })
+
+  it('presses for a new left click chorded onto a right button held through a blur', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    window.dispatchEvent(new Event('blur'))
+    el.dispatchEvent(pointer('pointermove', { button: 0, buttons: 3 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+  })
+
+  it('does not press when a left button held through a blur moves with the right one changing', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown'))
+    window.dispatchEvent(new Event('blur'))
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 3 }))
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 1 }))
+    expect(input.pointer.down).toBe(false)
+  })
+
+  it('only presses the pointer for the primary button', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointerup', { button: 2, buttons: 0 }))
+    el.dispatchEvent(pointer('pointerdown', { isPrimary: false, pointerId: 2 }))
+    expect(input.isDown('pointer')).toBe(false)
+    expect(input.pointer.down).toBe(false)
+
+    el.dispatchEvent(pointer('pointerdown'))
+    expect(input.pointer.down).toBe(true)
+    el.dispatchEvent(pointer('pointerup'))
+    expect(input.isDown('pointer')).toBe(false)
+  })
+
+  // Browsers report a second mouse button pressed or released while another is held as pointermove.
+  it('releases the pointer when the left button lifts while the right is held', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 0, buttons: 1 }))
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 3 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+    el.dispatchEvent(pointer('pointermove', { button: 0, buttons: 2 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+    el.dispatchEvent(pointer('pointerup', { button: 2, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+  })
+
+  // Mouse, pen and touch each have their own primary pointer (W3C Pointer Events, "primary pointer").
+  it('keeps a touch press down while an idle mouse moves', () => {
+    const { input, el } = newInput()
+    const touch = { pointerId: 7, pointerType: 'touch' }
+    el.dispatchEvent(pointer('pointerdown', { ...touch, clientX: 10, clientY: 10 }))
+    el.dispatchEvent(pointer('pointermove', { pointerType: 'mouse', buttons: 0, clientX: 90, clientY: 90 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+    expect([input.pointer.x, input.pointer.y]).toEqual([10, 10])
+    el.dispatchEvent(pointer('pointerup', { ...touch, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+  })
+
+  it('keeps a touch press down when a pen is cancelled, and ends it when the touch is', () => {
+    const { input, el } = newInput()
+    const touch = { pointerId: 7, pointerType: 'touch' }
+    el.dispatchEvent(pointer('pointerdown', touch))
+    el.dispatchEvent(pointer('pointercancel', { pointerId: 9, pointerType: 'pen', buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+    el.dispatchEvent(pointer('pointercancel', { ...touch, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+    // A new press from another pointer works once the first has ended.
+    el.dispatchEvent(pointer('pointerdown', { pointerType: 'mouse' }))
+    expect(input.pointer.down).toBe(true)
+  })
+
+  it('keeps the pointer down when the right button lifts while the left is held', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointermove', { button: 0, buttons: 3 }))
+    expect(input.pointer.down).toBe(true)
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 1 }))
+    expect(input.pointer.down).toBe(true)
+    el.dispatchEvent(pointer('pointerup', { button: 0, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+  })
+})
+
+describe('Assets', () => {
+  it('does not open an audio context for a sound that finishes loading after destroy', async () => {
+    let created = 0
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'running'
+        constructor() {
+          created++
+        }
+        close() {
+          return Promise.resolve()
+        }
+        decodeAudioData() {
+          return Promise.resolve({})
+        }
+      },
+    )
+    let respond!: (r: Response) => void
+    vi.stubGlobal('fetch', () => new Promise<Response>((r) => (respond = r)))
+
+    const assets = new Assets()
+    const loading = assets.load({ jump: 'jump.ogg' })
+    await Promise.resolve()
+    assets.destroy()
+    respond(new Response(new ArrayBuffer(4)))
+
+    await expect(loading).rejects.toThrow(/destroyed/)
+    expect(created).toBe(0)
+  })
+
+  it('types audio paths as sounds in any case and with a query', () => {
+    expectTypeOf<AssetOf<'jump.ogg'>>().toEqualTypeOf<Sound>()
+    expectTypeOf<AssetOf<'JUMP.OGG'>>().toEqualTypeOf<Sound>()
+    expectTypeOf<AssetOf<'jump.ogg?v=1'>>().toEqualTypeOf<Sound>()
+    expectTypeOf<AssetOf<'hero.png'>>().toEqualTypeOf<ImageSprite>()
+    expectTypeOf<AssetOf<'hero.png?v=1'>>().toEqualTypeOf<ImageSprite>()
+  })
+})
