@@ -158,6 +158,21 @@ describe('Scene collisions', () => {
     expect(calls).toBe(2)
   })
 
+  it('stops a check once a handler untags the first entity', () => {
+    const scene = new Scene()
+    const bullet = scene.add({ pos: [0, 0], collider: { circle: 0.5 }, tags: ['bullet'] })
+    scene.add({ pos: [0.5, 0], collider: { circle: 0.5 }, tags: ['enemy'] })
+    scene.add({ pos: [-0.5, 0], collider: { circle: 0.5 }, tags: ['enemy'] })
+    let calls = 0
+    scene.collide('bullet', 'enemy', (b) => {
+      calls++
+      b.untag('bullet')
+    })
+    scene.step(0)
+    expect(calls).toBe(1)
+    expect(bullet.has('bullet')).toBe(false)
+  })
+
   it('visits each pair once when both sides use the same tag', () => {
     const scene = new Scene()
     scene.add({ pos: [0, 0], collider: { circle: 1 }, tags: ['ball'] })
