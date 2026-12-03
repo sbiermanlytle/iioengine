@@ -101,7 +101,9 @@ export class Entity {
     e.unlink()
     e.parent = this
     this.children.push(e)
+    // The child joins this entity's scene, or leaves its old one if this entity is in none.
     if (this.scene) this.scene.attach(e)
+    else e.leaveScene()
     return e
   }
 
@@ -111,6 +113,11 @@ export class Entity {
     const i = list ? list.indexOf(this) : -1
     if (i >= 0) list!.splice(i, 1)
     this.parent = null
+  }
+
+  private leaveScene(): void {
+    this.scene = null
+    for (const c of this.children) c.leaveScene()
   }
 
   /**

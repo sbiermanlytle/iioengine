@@ -113,6 +113,20 @@ describe('Entity', () => {
     expect(scene.all()).toEqual([])
   })
 
+  it('takes a child out of its old scene when it moves under a parent outside any scene', () => {
+    const scene = new Scene()
+    const old = scene.add({ children: [{ children: [{}] }] })
+    const child = old.children[0]!
+    const grandchild = child.children[0]!
+    const parent = new Entity()
+    parent.add(child)
+    expect([child.scene, grandchild.scene]).toEqual([null, null])
+    child.remove()
+    expect([child.removed, grandchild.removed]).toEqual([true, true])
+    scene.step(dt)
+    expect(scene.all()).toEqual([old])
+  })
+
   it('refuses to add an entity under itself or its own descendant', () => {
     const scene = new Scene()
     const parent = scene.add({ children: [{ children: [{}] }] })
