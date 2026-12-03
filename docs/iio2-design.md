@@ -21,7 +21,7 @@ playable scene.
 
 - 3D. The racer is a pseudo-3D road made of scaled 2D sprites, not a 3D scene.
 - An editor or level-design tool.
-- Compatibility with iio 1 code. iio 1 stays available at the `v1.4.0` tag and in `legacy/`.
+- Compatibility with iio 1 code. iio 1 stays available at the `v1.4.0` tag and in `archived-v1/`.
 - Rigid-body physics. Box2D-style simulation can be a plugin later; the core has collision
   detection with simple responses.
 
@@ -285,7 +285,7 @@ to near. World `pos` for things on the road is `[lateral offset, distance along 
 ## Repository layout
 
 ```
-legacy/            iio 1.4 source, build and demos, unchanged
+archived-v1/       iio 1.4 source, build and demos, unchanged
 src/
   core/            Game, Loop, Entity, Camera
   math/            Vec2, Vec3, Color, Rect
