@@ -224,4 +224,9 @@ describe('frameAt', () => {
     expect([at(0.1), at(0.2), at(0.3), at(0.4)]).toEqual([1, 2, 3, 0])
     expect(frameAt({ kind: 'animation', frames: [frame(0, 0.1), frame(1, 0.2)], loop: true }, 0.1).x).toBe(1)
   })
+
+  it('shows a very short frame next to a much longer one', () => {
+    const anim = { kind: 'animation', frames: [frame(0, 1e-10), frame(1, 1)], loop: true } as const
+    expect([0, 5e-11, 1e-10, 0.5].map((time) => frameAt(anim, time).x)).toEqual([0, 0, 1, 1])
+  })
 })
