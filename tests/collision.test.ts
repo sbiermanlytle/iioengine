@@ -59,6 +59,16 @@ describe('SpatialHash', () => {
     expect(calls).toBe(1)
   })
 
+  it('finishes a step and still collides far beyond the range of exact integers', () => {
+    const scene = new Scene({ cellSize: 1 })
+    scene.add({ pos: [1e20, 0], collider: { circle: 1 }, tags: ['a'] })
+    scene.add({ pos: [1e20, 0], collider: { circle: 1 }, tags: ['a'] })
+    let calls = 0
+    scene.collide('a', 'a', () => calls++)
+    scene.step(0)
+    expect(calls).toBe(1)
+  })
+
   it('only returns items in nearby cells', () => {
     const hash = new SpatialHash<string>(2)
     hash.insert('near', { minX: 0, minY: 0, maxX: 1, maxY: 1 })
