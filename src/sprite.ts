@@ -148,13 +148,15 @@ export function frameAt(anim: Animation, time: number): Frame {
   if (!anim.loop && time >= total) return last
   let t = time % total
   if (t < 0) t += total
-  // Compare against each frame's end time rather than subtracting durations one by one, and
-  // allow for rounding, so a time exactly on a frame boundary shows the next frame.
-  const epsilon = total * 1e-9
+  // Compare against each frame's end time rather than subtracting durations one by one. Adding
+  // up durations can leave the end a few ulps high (0.1 + 0.1 + 0.1 > 0.3), so allow that much,
+  // so a time exactly on a boundary shows the next frame. The allowance stays under half of the
+  // frame, so however short a frame is, it is never skipped.
   let end = 0
-  for (const f of frames) {
+  for (const [i, f] of frames.entries()) {
     end += f.duration
-    if (t < end - epsilon) return f
+    const rounding = Math.min((i + 1) * end * Number.EPSILON, f.duration / 2)
+    if (t < end - rounding) return f
   }
   return anim.loop ? (frames[0] as Frame) : last
 }
