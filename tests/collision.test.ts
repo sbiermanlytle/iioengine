@@ -41,6 +41,24 @@ describe('SpatialHash', () => {
     }
   })
 
+  it('returns oversized items from every query, and every item from an oversized query', () => {
+    const hash = new SpatialHash<string>(1)
+    hash.insert('small', { minX: 0, minY: 0, maxX: 0.5, maxY: 0.5 })
+    hash.insert('huge', { minX: -1e6, minY: -1e6, maxX: 1e6, maxY: 1e6 })
+    expect([...hash.query({ minX: 50, minY: 50, maxX: 51, maxY: 51 })]).toEqual(['huge'])
+    expect(new Set(hash.query({ minX: -1e9, minY: -1e9, maxX: 1e9, maxY: 1e9 }))).toEqual(new Set(['small', 'huge']))
+  })
+
+  it('finishes a step and still collides with a cell size tiny next to the colliders', () => {
+    const scene = new Scene({ cellSize: 1e-320 })
+    scene.add({ pos: [1, 0], collider: { circle: 1 }, tags: ['a'] })
+    scene.add({ pos: [1.5, 0], collider: { circle: 1 }, tags: ['a'] })
+    let calls = 0
+    scene.collide('a', 'a', () => calls++)
+    scene.step(0)
+    expect(calls).toBe(1)
+  })
+
   it('only returns items in nearby cells', () => {
     const hash = new SpatialHash<string>(2)
     hash.insert('near', { minX: 0, minY: 0, maxX: 1, maxY: 1 })
