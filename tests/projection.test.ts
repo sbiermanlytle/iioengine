@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Camera, isometric, sideScroller, topDown, Vec3, type CameraView, type Projection } from '../src'
+import { Camera, isometric, MAX_SCALE, MIN_SCALE, sideScroller, topDown, Vec3, type CameraView, type Projection } from '../src'
 
 const view: CameraView = { x: 3, y: -2, zoom: 1.5, width: 800, height: 600 }
 
@@ -72,43 +72,53 @@ describe('isometric', () => {
 })
 
 describe('Camera zoom', () => {
-  it('refuses zero, negative and non-finite zoom, so picking never returns NaN', () => {
+  it('refuses a zoom outside 1e-6 to 1e6, so projections never return NaN or Infinity', () => {
     const camera = new Camera()
-    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => (camera.zoom = bad)).toThrow(/positive/)
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 1e-7, 1e7, Number.MAX_VALUE]) {
+      expect(() => (camera.zoom = bad)).toThrow(/camera zoom must be a number from 0.000001 to 1000000/)
     }
     expect(camera.zoom).toBe(1)
     camera.zoom = 2
     expect(camera.zoom).toBe(2)
+    camera.zoom = MAX_SCALE
+    expect(camera.zoom).toBe(MAX_SCALE)
   })
 })
 
 describe('projection scales', () => {
-  it('refuses a zero, negative or non-finite unit or tile size', () => {
-    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => topDown({ unit: bad })).toThrow(/unit must be a positive/)
-      expect(() => sideScroller({ unit: bad })).toThrow(/unit must be a positive/)
-      expect(() => isometric({ tile: [bad, 32] })).toThrow(/tile width must be a positive/)
-      expect(() => isometric({ tile: [64, bad] })).toThrow(/tile height must be a positive/)
+  it('refuses a unit or tile size outside 1e-6 to 1e6', () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.MIN_VALUE, 1e-307, 1e-7, 1e7]) {
+      expect(() => topDown({ unit: bad })).toThrow(/unit must be a number from/)
+      expect(() => sideScroller({ unit: bad })).toThrow(/unit must be a number from/)
+      expect(() => isometric({ tile: [bad, 32] })).toThrow(/tile width must be a number from/)
+      expect(() => isometric({ tile: [64, bad] })).toThrow(/tile height must be a number from/)
     }
   })
 
-  it.each([topDown(), sideScroller(), isometric()])('$name refuses to pick through a view with zero zoom', (projection) => {
-    for (const zoom of [0, Number.NaN]) {
-      expect(() => projection.toWorld({ x: 10, y: 10 }, { ...view, zoom })).toThrow(/view zoom must be a positive/)
+  it.each([topDown(), sideScroller(), isometric()])('$name refuses a view zoom outside the range', (projection) => {
+    for (const zoom of [0, Number.NaN, 1e-7, Number.MAX_VALUE]) {
+      const v = { ...view, zoom }
+      expect(() => projection.toWorld({ x: 10, y: 10 }, v)).toThrow(/view zoom must be a number from/)
+      expect(() => projection.toScreen({ x: 1, y: 2, z: 3 }, v)).toThrow(/view zoom must be a number from/)
+      expect(() => projection.pixelsPerUnit(v)).toThrow(/view zoom must be a number from/)
     }
   })
 
-  it('refuses a scale so small that dividing by it overflows', () => {
-    expect(() => topDown({ unit: Number.MIN_VALUE })).toThrow(/unit must be a positive/)
-    expect(() => isometric({ tile: [64, Number.MIN_VALUE] })).toThrow(/tile height must be a positive/)
-  })
-
+  // The extremes of both ranges together: product 1e-12 or 1e12.
   it.each([
-    topDown({ unit: 1e-300 }),
-    sideScroller({ unit: 1e-300 }),
-    isometric({ tile: [1e-300, 1e-300] }),
-  ])('$name refuses to pick when scale × zoom underflows, instead of returning NaN', (projection) => {
-    expect(() => projection.toWorld({ x: 10, y: 10 }, { ...view, zoom: 1e-300 })).toThrow(/× view zoom must be a positive/)
+    ['topDown', (s: number) => topDown({ unit: s })],
+    ['sideScroller', (s: number) => sideScroller({ unit: s })],
+    ['isometric', (s: number) => isometric({ tile: [s, s] })],
+  ] as const)('%s stays finite at the smallest and largest scales and zoom', (_, make) => {
+    for (const scale of [MIN_SCALE, MAX_SCALE]) {
+      const projection = make(scale)
+      for (const zoom of [MIN_SCALE, MAX_SCALE]) {
+        const v = { ...view, zoom, x: 1e3, y: -1e3 }
+        const w = projection.toWorld({ x: 0, y: 1e4 }, v)
+        const s = projection.toScreen({ x: 1e6, y: -1e6, z: 1e3 }, v)
+        const values = [w.x, w.y, w.z, s.x, s.y, projection.pixelsPerUnit(v)]
+        expect(values.every(Number.isFinite), `scale ${scale}, zoom ${zoom}: ${values}`).toBe(true)
+      }
+    }
   })
 })

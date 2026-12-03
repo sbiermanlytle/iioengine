@@ -1,4 +1,5 @@
 import { clamp, lerp, Vec2, Vec3, type Vec2Like } from '../math/vec.js'
+import { checkScale } from '../math/scaleRange.js'
 import type { Entity } from './entity.js'
 
 /** Everything a projection needs from the camera to place things on screen. */
@@ -39,14 +40,13 @@ export class Camera {
   private readonly scratch = new Vec3()
   private zoomValue = 1
 
-  /** Scale on top of the projection's: 2 shows things twice as large. Must be a positive number. */
+  /** Scale on top of the projection's: 2 shows things twice as large. From 1e-6 to 1e6. */
   get zoom(): number {
     return this.zoomValue
   }
 
   set zoom(value: number) {
-    if (!(value > 0) || !Number.isFinite(value)) throw new RangeError(`iio: camera zoom must be a positive number, got ${value}`)
-    this.zoomValue = value
+    this.zoomValue = checkScale('camera zoom', value)
   }
 
   follow(entity: Entity, options: FollowOptions = {}): this {
