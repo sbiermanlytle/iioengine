@@ -2,9 +2,11 @@
  * iio Engine 2. Import everything as one namespace:
  *
  *   import * as iio from 'iioengine'
+ *   const game = iio.start(canvas, { projection: iio.topDown() })
  */
 export const version = '2.0.0-alpha.0'
 
+export { start, Game, type GameOptions } from './core/game.js'
 export { Scene, type SceneOptions } from './core/scene.js'
 export { Entity, type EntityOptions, type Behavior, type BehaviorResult } from './core/entity.js'
 export { Camera, type CameraView, type CameraBounds, type FollowOptions } from './core/camera.js'
@@ -42,9 +44,14 @@ export type {
   TextOptions,
 } from './sprite.js'
 
+export { tilemap, type TilemapOptions, type TileDef } from './tilemap.js'
+
 export { overlap, resolveCollider, boundsOf, type Collider, type Shape2D, type Bounds } from './collision/collider.js'
 export { SpatialHash } from './collision/spatialHash.js'
 export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse } from './collision/collisionSystem.js'
+
+export { Input, keyName, type Pointer, type InputEvent } from './input/input.js'
+export { Assets, Sound, type AssetSource, type AssetOf, type JsonSheetSource, type GridSheetSource, type LoadOptions } from './assets/assets.js'
 
 export { CanvasRenderer, type CanvasRendererOptions } from './render/canvasRenderer.js'
 export type { Renderer, DrawParams } from './render/renderer.js'

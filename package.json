@@ -36,6 +36,7 @@
     "iio"
   ],
   "scripts": {
+    "dev": "vite --open /demos/",
     "build": "vite build && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -1,15 +1,80 @@
 # iio Engine 2
 
-iio 2 is a new version of iio Engine for 2D games in four views: top-down, side-scroller,
-isometric and a 2D racer. It is being built in stages; the design is in
-[docs/iio2-design.md](docs/iio2-design.md).
+A 2D game engine for the browser that draws the same game from different views: top-down,
+isometric and side-scrolling now, with a 2D racer to come. Written in TypeScript with no runtime
+dependencies.
 
-iio Engine 1 is in [`archived-v1/`](archived-v1/) and remains `iioengine@1` on npm.
+> **Alpha.** `2.0.0-alpha` is published under the npm `next` tag. The API will still change.
+> iio Engine 1 is in [`archived-v1/`](archived-v1/) and remains `iioengine@1` on npm.
+
+```bash
+npm install iioengine@next
+```
+
+```ts
+import * as iio from 'iioengine'
+
+const game = iio.start('#game', { projection: iio.isometric({ tile: [64, 32] }) })
+
+const car = game.add({
+  sprite: iio.rect([1, 2], 'tomato'),   // what you see
+  collider: { box: [1, 2] },            // what collides, in world units
+  pos: [4, 7],                          // world coordinates; the projection maps them to the screen
+  tags: ['car'],
+  behaviors: [iio.velocity([0, 2])],
+})
+
+game.collide('car', 'wall', undefined, { response: 'block' })
+game.camera.follow(car)
+```
+
+Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from above.
+
+## Concepts
+
+- **World coordinates.** Every position is in world units. `pos: [x, y]` is on the ground and
+  `pos: [x, y, z]` adds height. The projection turns world units into pixels.
+- **Projections.** `iio.topDown({ unit })`, `iio.sideScroller({ unit, gravity })` and
+  `iio.isometric({ tile })` decide where things are drawn, what is in front, and which world
+  point is under the pointer. `game.projection` can be swapped while the game runs.
+- **Entities.** `game.add({...})` takes a sprite, a collider, tags, behaviours, a layer and
+  children, and returns the `Entity`. Sprite and collider are separate.
+- **Behaviours.** `velocity`, `acceleration`, `spin`, `fade`, `shrink`, `bounds` and `tween`.
+  They update with `dt`, so speed does not depend on frame rate. A behaviour is a plain object with
+  `init` and `update`, so writing your own is easy. Entities also have `vel` and `spin` fields and
+  an `onUpdate` callback.
+- **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
+  through a spatial hash. `response: 'block'` pushes the first entity out of the second.
+- **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
+  `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
+  becomes a diamond in isometric.
+- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`.
+- **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
+- **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
+  then `isDown`, `wasPressed` or `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground
+  point under the pointer. Keys reach the game while its canvas has focus (a click focuses it, or call
+  `game.canvas.focus()`).
+- **Assets.** `await game.assets.load({ hero: 'hero.png', run: { sheet: 'run.png', grid: { w: 32, h: 32 } }, jump: 'jump.ogg' })`.
+- **Loop.** One fixed-step loop per game, drawing with interpolation. `game.pause()`,
+  `game.resume()` and `game.destroy()`, so games can be mounted and unmounted (in React, for example).
+- **Scene.** `iio.Scene` is the simulation without the browser, for tests and servers.
+
+The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
+
+## Status
+
+Done in this alpha: the core, top-down, isometric (basic depth sorting) and side-scroller
+projections, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
+camera.
+
+Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer,
+`platformer` and parallax for side-scrollers, and the 2D racer (`iio.road`, `carHandling`).
 
 ## Developing
 
 ```bash
 npm install
+npm run dev        # demos at http://localhost:5173/demos/
 npm test
 npm run typecheck
 npm run build
