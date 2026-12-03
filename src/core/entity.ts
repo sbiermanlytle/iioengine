@@ -113,11 +113,15 @@ export class Entity {
     this.parent = null
   }
 
-  /** Removes the entity (and its children) at the end of the current update. */
+  /**
+   * Removes the entity and its descendants. In a scene they leave at the end of the current
+   * update; outside one, every descendant is marked removed straight away.
+   */
   remove(): void {
     if (this.removed) return
     this.removed = true
-    this.scene?.queueRemoval(this)
+    if (this.scene) this.scene.queueRemoval(this)
+    else for (const c of this.children) c.remove()
   }
 
   /** Position in the world, adding up parents' positions. */
