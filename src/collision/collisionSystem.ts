@@ -1,0 +1,149 @@
+import type { Entity } from '../core/entity.js'
+import { Vec3 } from '../math/vec.js'
+import { boundsOf, overlap, resolveCollider, type Shape2D } from './collider.js'
+import { SpatialHash } from './spatialHash.js'
+
+/**
+ * `none` only calls the handler. `block` also pushes the first entity out of the second and stops
+ * its velocity into the surface; the second entity does not move.
+ */
+export type CollisionResponse = 'none' | 'block'
+
+export interface CollideOptions {
+  readonly response?: CollisionResponse
+}
+
+export type CollideHandler = (a: Entity, b: Entity) => void
+
+interface Rule {
+  readonly a: string
+  readonly b: string
+  readonly fn: CollideHandler | undefined
+  readonly response: CollisionResponse
+}
+
+/** One rule's work in one update. */
+interface Pass {
+  readonly rule: Rule
+  /** Entities to check as the rule's first side, in order. Entries before `next` are done. */
+  readonly queue: Entity[]
+  /** Entities in the queue not checked yet, so none is queued twice at once. */
+  readonly pending: Set<Entity>
+  /** Pairs already handled, so each meets once per rule per update. */
+  readonly handled: Set<string>
+}
+
+/**
+ * Checks the collision rules declared with `collide()` once per update. When a response or handler
+ * moves either entity of a pair, that entity is filed at its new place and everything that may now
+ * meet it there is checked again, so overlaps it makes are found in the same update. Moves of other
+ * entities (a handler moving a third entity, or a parent and so its children) are seen next update.
+ */
+export class CollisionSystem {
+  private readonly rules = new Set<Rule>()
+  private readonly hash: SpatialHash<Entity>
+  private readonly scratch = new Vec3()
+
+  constructor(cellSize = 4) {
+    this.hash = new SpatialHash<Entity>(cellSize)
+  }
+
+  /** Returns a function that removes the rule. */
+  add(a: string, b: string, fn?: CollideHandler, options: CollideOptions = {}): () => void {
+    const rule: Rule = { a, b, fn, response: options.response ?? 'none' }
+    this.rules.add(rule)
+    return () => this.rules.delete(rule)
+  }
+
+  run(entities: readonly Entity[]): void {
+    if (this.rules.size === 0) return
+    this.hash.clear()
+    const colliding: Entity[] = []
+    for (const e of entities) {
+      if (!this.active(e)) continue
+      colliding.push(e)
+      this.hash.insert(e, boundsOf(this.shapeOf(e)))
+    }
+    for (const rule of this.rules) {
+      const queue = colliding.filter((e) => e.has(rule.a))
+      const pass: Pass = { rule, queue, pending: new Set(queue), handled: new Set() }
+      for (let next = 0; next < queue.length; next++) {
+        const e = queue[next]!
+        pass.pending.delete(e)
+        // An earlier handler may have removed the entity, cleared its collider or untagged it.
+        if (this.active(e) && e.has(rule.a)) this.check(pass, e)
+      }
+    }
+  }
+
+  /** Runs the pass's rule for `e` against every entity it overlaps, until either side moves. */
+  private check(pass: Pass, e: Entity): void {
+    const { rule } = pass
+    const at = this.shapeOf(e)
+    for (const other of this.hash.query(boundsOf(at))) {
+      if (other === e || !this.active(other) || !other.has(rule.b)) continue
+      // With the same tag on both sides each pair is found from both ends, so the key ignores order.
+      const key = rule.a === rule.b && other.id < e.id ? `${other.id}:${e.id}` : `${e.id}:${other.id}`
+      if (pass.handled.has(key)) continue
+      // Both from current positions: an earlier handler may have moved either one.
+      const otherWas = this.shapeOf(other)
+      const push = overlap(this.shapeOf(e), otherWas)
+      if (!push) continue
+      pass.handled.add(key)
+      if (rule.response === 'block') this.block(e, push.x, push.y)
+      rule.fn?.(e, other)
+      if (this.active(other)) this.refileIfMoved(pass, other, otherWas)
+      if (!this.active(e)) return
+      // A move is filed even when the handler also untagged `e`, since later rules use the same hash.
+      // Untagged, the rest of its pairs no longer apply; moved, it is queued to check again.
+      if (this.refileIfMoved(pass, e, at) || !e.has(rule.a)) return
+    }
+  }
+
+  /**
+   * If `x` is no longer where `was` says, files it at its new place and queues whatever may meet it
+   * there: `x` itself as the first side, and first-side entities near it if it is a second side.
+   * Old hash entries stay, which is harmless: every overlap test uses current positions.
+   */
+  private refileIfMoved(pass: Pass, x: Entity, was: Shape2D): boolean {
+    const now = this.shapeOf(x)
+    if (now.x === was.x && now.y === was.y) return false
+    const bounds = boundsOf(now)
+    this.hash.insert(x, bounds)
+    if (x.has(pass.rule.a)) this.enqueue(pass, x)
+    if (x.has(pass.rule.b)) {
+      for (const near of this.hash.query(bounds)) if (near !== x && near.has(pass.rule.a)) this.enqueue(pass, near)
+    }
+    return true
+  }
+
+  private enqueue(pass: Pass, e: Entity): void {
+    if (pass.pending.has(e)) return
+    pass.pending.add(e)
+    pass.queue.push(e)
+  }
+
+  private active(e: Entity): boolean {
+    return !e.removed && e.collider !== null
+  }
+
+  /** Moves `e` out by the push and removes the part of its velocity that points into the contact. */
+  private block(e: Entity, px: number, py: number): void {
+    e.pos.x += px
+    e.pos.y += py
+    const len = Math.hypot(px, py)
+    if (len === 0) return
+    const nx = px / len
+    const ny = py / len
+    const into = e.vel.x * nx + e.vel.y * ny
+    if (into < 0) {
+      e.vel.x -= into * nx
+      e.vel.y -= into * ny
+    }
+  }
+
+  /** Only for active entities, which have a collider. */
+  private shapeOf(e: Entity): Shape2D {
+    return resolveCollider(e.collider as NonNullable<Entity['collider']>, e.worldPos(this.scratch))
+  }
+}

@@ -1,3 +1,4 @@
+import type { Collider } from '../collision/collider.js'
 import { lerp, Vec2, Vec3, type Vec3Like } from '../math/vec.js'
 import type { Scene } from './scene.js'
 
@@ -18,6 +19,7 @@ export interface Behavior {
 export interface EntityOptions {
   /** World position. For a child, relative to its parent. */
   readonly pos?: Vec3Like
+  readonly collider?: Collider
   readonly tags?: readonly string[]
   readonly behaviors?: readonly Behavior[]
   readonly rotation?: number
@@ -40,6 +42,7 @@ export class Entity {
   rotation: number
   scale: number
   alpha: number
+  collider: Collider | null
   onUpdate: ((entity: Entity, dt: number) => void) | null
   data: Record<string, unknown>
   removed = false
@@ -55,6 +58,7 @@ export class Entity {
     this.rotation = options.rotation ?? 0
     this.scale = options.scale ?? 1
     this.alpha = options.alpha ?? 1
+    this.collider = options.collider ?? null
     this.onUpdate = options.onUpdate ?? null
     this.data = { ...options.data }
     this.tags = new Set(options.tags)

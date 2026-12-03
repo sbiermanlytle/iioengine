@@ -1,4 +1,10 @@
+import { CollisionSystem, type CollideHandler, type CollideOptions } from '../collision/collisionSystem.js'
 import { Entity, type EntityOptions } from './entity.js'
+
+export interface SceneOptions {
+  /** Size of the collision grid's cells in world units. Roughly the size of a typical entity or larger. */
+  readonly cellSize?: number
+}
 
 /**
  * The entities and rules of a game, without any drawing or browser APIs. `Game` drives a scene;
@@ -6,10 +12,15 @@ import { Entity, type EntityOptions } from './entity.js'
  */
 export class Scene {
   readonly entities: Entity[] = []
+  readonly collisions: CollisionSystem
   /** Seconds of game time stepped so far. */
   time = 0
   private removals: Entity[] = []
   private readonly listeners = new Set<(dt: number) => void>()
+
+  constructor(options: SceneOptions = {}) {
+    this.collisions = new CollisionSystem(options.cellSize)
+  }
 
   add(entity: EntityOptions | Entity): Entity {
     const e = entity instanceof Entity ? entity : new Entity(entity)
@@ -49,18 +60,24 @@ export class Scene {
     visit(this.entities)
   }
 
+  /** Calls `fn` whenever an entity tagged `a` overlaps one tagged `b`. Returns a function that removes the rule. */
+  collide(a: string, b: string, fn?: CollideHandler, options?: CollideOptions): () => void {
+    return this.collisions.add(a, b, fn, options)
+  }
+
   /** Calls `fn` at the start of every update. Returns a function that stops it. */
   onUpdate(fn: (dt: number) => void): () => void {
     this.listeners.add(fn)
     return () => this.listeners.delete(fn)
   }
 
-  /** Advances the game by `dt` seconds: listeners, entity updates, then removals. */
+  /** Advances the game by `dt` seconds: listeners, entity updates, collisions, then removals. */
   step(dt: number): void {
     const list = this.all()
     for (const e of list) e.savePrev()
     for (const fn of [...this.listeners]) fn(dt)
     for (const e of list) if (!e.removed) e.update(dt)
+    this.collisions.run(this.all())
     this.flush()
     this.time += dt
   }
