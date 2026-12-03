@@ -89,9 +89,15 @@ export class Entity {
     return this
   }
 
-  /** Adds a child that moves with this entity. Its `pos` is relative to this one. */
+  /**
+   * Adds a child that moves with this entity. Its `pos` is relative to this one. Throws if the
+   * child is this entity or one of its ancestors, since that would make a loop.
+   */
   add(child: EntityOptions | Entity): Entity {
     const e = child instanceof Entity ? child : new Entity(child)
+    for (let a: Entity | null = this; a; a = a.parent) {
+      if (a === e) throw new Error('iio: cannot add an entity to itself or to one of its descendants')
+    }
     e.unlink()
     e.parent = this
     this.children.push(e)

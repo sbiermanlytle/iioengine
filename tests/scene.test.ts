@@ -85,6 +85,34 @@ describe('Entity', () => {
     expect(scene.all()).toEqual([])
   })
 
+  it('marks every descendant removed, so a camera stops following a removed child', () => {
+    const scene = new Scene()
+    const parent = scene.add({ children: [{ children: [{}] }] })
+    const child = parent.children[0]!
+    const grandchild = child.children[0]!
+    const camera = new Camera()
+    camera.follow(grandchild)
+    parent.remove()
+    scene.step(dt)
+    expect([child.removed, grandchild.removed]).toEqual([true, true])
+    expect([child.scene, grandchild.scene]).toEqual([null, null])
+    grandchild.pos.set(50, 50)
+    camera.update()
+    expect([camera.pos.x, camera.pos.y]).toEqual([0, 0])
+  })
+
+  it('refuses to add an entity under itself or its own descendant', () => {
+    const scene = new Scene()
+    const parent = scene.add({ children: [{ children: [{}] }] })
+    const child = parent.children[0]!
+    const grandchild = child.children[0]!
+    expect(() => parent.add(parent)).toThrow(/descendants/)
+    expect(() => grandchild.add(parent)).toThrow(/descendants/)
+    expect(grandchild.parent).toBe(child)
+    expect(scene.all()).toEqual([parent, child, grandchild])
+    scene.step(dt)
+  })
+
   it('interpolates its drawing position between updates', () => {
     const scene = new Scene()
     const e = scene.add({ behaviors: [velocity([60, 0])] })

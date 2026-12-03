@@ -94,7 +94,9 @@ export class Scene {
     }
   }
 
+  /** Takes a removed entity and its descendants out of the scene; the descendants count as removed too. */
   private detach(e: Entity): void {
+    e.removed = true
     e.scene = null
     for (const c of e.children) this.detach(c)
   }
