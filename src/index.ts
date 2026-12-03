@@ -29,3 +29,4 @@ export { CollisionSystem, type CollideHandler, type CollideOptions, type Collisi
 export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XYZ } from './math/vec.js'
 export { Color, css, type ColorLike } from './math/colorMath.js'
 export { linear, easeIn, easeOut, easeInOut, type Ease } from './math/ease.js'
+export { MIN_SCALE, MAX_SCALE } from './math/scaleRange.js'
