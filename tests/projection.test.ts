@@ -98,4 +98,17 @@ describe('projection scales', () => {
       expect(() => projection.toWorld({ x: 10, y: 10 }, { ...view, zoom })).toThrow(/view zoom must be a positive/)
     }
   })
+
+  it('refuses a scale so small that dividing by it overflows', () => {
+    expect(() => topDown({ unit: Number.MIN_VALUE })).toThrow(/unit must be a positive/)
+    expect(() => isometric({ tile: [64, Number.MIN_VALUE] })).toThrow(/tile height must be a positive/)
+  })
+
+  it.each([
+    topDown({ unit: 1e-300 }),
+    sideScroller({ unit: 1e-300 }),
+    isometric({ tile: [1e-300, 1e-300] }),
+  ])('$name refuses to pick when scale × zoom underflows, instead of returning NaN', (projection) => {
+    expect(() => projection.toWorld({ x: 10, y: 10 }, { ...view, zoom: 1e-300 })).toThrow(/× view zoom must be a positive/)
+  })
 })

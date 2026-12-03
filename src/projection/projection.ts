@@ -25,11 +25,15 @@ export interface Projection {
 }
 
 /**
- * Every scale here divides when picking, so a zero, negative or non-finite one would turn ground
- * positions into NaN. Options are checked once; a view's zoom is checked on each `toWorld`.
+ * Every scale here divides when picking, so one that is zero, negative, non-finite, or so small
+ * that dividing by it overflows would turn ground positions into NaN or Infinity. Options are
+ * checked once; on each `toWorld` the scale actually divided by (option × view zoom) is checked,
+ * since two small but valid numbers can multiply to zero.
  */
 function positive(what: string, value: number): number {
-  if (!(value > 0) || !Number.isFinite(value)) throw new RangeError(`iio: ${what} must be a positive number, got ${value}`)
+  if (!(value > 0) || !Number.isFinite(value) || !Number.isFinite(1 / value)) {
+    throw new RangeError(`iio: ${what} must be a positive number that can be divided by, got ${value}`)
+  }
   return value
 }
 
@@ -49,7 +53,7 @@ export function topDown(options: TopDownOptions = {}): Projection {
       return out.set((p.x - v.x) * s + v.width / 2, (p.y - v.y) * s + v.height / 2)
     },
     toWorld(p, v, out = new Vec3()) {
-      const s = unit * positive('view zoom', v.zoom)
+      const s = positive('unit × view zoom', unit * positive('view zoom', v.zoom))
       return out.set((p.x - v.width / 2) / s + v.x, (p.y - v.height / 2) / s + v.y, 0)
     },
     depth: (p) => p.y,
@@ -79,7 +83,7 @@ export function sideScroller(options: SideScrollerOptions = {}): SideScrollerPro
       return out.set((p.x - v.x) * s + v.width / 2, -(p.y - v.y) * s + v.height / 2)
     },
     toWorld(p, v, out = new Vec3()) {
-      const s = unit * positive('view zoom', v.zoom)
+      const s = positive('unit × view zoom', unit * positive('view zoom', v.zoom))
       return out.set((p.x - v.width / 2) / s + v.x, -(p.y - v.height / 2) / s + v.y, 0)
     },
     depth: () => 0,
@@ -112,9 +116,11 @@ export function isometric(options: IsometricOptions = {}): Projection {
       return out.set(sx * v.zoom + v.width / 2, sy * v.zoom + v.height / 2)
     },
     toWorld(p, v, out = new Vec3()) {
-      positive('view zoom', v.zoom)
-      const a = (p.x - v.width / 2) / v.zoom / hw + (v.x - v.y)
-      const b = (p.y - v.height / 2) / v.zoom / hh + (v.x + v.y)
+      const zoom = positive('view zoom', v.zoom)
+      const sx = positive('tile width × view zoom', hw * zoom)
+      const sy = positive('tile height × view zoom', hh * zoom)
+      const a = (p.x - v.width / 2) / sx + (v.x - v.y)
+      const b = (p.y - v.height / 2) / sy + (v.x + v.y)
       return out.set((a + b) / 2, (b - a) / 2, 0)
     },
     depth: (p) => p.x + p.y,
