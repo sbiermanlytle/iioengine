@@ -80,6 +80,27 @@ describe('Input', () => {
     expect(input.pointer.down).toBe(false)
   })
 
+  it('stays released after a blur until the button is pressed again', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown'))
+    window.dispatchEvent(new Event('blur'))
+    // The same button, still held, moving after focus returns.
+    el.dispatchEvent(pointer('pointermove', { buttons: 1 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+    el.dispatchEvent(pointer('pointerup', { buttons: 0 }))
+    el.dispatchEvent(pointer('pointerdown'))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+  })
+
+  it('still presses from a chord after a blur once the mouse has been seen with its buttons up', () => {
+    const { input, el } = newInput()
+    window.dispatchEvent(new Event('blur'))
+    el.dispatchEvent(pointer('pointermove', { buttons: 0 }))
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointermove', { button: 0, buttons: 3 }))
+    expect(input.pointer.down).toBe(true)
+  })
+
   it('only presses the pointer for the primary button', () => {
     const { input, el } = newInput()
     el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
