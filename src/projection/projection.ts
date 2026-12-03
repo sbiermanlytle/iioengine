@@ -13,9 +13,14 @@ export interface Projection {
   toScreen(p: XYZ, view: CameraView, out?: Vec2): Vec2
   /** Screen position to the world position on the ground (z = 0). */
   toWorld(s: XY, view: CameraView, out?: Vec3): Vec3
-  /** Sort key within a layer: higher draws in front. */
+  /** Sort key within a layer: higher draws in front. Ties are left to the caller (Game draws lower z first). */
   depth(p: XYZ): number
-  /** Screen pixels per world unit, for sizing sprites and shapes measured in world units. */
+  /**
+   * Screen pixels per world unit for things drawn upright: sprites and shapes that are not `flat`.
+   * In top-down and side-scroller views every world unit has this length on screen. Isometric
+   * foreshortens the ground, so there it is the length of one unit of height (z); ground lengths
+   * come out longer, and `flat` shapes are projected point by point instead.
+   */
   pixelsPerUnit(view: CameraView): number
 }
 
@@ -80,7 +85,8 @@ export interface IsometricOptions {
 
 /**
  * Isometric (2:1 dimetric by default). World x runs down-right, y runs down-left, and z lifts
- * things up by one tile height per unit. Things nearer the viewer (higher x + y) draw in front.
+ * things up by one tile height per unit. Things nearer the viewer (higher x + y) draw in front,
+ * however high they are.
  */
 export function isometric(options: IsometricOptions = {}): Projection {
   const [tw, th] = options.tile ?? [64, 32]
@@ -99,7 +105,7 @@ export function isometric(options: IsometricOptions = {}): Projection {
       const b = (p.y - v.height / 2) / v.zoom / hh + (v.x + v.y)
       return out.set((a + b) / 2, (b - a) / 2, 0)
     },
-    depth: (p) => p.x + p.y + p.z * 1e-3,
-    pixelsPerUnit: (v) => hw * v.zoom,
+    depth: (p) => p.x + p.y,
+    pixelsPerUnit: (v) => th * v.zoom,
   }
 }
