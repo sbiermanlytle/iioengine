@@ -1,0 +1,180 @@
+import { lerp, Vec2, Vec3, type Vec3Like } from '../math/vec.js'
+import type { Scene } from './scene.js'
+
+/**
+ * `remove` removes the entity; `done` removes only this behaviour.
+ */
+export type BehaviorResult = void | 'remove' | 'done'
+
+/**
+ * A small piece of behaviour attached to one entity. Behaviours keep state, so give each entity
+ * its own instance (`iio.fade(1)` per entity, not one shared object).
+ */
+export interface Behavior {
+  init?(entity: Entity): void
+  update?(entity: Entity, dt: number): BehaviorResult
+}
+
+export interface EntityOptions {
+  /** World position. For a child, relative to its parent. */
+  readonly pos?: Vec3Like
+  readonly tags?: readonly string[]
+  readonly behaviors?: readonly Behavior[]
+  readonly rotation?: number
+  readonly scale?: number
+  readonly alpha?: number
+  readonly children?: readonly EntityOptions[]
+  readonly onUpdate?: (entity: Entity, dt: number) => void
+  readonly data?: Record<string, unknown>
+}
+
+let nextId = 1
+
+export class Entity {
+  readonly id = nextId++
+  readonly pos: Vec3
+  /** World units per second on the ground plane. Added to `pos` after behaviours run. */
+  readonly vel = new Vec2()
+  /** Radians per second. */
+  spin = 0
+  rotation: number
+  scale: number
+  alpha: number
+  onUpdate: ((entity: Entity, dt: number) => void) | null
+  data: Record<string, unknown>
+  removed = false
+  parent: Entity | null = null
+  scene: Scene | null = null
+  readonly tags: Set<string>
+  readonly behaviors: Behavior[] = []
+  readonly children: Entity[] = []
+  private readonly prev = { x: 0, y: 0, z: 0, rotation: 0 }
+
+  constructor(options: EntityOptions = {}) {
+    this.pos = options.pos ? Vec3.from(options.pos) : new Vec3()
+    this.rotation = options.rotation ?? 0
+    this.scale = options.scale ?? 1
+    this.alpha = options.alpha ?? 1
+    this.onUpdate = options.onUpdate ?? null
+    this.data = { ...options.data }
+    this.tags = new Set(options.tags)
+    for (const child of options.children ?? []) this.add(child)
+    for (const b of options.behaviors ?? []) this.addBehavior(b)
+    this.savePrev()
+  }
+
+  has(tag: string): boolean {
+    return this.tags.has(tag)
+  }
+
+  tag(...tags: string[]): this {
+    for (const t of tags) this.tags.add(t)
+    return this
+  }
+
+  untag(...tags: string[]): this {
+    for (const t of tags) this.tags.delete(t)
+    return this
+  }
+
+  addBehavior(behavior: Behavior): this {
+    this.behaviors.push(behavior)
+    behavior.init?.(this)
+    return this
+  }
+
+  removeBehavior(behavior: Behavior): this {
+    const i = this.behaviors.indexOf(behavior)
+    if (i >= 0) this.behaviors.splice(i, 1)
+    return this
+  }
+
+  /**
+   * Adds a child that moves with this entity. Its `pos` is relative to this one. Throws if the
+   * child is this entity or one of its ancestors, since that would make a loop.
+   */
+  add(child: EntityOptions | Entity): Entity {
+    const e = child instanceof Entity ? child : new Entity(child)
+    for (let a: Entity | null = this; a; a = a.parent) {
+      if (a === e) throw new Error('iio: cannot add an entity to itself or to one of its descendants')
+    }
+    e.unlink()
+    e.parent = this
+    this.children.push(e)
+    // The child joins this entity's scene, or leaves its old one if this entity is in none.
+    if (this.scene) this.scene.attach(e)
+    else e.leaveScene()
+    return e
+  }
+
+  /** @internal Takes the entity out of its parent's children or its scene's top-level list, so it can be added elsewhere. */
+  unlink(): void {
+    const list = this.parent ? this.parent.children : this.scene?.entities
+    const i = list ? list.indexOf(this) : -1
+    if (i >= 0) list!.splice(i, 1)
+    this.parent = null
+  }
+
+  private leaveScene(): void {
+    this.scene = null
+    for (const c of this.children) c.leaveScene()
+  }
+
+  /**
+   * Removes the entity and its descendants. In a scene they leave at the end of the current
+   * update; outside one, every descendant is marked removed straight away.
+   */
+  remove(): void {
+    if (this.removed) return
+    this.removed = true
+    if (this.scene) this.scene.queueRemoval(this)
+    else for (const c of this.children) c.remove()
+  }
+
+  /** Position in the world, adding up parents' positions. */
+  worldPos(out = new Vec3()): Vec3 {
+    out.set(this.pos.x, this.pos.y, this.pos.z)
+    for (let p = this.parent; p; p = p.parent) out.add(p.pos)
+    return out
+  }
+
+  /** World position between the last two updates, for smooth drawing. */
+  drawPos(alpha: number, out = new Vec3()): Vec3 {
+    out.set(0, 0, 0)
+    for (let e: Entity | null = this; e; e = e.parent) {
+      out.x += lerp(e.prev.x, e.pos.x, alpha)
+      out.y += lerp(e.prev.y, e.pos.y, alpha)
+      out.z += lerp(e.prev.z, e.pos.z, alpha)
+    }
+    return out
+  }
+
+  drawRotation(alpha: number): number {
+    return lerp(this.prev.rotation, this.rotation, alpha)
+  }
+
+  /** Records the current position so drawing can interpolate from it. Called before each update. */
+  savePrev(): void {
+    this.prev.x = this.pos.x
+    this.prev.y = this.pos.y
+    this.prev.z = this.pos.z
+    this.prev.rotation = this.rotation
+  }
+
+  /** Runs behaviours and `onUpdate`, then moves by `vel` and `spin`. */
+  update(dt: number): void {
+    for (const b of [...this.behaviors]) {
+      const result = b.update?.(this, dt)
+      if (result === 'remove') {
+        this.remove()
+        return
+      }
+      if (result === 'done') this.removeBehavior(b)
+    }
+    this.onUpdate?.(this, dt)
+    if (this.removed) return
+    this.pos.x += this.vel.x * dt
+    this.pos.y += this.vel.y * dt
+    this.rotation += this.spin * dt
+  }
+}

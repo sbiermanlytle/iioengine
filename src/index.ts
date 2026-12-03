@@ -5,6 +5,14 @@
  */
 export const version = '2.0.0-alpha.0'
 
+export { Scene } from './core/scene.js'
+export { Entity, type EntityOptions, type Behavior, type BehaviorResult } from './core/entity.js'
+export { Camera, type CameraView, type CameraBounds, type FollowOptions } from './core/camera.js'
+export { Loop, type LoopOptions } from './core/loop.js'
+
+export { velocity, acceleration, spin, fade, shrink, bounds, tween } from './behaviors.js'
+export type { BoundsArea, TweenProps } from './behaviors.js'
+
 export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XYZ } from './math/vec.js'
 export { Color, css, type ColorLike } from './math/colorMath.js'
 export { linear, easeIn, easeOut, easeInOut, type Ease } from './math/ease.js'
