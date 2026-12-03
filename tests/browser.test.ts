@@ -21,9 +21,18 @@ function newInput(): { input: Input; el: HTMLElement } {
 }
 
 const key = (type: 'keydown' | 'keyup', code: string, k: string) => new KeyboardEvent(type, { code, key: k })
-/** A primary mouse event. `buttons` defaults to the left button held for a down, and none otherwise. */
+/**
+ * A primary mouse event. As in browsers, `button` is -1 on a move that changes no button and 0
+ * otherwise; `buttons` is the left button held for a down, and none otherwise.
+ */
 const pointer = (type: string, init: PointerEventInit = {}) =>
-  new PointerEvent(type, { isPrimary: true, button: 0, buttons: type === 'pointerdown' ? 1 : 0, pointerId: 1, ...init })
+  new PointerEvent(type, {
+    isPrimary: true,
+    button: type === 'pointermove' ? -1 : 0,
+    buttons: type === 'pointerdown' ? 1 : 0,
+    pointerId: 1,
+    ...init,
+  })
 
 describe('Game', () => {
   it('returns a canvas it was given to the attributes and styles it had', () => {
@@ -92,13 +101,21 @@ describe('Input', () => {
     expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
   })
 
-  it('still presses from a chord after a blur once the mouse has been seen with its buttons up', () => {
+  it('presses for a new left click chorded onto a right button held through a blur', () => {
     const { input, el } = newInput()
-    window.dispatchEvent(new Event('blur'))
-    el.dispatchEvent(pointer('pointermove', { buttons: 0 }))
     el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    window.dispatchEvent(new Event('blur'))
     el.dispatchEvent(pointer('pointermove', { button: 0, buttons: 3 }))
-    expect(input.pointer.down).toBe(true)
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+  })
+
+  it('does not press when a left button held through a blur moves with the right one changing', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown'))
+    window.dispatchEvent(new Event('blur'))
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 3 }))
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 1 }))
+    expect(input.pointer.down).toBe(false)
   })
 
   it('only presses the pointer for the primary button', () => {

@@ -36,6 +36,15 @@ function primaryHeld(e: PointerEvent): boolean {
   return (e.buttons & 1) !== 0
 }
 
+/**
+ * Whether this event is the main button going down: a `pointerdown`, or a `pointermove` whose
+ * `button` is 0 (a chord). A move with the button merely still held reports `button` -1, so a
+ * button held from before a blur does not count as a new press.
+ */
+function primaryPressed(e: PointerEvent): boolean {
+  return e.button === 0 && primaryHeld(e) && (e.type === 'pointerdown' || e.type === 'pointermove')
+}
+
 export interface Pointer {
   /** CSS pixels from the canvas's top-left corner. */
   x: number
@@ -63,12 +72,6 @@ export class Input {
   private readonly down = new Set<string>()
   /** The pointer holding `pointer.down`, or null. Mouse, pen and touch each have a primary pointer. */
   private pressedBy: number | null = null
-  /**
-   * Pointers seen with their main button up, or pressing it with `pointerdown`, since focus was
-   * last lost. Only these can start a press from `pointermove` (a chord), so a button still held
-   * from before a blur stays released until it is lifted and pressed again.
-   */
-  private readonly armed = new Set<number>()
   private padDown = new Set<string>()
   private readonly pressed = new Set<string>()
   private readonly released = new Set<string>()
@@ -105,7 +108,6 @@ export class Input {
       this.keyCodes.clear()
       this.pointer.down = false
       this.pressedBy = null
-      this.armed.clear()
       for (const k of [...this.down]) this.release(k)
     }
     this.listen(element, 'blur', releaseAll)
@@ -118,7 +120,6 @@ export class Input {
     this.listen(element, 'pointerup', (e) => this.pointerEvent(e))
     // A cancelled pointer reports no button, so cancelling the pointer that pressed ends the press.
     this.listen(element, 'pointercancel', (e) => {
-      this.forget(e)
       if (e.pointerId === this.pressedBy) this.pointerUp()
     })
     element.style.touchAction = 'none'
@@ -202,23 +203,15 @@ export class Input {
   private pointerEvent(e: PointerEvent): void {
     if (this.pressedBy !== null && e.pointerId !== this.pressedBy) return
     this.movePointer(e)
-    const held = primaryHeld(e)
-    if (e.type === 'pointerdown' || !held) this.armed.add(e.pointerId)
-    if (e.type === 'pointerup') this.forget(e)
     if (!e.isPrimary) return
-    if (held && !this.pointer.down && this.armed.has(e.pointerId)) {
+    if (!this.pointer.down && primaryPressed(e)) {
       this.pointer.down = true
       this.pressedBy = e.pointerId
       this.press('pointer')
       this.element.setPointerCapture?.(e.pointerId)
-    } else if (!held && this.pointer.down) {
+    } else if (this.pointer.down && !primaryHeld(e)) {
       this.pointerUp()
     }
-  }
-
-  /** A touch's id is not reused once it lifts, so it need not be remembered. */
-  private forget(e: PointerEvent): void {
-    if (e.pointerType === 'touch') this.armed.delete(e.pointerId)
   }
 
   private pointerUp(): void {
