@@ -82,3 +82,20 @@ describe('Camera zoom', () => {
     expect(camera.zoom).toBe(2)
   })
 })
+
+describe('projection scales', () => {
+  it('refuses a zero, negative or non-finite unit or tile size', () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => topDown({ unit: bad })).toThrow(/unit must be a positive/)
+      expect(() => sideScroller({ unit: bad })).toThrow(/unit must be a positive/)
+      expect(() => isometric({ tile: [bad, 32] })).toThrow(/tile width must be a positive/)
+      expect(() => isometric({ tile: [64, bad] })).toThrow(/tile height must be a positive/)
+    }
+  })
+
+  it.each([topDown(), sideScroller(), isometric()])('$name refuses to pick through a view with zero zoom', (projection) => {
+    for (const zoom of [0, Number.NaN]) {
+      expect(() => projection.toWorld({ x: 10, y: 10 }, { ...view, zoom })).toThrow(/view zoom must be a positive/)
+    }
+  })
+})
