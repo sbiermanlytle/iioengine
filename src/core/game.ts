@@ -178,6 +178,8 @@ export class Game {
         Number(a.entity.fixed) - Number(b.entity.fixed) ||
         a.entity.layer - b.entity.layer ||
         a.depth - b.depth ||
+        // Equal depth (say, things stacked on one tile): the higher one draws in front.
+        a.world.z - b.world.z ||
         a.entity.id - b.entity.id,
     )
     this.renderer.begin(this.background)
