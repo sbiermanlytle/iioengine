@@ -83,14 +83,20 @@ export class CanvasRenderer implements Renderer {
         ctx.arc((0.5 - p.anchor[0]) * 2 * r, (0.5 - p.anchor[1]) * 2 * r, r, 0, Math.PI * 2)
         break
       }
-      case 'poly':
-        shape.points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x * s, y * s) : ctx.lineTo(x * s, y * s)))
+      case 'poly': {
+        const [ox, oy] = anchorOffset(shape.points, p.anchor)
+        shape.points.forEach(([x, y], i) =>
+          i === 0 ? ctx.moveTo((x - ox) * s, (y - oy) * s) : ctx.lineTo((x - ox) * s, (y - oy) * s),
+        )
         ctx.closePath()
         break
-      case 'line':
-        ctx.moveTo(shape.from[0] * s, shape.from[1] * s)
-        ctx.lineTo(shape.to[0] * s, shape.to[1] * s)
+      }
+      case 'line': {
+        const [ox, oy] = anchorOffset([shape.from, shape.to], p.anchor)
+        ctx.moveTo((shape.from[0] - ox) * s, (shape.from[1] - oy) * s)
+        ctx.lineTo((shape.to[0] - ox) * s, (shape.to[1] - oy) * s)
         break
+      }
     }
     this.paint(shape, shape.kind !== 'line')
     ctx.restore()
@@ -124,4 +130,20 @@ export class CanvasRenderer implements Renderer {
       ctx.stroke()
     }
   }
+}
+
+/** The point of the points' bounding box that `anchor` picks, which is drawn at the entity's position. */
+function anchorOffset(points: readonly (readonly [number, number])[], anchor: readonly [number, number]): [number, number] {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const [x, y] of points) {
+    if (x < minX) minX = x
+    if (x > maxX) maxX = x
+    if (y < minY) minY = y
+    if (y > maxY) maxY = y
+  }
+  if (minX > maxX) return [0, 0]
+  return [minX + anchor[0] * (maxX - minX), minY + anchor[1] * (maxY - minY)]
 }

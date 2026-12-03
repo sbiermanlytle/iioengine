@@ -146,12 +146,17 @@ export function frameAt(anim: Animation, time: number): Frame {
   const last = frames[frames.length - 1] as Frame
   if (total <= 0) return last
   if (!anim.loop && time >= total) return last
-  let t = ((time % total) + total) % total
+  let t = time % total
+  if (t < 0) t += total
+  // Compare against each frame's end time rather than subtracting durations one by one, and
+  // allow for rounding, so a time exactly on a frame boundary shows the next frame.
+  const epsilon = total * 1e-9
+  let end = 0
   for (const f of frames) {
-    if (t < f.duration) return f
-    t -= f.duration
+    end += f.duration
+    if (t < end - epsilon) return f
   }
-  return last
+  return anim.loop ? (frames[0] as Frame) : last
 }
 
 function size2(size: number | readonly [number, number]): readonly [number, number] {
@@ -166,10 +171,12 @@ export function circle(radius: number, color?: ColorLike, style: ShapeStyle = {}
   return { kind: 'circle', radius, ...(color !== undefined ? { color } : {}), ...style }
 }
 
+/** A polygon in world units. The entity's anchor picks a point of the points' bounding box. */
 export function poly(points: readonly (readonly [number, number])[], color?: ColorLike, style: ShapeStyle = {}): PolyShape {
   return { kind: 'poly', points, ...(color !== undefined ? { color } : {}), ...style }
 }
 
+/** A line in world units. The entity's anchor picks a point of its bounding box. */
 export function line(
   from: readonly [number, number],
   to: readonly [number, number],

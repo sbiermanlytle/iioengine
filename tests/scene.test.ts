@@ -176,4 +176,11 @@ describe('frameAt', () => {
     expect(frameAt({ kind: 'animation', frames, loop: true }, 0.35).x).toBe(0)
     expect(frameAt({ kind: 'animation', frames, loop: false }, 5).x).toBe(1)
   })
+
+  it('shows the next frame exactly on a frame boundary', () => {
+    const frames = [frame(0, 0.1), frame(1, 0.1), frame(2, 0.1), frame(3, 0.1)]
+    const at = (time: number) => frameAt({ kind: 'animation', frames, loop: true }, time).x
+    expect([at(0.1), at(0.2), at(0.3), at(0.4)]).toEqual([1, 2, 3, 0])
+    expect(frameAt({ kind: 'animation', frames: [frame(0, 0.1), frame(1, 0.2)], loop: true }, 0.1).x).toBe(1)
+  })
 })
