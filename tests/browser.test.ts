@@ -21,8 +21,9 @@ function newInput(): { input: Input; el: HTMLElement } {
 }
 
 const key = (type: 'keydown' | 'keyup', code: string, k: string) => new KeyboardEvent(type, { code, key: k })
+/** A primary mouse event. `buttons` defaults to the left button held for a down, and none otherwise. */
 const pointer = (type: string, init: PointerEventInit = {}) =>
-  new PointerEvent(type, { isPrimary: true, button: 0, pointerId: 1, ...init })
+  new PointerEvent(type, { isPrimary: true, button: 0, buttons: type === 'pointerdown' ? 1 : 0, pointerId: 1, ...init })
 
 describe('Game', () => {
   it('returns a canvas it was given to the attributes and styles it had', () => {
@@ -81,16 +82,39 @@ describe('Input', () => {
 
   it('only presses the pointer for the primary button', () => {
     const { input, el } = newInput()
-    el.dispatchEvent(pointer('pointerdown', { button: 2 }))
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointerup', { button: 2, buttons: 0 }))
     el.dispatchEvent(pointer('pointerdown', { isPrimary: false, pointerId: 2 }))
     expect(input.isDown('pointer')).toBe(false)
     expect(input.pointer.down).toBe(false)
 
     el.dispatchEvent(pointer('pointerdown'))
-    el.dispatchEvent(pointer('pointerup', { button: 2 }))
     expect(input.pointer.down).toBe(true)
     el.dispatchEvent(pointer('pointerup'))
     expect(input.isDown('pointer')).toBe(false)
+  })
+
+  // Browsers report a second mouse button pressed or released while another is held as pointermove.
+  it('releases the pointer when the left button lifts while the right is held', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 0, buttons: 1 }))
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 3 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+    el.dispatchEvent(pointer('pointermove', { button: 0, buttons: 2 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+    el.dispatchEvent(pointer('pointerup', { button: 2, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+  })
+
+  it('keeps the pointer down when the right button lifts while the left is held', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointermove', { button: 0, buttons: 3 }))
+    expect(input.pointer.down).toBe(true)
+    el.dispatchEvent(pointer('pointermove', { button: 2, buttons: 1 }))
+    expect(input.pointer.down).toBe(true)
+    el.dispatchEvent(pointer('pointerup', { button: 0, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
   })
 })
 

@@ -27,9 +27,13 @@ export function keyName(e: Pick<KeyboardEvent, 'key'>): string {
   return e.key === ' ' ? 'space' : e.key.toLowerCase()
 }
 
-/** The main button (left mouse button, or a touch or pen contact) of the first pointer down. */
-function isPrimaryButton(e: PointerEvent): boolean {
-  return e.isPrimary && e.button === 0
+/**
+ * Whether the main button (left mouse button, or a touch or pen contact) of the first pointer is
+ * held. Read from `buttons`, which every pointer event carries, because pressing or releasing one
+ * mouse button while another is held arrives as `pointermove`, not `pointerdown` or `pointerup`.
+ */
+function primaryHeld(e: PointerEvent): boolean {
+  return (e.buttons & 1) !== 0
 }
 
 export interface Pointer {
@@ -94,18 +98,11 @@ export class Input {
     this.listen(element, 'blur', releaseAll)
     this.listen(window, 'blur', releaseAll)
     this.listen(element, 'pointerdown', (e) => {
-      this.movePointer(e)
       this.gesture()
-      if (!isPrimaryButton(e)) return
-      this.pointer.down = true
-      this.press('pointer')
-      element.setPointerCapture?.(e.pointerId)
+      this.pointerEvent(e)
     })
-    this.listen(element, 'pointermove', (e) => this.movePointer(e))
-    this.listen(element, 'pointerup', (e) => {
-      this.movePointer(e)
-      if (isPrimaryButton(e)) this.pointerUp()
-    })
+    this.listen(element, 'pointermove', (e) => this.pointerEvent(e))
+    this.listen(element, 'pointerup', (e) => this.pointerEvent(e))
     // A cancelled pointer reports no button, so any cancel of the primary pointer ends the press.
     this.listen(element, 'pointercancel', (e) => {
       if (e.isPrimary) this.pointerUp()
@@ -182,6 +179,20 @@ export class Input {
 
   private release(key: string): void {
     if (this.down.delete(key)) this.released.add(key)
+  }
+
+  /** Moves the pointer and presses or releases it to match the primary pointer's main button. */
+  private pointerEvent(e: PointerEvent): void {
+    this.movePointer(e)
+    if (!e.isPrimary) return
+    const held = primaryHeld(e)
+    if (held && !this.pointer.down) {
+      this.pointer.down = true
+      this.press('pointer')
+      this.element.setPointerCapture?.(e.pointerId)
+    } else if (!held && this.pointer.down) {
+      this.pointerUp()
+    }
   }
 
   private pointerUp(): void {
