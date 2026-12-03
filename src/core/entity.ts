@@ -123,7 +123,9 @@ export class Entity {
     e.unlink()
     e.parent = this
     this.children.push(e)
+    // The child joins this entity's scene, or leaves its old one if this entity is in none.
     if (this.scene) this.scene.attach(e)
+    else e.leaveScene()
     return e
   }
 
@@ -135,11 +137,20 @@ export class Entity {
     this.parent = null
   }
 
-  /** Removes the entity (and its children) at the end of the current update. */
+  private leaveScene(): void {
+    this.scene = null
+    for (const c of this.children) c.leaveScene()
+  }
+
+  /**
+   * Removes the entity and its descendants. In a scene they leave at the end of the current
+   * update; outside one, every descendant is marked removed straight away.
+   */
   remove(): void {
     if (this.removed) return
     this.removed = true
-    this.scene?.queueRemoval(this)
+    if (this.scene) this.scene.queueRemoval(this)
+    else for (const c of this.children) c.remove()
   }
 
   /** Position in the world, adding up parents' positions. */
