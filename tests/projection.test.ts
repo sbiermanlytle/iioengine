@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isometric, sideScroller, topDown, Vec3, type CameraView, type Projection } from '../src'
+import { Camera, isometric, sideScroller, topDown, Vec3, type CameraView, type Projection } from '../src'
 
 const view: CameraView = { x: 3, y: -2, zoom: 1.5, width: 800, height: 600 }
 
@@ -12,6 +12,14 @@ describe.each<[string, Projection]>([
     const s = projection.toScreen(new Vec3(view.x, view.y, 0), view)
     expect(s.x).toBeCloseTo(400)
     expect(s.y).toBeCloseTo(300)
+  })
+
+  it('draws an upright world unit at pixelsPerUnit pixels', () => {
+    // Height in isometric, any axis in the flat views.
+    const axis = projection.name === 'isometric' ? new Vec3(0, 0, 1) : new Vec3(1, 0, 0)
+    const a = projection.toScreen(new Vec3(1, 1, 0), view)
+    const b = projection.toScreen(new Vec3(1 + axis.x, 1 + axis.y, axis.z), view)
+    expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeCloseTo(projection.pixelsPerUnit(view))
   })
 
   it('maps screen back to the same ground position', () => {
@@ -52,5 +60,25 @@ describe('isometric', () => {
 
   it('draws things nearer the viewer in front', () => {
     expect(p.depth(new Vec3(2, 2))).toBeGreaterThan(p.depth(new Vec3(1, 2)))
+  })
+
+  it('keeps a nearer thing in front of a farther one however high the far one is', () => {
+    expect(p.depth(new Vec3(0.5, 0, 0))).toBeGreaterThan(p.depth(new Vec3(0, 0, 1000)))
+  })
+
+  it('measures pixelsPerUnit by tile height when the tile is not 2:1', () => {
+    expect(isometric({ tile: [64, 40] }).pixelsPerUnit(v)).toBe(40)
+  })
+})
+
+describe('Camera zoom', () => {
+  it('refuses zero, negative and non-finite zoom, so picking never returns NaN', () => {
+    const camera = new Camera()
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => (camera.zoom = bad)).toThrow(/positive/)
+    }
+    expect(camera.zoom).toBe(1)
+    camera.zoom = 2
+    expect(camera.zoom).toBe(2)
   })
 })
