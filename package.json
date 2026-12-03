@@ -1,41 +1,50 @@
 {
-  "name": "iiojs",
-  "version": "1.4.0",
-  "description": "iio.js Engine speeds the development and deploy of HTML5 applications.",
-  "main": "Gruntfile.js",
-  "directories": {
-    "doc": "docs",
-    "test": "tests"
+  "name": "iioengine",
+  "version": "2.0.0-alpha.0",
+  "description": "A 2D game engine for top-down, side-scrolling, isometric and racing views.",
+  "license": "BSD-2-Clause",
+  "author": "Sebastian Bierman-Lytle",
+  "type": "module",
+  "main": "./dist/iio.umd.cjs",
+  "module": "./dist/iio.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/iio.js",
+      "require": "./dist/iio.umd.cjs"
+    }
   },
-  "dependencies": {
-    "grunt": "~0.4.5",
-    "grunt-contrib-concat": "~0.4.0",
-    "grunt-contrib-coffee": "~0.10.1",
-    "grunt-contrib-uglify": "~0.4.1",
-    "grunt-contrib-watch": "~0.6.1"
-  },
-  "devDependencies": {
-    "uglify-save-license": "^0.4.1"
-  },
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "https://github.com/iioinc/iio.js"
+    "url": "git+https://github.com/sbiermanlytle/iioengine.git"
   },
+  "homepage": "https://github.com/sbiermanlytle/iioengine#readme",
+  "bugs": "https://github.com/sbiermanlytle/iioengine/issues",
   "keywords": [
-    "html5",
+    "game",
+    "engine",
+    "2d",
     "canvas",
-    "iio",
-    "javascript",
-    "iioscript",
-    "processing"
+    "isometric",
+    "top-down",
+    "side-scroller",
+    "iio"
   ],
-  "author": "Sebastian Bierman-Lytle",
-  "license": "BSD",
-  "bugs": {
-    "url": "https://github.com/iioinc/iio.js/issues"
+  "scripts": {
+    "dev": "vite --open /demos/",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
-  "homepage": "http://iio.js.org"
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
 }
