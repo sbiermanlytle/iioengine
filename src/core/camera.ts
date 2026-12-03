@@ -1,4 +1,5 @@
 import { clamp, lerp, Vec2, Vec3, type Vec2Like } from '../math/vec.js'
+import { checkScale } from '../math/scaleRange.js'
 import type { Entity } from './entity.js'
 
 /** Everything a projection needs from the camera to place things on screen. */
@@ -27,7 +28,6 @@ export interface CameraBounds {
 /** A camera in world space. The projection turns its position into the centre of the screen. */
 export class Camera {
   readonly pos = new Vec2()
-  zoom = 1
   /** Limits for the camera's position, in world units. */
   bounds: CameraBounds | null = null
   width = 0
@@ -38,6 +38,16 @@ export class Camera {
   private followLerp = 1
   private deadzone: readonly [number, number] = [0, 0]
   private readonly scratch = new Vec3()
+  private zoomValue = 1
+
+  /** Scale on top of the projection's: 2 shows things twice as large. From 1e-6 to 1e6. */
+  get zoom(): number {
+    return this.zoomValue
+  }
+
+  set zoom(value: number) {
+    this.zoomValue = checkScale('camera zoom', value)
+  }
 
   follow(entity: Entity, options: FollowOptions = {}): this {
     this.target = entity
