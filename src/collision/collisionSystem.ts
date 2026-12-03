@@ -50,9 +50,11 @@ export class CollisionSystem {
       this.hash.insert(e, boundsOf(this.shapeOf(e, this.scratch)))
     }
     for (const rule of this.rules) {
+      // With the same tag on both sides, each pair is found from both ends; handle it once.
+      const handled = rule.a === rule.b ? new Set<string>() : null
       for (const e of colliding) {
         // An earlier rule's handler may have removed the entity or cleared its collider.
-        if (!e.removed && e.collider && e.has(rule.a)) this.check(rule, e)
+        if (!e.removed && e.collider && e.has(rule.a)) this.check(rule, e, handled)
       }
     }
   }
@@ -61,7 +63,7 @@ export class CollisionSystem {
    * Runs `rule` for `e` against every entity it overlaps. When the response or the handler moves
    * `e`, it looks again around the new position, so it also meets what is there in this pass.
    */
-  private check(rule: Rule, e: Entity): void {
+  private check(rule: Rule, e: Entity, handled: Set<string> | null): void {
     // Pairs already handled. Ones found apart are tested again after a move, since it may reach them.
     const met = new Set<Entity>()
     let at = this.shapeOf(e, this.scratch)
@@ -69,12 +71,13 @@ export class CollisionSystem {
       let moved = false
       for (const other of this.hash.query(boundsOf(at))) {
         if (other === e || met.has(other) || other.removed || !other.collider || !other.has(rule.b)) continue
-        // With the same tag on both sides, visit each pair once.
-        if (rule.a === rule.b && other.id < e.id) continue
+        const pair = handled ? (e.id < other.id ? `${e.id}:${other.id}` : `${other.id}:${e.id}`) : ''
+        if (handled?.has(pair)) continue
         // Both from current positions: an earlier handler may have moved either one.
         const push = overlap(this.shapeOf(e, this.scratch), this.shapeOf(other, this.otherScratch))
         if (!push) continue
         met.add(other)
+        handled?.add(pair)
         if (rule.response === 'block') this.block(e, push.x, push.y)
         rule.fn?.(e, other)
         if (e.removed || !e.collider) return
