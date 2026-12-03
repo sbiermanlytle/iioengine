@@ -14,9 +14,10 @@ interface CellRange {
  * Buckets items by the grid cells their bounds cover, so a query only returns nearby items.
  *
  * Bounds that would cover more than `MAX_CELLS` cells (a huge collider, or a cell size tiny next to
- * the colliders, where cell indices can even overflow to infinity) are not walked cell by cell: such
- * an item goes in a list every query returns, and such a query returns every item. Results stay
- * correct, only less filtered, and a step can never hang on the cell loop.
+ * the colliders), and bounds whose cell indices are too large to count in (past 2^53, or infinite),
+ * are not walked cell by cell: such an item goes in a list every query returns, and such a query
+ * returns every item. Results stay correct, only less filtered, and a step can never hang on the
+ * cell loop.
  */
 export class SpatialHash<T> {
   private readonly cells = new Map<string, T[]>()
@@ -64,13 +65,17 @@ export class SpatialHash<T> {
     return out
   }
 
-  /** The cells `b` covers, or null when that is more than `MAX_CELLS` or not a finite count. */
+  /**
+   * The cells `b` covers, or null when that is more than `MAX_CELLS`, or when an index is not a safe
+   * integer: past 2^53 adding 1 no longer changes a number, so the cell loop would never end.
+   */
   private rangeOf(b: Bounds): CellRange | null {
     const s = this.cellSize
     const x0 = Math.floor(b.minX / s)
     const x1 = Math.floor(b.maxX / s)
     const y0 = Math.floor(b.minY / s)
     const y1 = Math.floor(b.maxY / s)
+    if (![x0, x1, y0, y1].every(Number.isSafeInteger)) return null
     const count = (x1 - x0 + 1) * (y1 - y0 + 1)
     return count <= MAX_CELLS ? { x0, x1, y0, y1 } : null
   }
