@@ -93,7 +93,10 @@ export class CollisionSystem {
       if (rule.response === 'block') this.block(e, push.x, push.y)
       rule.fn?.(e, other)
       if (this.active(other)) this.refileIfMoved(pass, other, otherWas)
-      if (!this.active(e) || this.refileIfMoved(pass, e, at)) return
+      if (!this.active(e)) return
+      // A move is filed even when the handler also untagged `e`, since later rules use the same hash.
+      // Untagged, the rest of its pairs no longer apply; moved, it is queued to check again.
+      if (this.refileIfMoved(pass, e, at) || !e.has(rule.a)) return
     }
   }
 
