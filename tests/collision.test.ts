@@ -127,6 +127,18 @@ describe('Scene collisions', () => {
     expect(calls).toBe(1)
   })
 
+  it('skips an entity whose collider an earlier rule cleared, in the same step', () => {
+    const scene = new Scene()
+    scene.add({ tags: ['a'], pos: [0, 0], collider: { box: [1, 1] } })
+    const b = scene.add({ tags: ['b'], pos: [0.5, 0], collider: { box: [1, 1] } })
+    let later = 0
+    scene.collide('a', 'b', (_a, other) => (other.collider = null))
+    scene.collide('b', 'a', () => later++)
+    scene.step(1 / 60)
+    expect(b.collider).toBeNull()
+    expect(later).toBe(0)
+  })
+
   it('uses world positions for children', () => {
     const scene = new Scene()
     scene.add({ pos: [10, 0], children: [{ pos: [1, 0], collider: { box: [1, 1] }, tags: ['turret'] }] })

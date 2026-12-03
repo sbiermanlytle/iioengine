@@ -51,7 +51,8 @@ export class CollisionSystem {
     }
     for (const rule of this.rules) {
       for (const e of colliding) {
-        if (!e.removed && e.has(rule.a)) this.check(rule, e)
+        // An earlier rule's handler may have removed the entity or cleared its collider.
+        if (!e.removed && e.collider && e.has(rule.a)) this.check(rule, e)
       }
     }
   }
