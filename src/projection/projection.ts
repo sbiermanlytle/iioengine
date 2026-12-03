@@ -24,6 +24,15 @@ export interface Projection {
   pixelsPerUnit(view: CameraView): number
 }
 
+/**
+ * Every scale here divides when picking, so a zero, negative or non-finite one would turn ground
+ * positions into NaN. Options are checked once; a view's zoom is checked on each `toWorld`.
+ */
+function positive(what: string, value: number): number {
+  if (!(value > 0) || !Number.isFinite(value)) throw new RangeError(`iio: ${what} must be a positive number, got ${value}`)
+  return value
+}
+
 export interface TopDownOptions {
   /** Screen pixels per world unit at zoom 1. */
   readonly unit?: number
@@ -31,7 +40,7 @@ export interface TopDownOptions {
 
 /** Looking straight down. x goes right, y goes down. Things lower on screen draw in front. */
 export function topDown(options: TopDownOptions = {}): Projection {
-  const unit = options.unit ?? 32
+  const unit = positive('unit', options.unit ?? 32)
   return {
     name: 'topDown',
     anchor: [0.5, 0.5],
@@ -40,7 +49,7 @@ export function topDown(options: TopDownOptions = {}): Projection {
       return out.set((p.x - v.x) * s + v.width / 2, (p.y - v.y) * s + v.height / 2)
     },
     toWorld(p, v, out = new Vec3()) {
-      const s = unit * v.zoom
+      const s = unit * positive('view zoom', v.zoom)
       return out.set((p.x - v.width / 2) / s + v.x, (p.y - v.height / 2) / s + v.y, 0)
     },
     depth: (p) => p.y,
@@ -60,7 +69,7 @@ export interface SideScrollerProjection extends Projection {
 
 /** Seen from the side. x goes right, y goes up. Draw order comes from layers only. */
 export function sideScroller(options: SideScrollerOptions = {}): SideScrollerProjection {
-  const unit = options.unit ?? 32
+  const unit = positive('unit', options.unit ?? 32)
   return {
     name: 'sideScroller',
     anchor: [0.5, 0.5],
@@ -70,7 +79,7 @@ export function sideScroller(options: SideScrollerOptions = {}): SideScrollerPro
       return out.set((p.x - v.x) * s + v.width / 2, -(p.y - v.y) * s + v.height / 2)
     },
     toWorld(p, v, out = new Vec3()) {
-      const s = unit * v.zoom
+      const s = unit * positive('view zoom', v.zoom)
       return out.set((p.x - v.width / 2) / s + v.x, -(p.y - v.height / 2) / s + v.y, 0)
     },
     depth: () => 0,
@@ -90,6 +99,8 @@ export interface IsometricOptions {
  */
 export function isometric(options: IsometricOptions = {}): Projection {
   const [tw, th] = options.tile ?? [64, 32]
+  positive('tile width', tw)
+  positive('tile height', th)
   const hw = tw / 2
   const hh = th / 2
   return {
@@ -101,6 +112,7 @@ export function isometric(options: IsometricOptions = {}): Projection {
       return out.set(sx * v.zoom + v.width / 2, sy * v.zoom + v.height / 2)
     },
     toWorld(p, v, out = new Vec3()) {
+      positive('view zoom', v.zoom)
       const a = (p.x - v.width / 2) / v.zoom / hw + (v.x - v.y)
       const b = (p.y - v.height / 2) / v.zoom / hh + (v.x + v.y)
       return out.set((a + b) / 2, (b - a) / 2, 0)
