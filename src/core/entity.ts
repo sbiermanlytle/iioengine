@@ -1,5 +1,6 @@
 import type { Collider } from '../collision/collider.js'
 import { lerp, Vec2, Vec3, type Vec3Like } from '../math/vec.js'
+import type { Sprite } from '../sprite.js'
 import type { Scene } from './scene.js'
 
 /**
@@ -17,14 +18,21 @@ export interface Behavior {
 }
 
 export interface EntityOptions {
-  /** World position. For a child, relative to its parent. */
+  /** World position. For a child, relative to its parent. In pixels on a `fixed` entity. */
   readonly pos?: Vec3Like
+  readonly sprite?: Sprite
   readonly collider?: Collider
   readonly tags?: readonly string[]
   readonly behaviors?: readonly Behavior[]
+  /** Draws before (lower) or after (higher) other layers, whatever the projection's depth. */
+  readonly layer?: number
+  /** Which point of the sprite sits on `pos`, from [0, 0] top-left to [1, 1] bottom-right. Defaults to the projection's. */
+  readonly anchor?: readonly [number, number]
   readonly rotation?: number
   readonly scale?: number
   readonly alpha?: number
+  /** Drawn in screen pixels on top of the world, ignoring the camera. For scores and other UI. */
+  readonly fixed?: boolean
   readonly children?: readonly EntityOptions[]
   readonly onUpdate?: (entity: Entity, dt: number) => void
   readonly data?: Record<string, unknown>
@@ -42,9 +50,15 @@ export class Entity {
   rotation: number
   scale: number
   alpha: number
+  sprite: Sprite | null
   collider: Collider | null
+  layer: number
+  anchor: readonly [number, number] | null
+  fixed: boolean
   onUpdate: ((entity: Entity, dt: number) => void) | null
   data: Record<string, unknown>
+  /** Seconds since the entity was created; drives animations. */
+  animTime = 0
   removed = false
   parent: Entity | null = null
   scene: Scene | null = null
@@ -58,7 +72,11 @@ export class Entity {
     this.rotation = options.rotation ?? 0
     this.scale = options.scale ?? 1
     this.alpha = options.alpha ?? 1
+    this.sprite = options.sprite ?? null
     this.collider = options.collider ?? null
+    this.layer = options.layer ?? 0
+    this.anchor = options.anchor ?? null
+    this.fixed = options.fixed ?? false
     this.onUpdate = options.onUpdate ?? null
     this.data = { ...options.data }
     this.tags = new Set(options.tags)
@@ -169,5 +187,6 @@ export class Entity {
     this.pos.x += this.vel.x * dt
     this.pos.y += this.vel.y * dt
     this.rotation += this.spin * dt
+    this.animTime += dt
   }
 }

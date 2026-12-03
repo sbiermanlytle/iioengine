@@ -22,9 +22,32 @@ export type {
 export { velocity, acceleration, spin, fade, shrink, bounds, tween } from './behaviors.js'
 export type { BoundsArea, TweenProps } from './behaviors.js'
 
+export { image, animation, sheet, frameAt, rect, circle, poly, line, text } from './sprite.js'
+export type {
+  Sprite,
+  ImageSprite,
+  Animation,
+  Frame,
+  ImageSource,
+  Shape,
+  ShapeStyle,
+  RectShape,
+  CircleShape,
+  PolyShape,
+  LineShape,
+  TextShape,
+  ImageOptions,
+  AnimationOptions,
+  SheetOptions,
+  TextOptions,
+} from './sprite.js'
+
 export { overlap, resolveCollider, boundsOf, type Collider, type Shape2D, type Bounds } from './collision/collider.js'
 export { SpatialHash } from './collision/spatialHash.js'
 export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse } from './collision/collisionSystem.js'
+
+export { CanvasRenderer, type CanvasRendererOptions } from './render/canvasRenderer.js'
+export type { Renderer, DrawParams } from './render/renderer.js'
 
 export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XYZ } from './math/vec.js'
 export { Color, css, type ColorLike } from './math/colorMath.js'

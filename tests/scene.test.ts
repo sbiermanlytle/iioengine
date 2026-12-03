@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { acceleration, bounds, Camera, fade, linear, Loop, Scene, spin, tween, velocity } from '../src'
+import { acceleration, bounds, Camera, fade, frameAt, linear, Loop, Scene, spin, tween, velocity, type Frame } from '../src'
 
 const dt = 1 / 60
 
@@ -163,5 +163,17 @@ describe('Camera', () => {
     cam.bounds = { min: [0, 0], max: [5, 5] }
     cam.moveTo([20, -3])
     expect(cam.pos).toMatchObject({ x: 5, y: 0 })
+  })
+})
+
+describe('frameAt', () => {
+  const frame = (x: number, duration: number) => ({ x, duration }) as unknown as Frame
+
+  it('loops through frames by duration, or holds the last one', () => {
+    const frames = [frame(0, 0.1), frame(1, 0.2)]
+    expect(frameAt({ kind: 'animation', frames, loop: true }, 0.05).x).toBe(0)
+    expect(frameAt({ kind: 'animation', frames, loop: true }, 0.15).x).toBe(1)
+    expect(frameAt({ kind: 'animation', frames, loop: true }, 0.35).x).toBe(0)
+    expect(frameAt({ kind: 'animation', frames, loop: false }, 5).x).toBe(1)
   })
 })
