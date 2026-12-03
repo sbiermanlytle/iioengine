@@ -38,6 +38,8 @@ interface DrawItem {
 
 const CIRCLE_SEGMENTS = 24
 
+const CANVAS_ATTRIBUTES = ['width', 'height', 'style', 'tabindex', 'role', 'aria-label'] as const
+
 /**
  * One running game: a scene, its loop, camera, input, assets and a canvas to draw on.
  * Several games can share a page; `destroy()` removes everything a game added.
@@ -55,6 +57,8 @@ export class Game {
   private readonly loop: Loop
   private readonly resizeObserver: ResizeObserver | null
   private readonly ownsCanvas: boolean
+  /** A caller's canvas's attributes before iio changed them, restored by `destroy()`. */
+  private readonly savedAttributes = new Map<string, string | null>()
   private readonly pixelRatio: number | undefined
   private destroyed = false
 
@@ -64,6 +68,9 @@ export class Game {
     if (el instanceof HTMLCanvasElement) {
       this.canvas = el
       this.ownsCanvas = false
+      // Everything iio sets on a canvas it did not create: pixel size, CSS size, touch-action
+      // (in `style`) and accessibility.
+      for (const name of CANVAS_ATTRIBUTES) this.savedAttributes.set(name, el.getAttribute(name))
       // Fix the canvas's CSS size first, so changing its pixel size for the screen's pixel ratio
       // does not change its size on the page.
       const r = el.getBoundingClientRect()
@@ -143,7 +150,10 @@ export class Game {
     if (!this.destroyed) this.loop.start()
   }
 
-  /** Stops the game and removes its listeners, and its canvas if iio created it. */
+  /**
+   * Stops the game and removes its listeners. It removes a canvas iio created, and returns a
+   * canvas the caller passed in to the attributes and styles it had.
+   */
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
@@ -153,6 +163,10 @@ export class Game {
     this.renderer.destroy()
     this.assets.destroy()
     if (this.ownsCanvas) this.canvas.remove()
+    for (const [name, value] of this.savedAttributes) {
+      if (value === null) this.canvas.removeAttribute(name)
+      else this.canvas.setAttribute(name, value)
+    }
   }
 
   /** Runs one fixed update. The loop calls this; call it yourself only on a paused game. */

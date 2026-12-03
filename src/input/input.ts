@@ -27,12 +27,18 @@ export function keyName(e: Pick<KeyboardEvent, 'key'>): string {
   return e.key === ' ' ? 'space' : e.key.toLowerCase()
 }
 
+/** The main button (left mouse button, or a touch or pen contact) of the first pointer down. */
+function isPrimaryButton(e: PointerEvent): boolean {
+  return e.isPrimary && e.button === 0
+}
+
 export interface Pointer {
   /** CSS pixels from the canvas's top-left corner. */
   x: number
   y: number
   /** The point on the ground under the pointer. */
   readonly world: Vec3
+  /** The primary button is down. Other buttons and further touches do not count. */
   down: boolean
 }
 
@@ -74,30 +80,36 @@ export class Input {
       this.gesture()
     })
     this.listen(element, 'keyup', (e) => {
-      this.release(this.keyCodes.get(e.code) ?? keyName(e))
+      const key = this.keyCodes.get(e.code) ?? keyName(e)
       this.keyCodes.delete(e.code)
+      // Two physical keys can share a name (left and right Shift): it stays down until both are up.
+      for (const held of this.keyCodes.values()) if (held === key) return
+      this.release(key)
     })
     const releaseAll = () => {
       this.keyCodes.clear()
+      this.pointer.down = false
       for (const k of [...this.down]) this.release(k)
     }
     this.listen(element, 'blur', releaseAll)
     this.listen(window, 'blur', releaseAll)
     this.listen(element, 'pointerdown', (e) => {
       this.movePointer(e)
+      this.gesture()
+      if (!isPrimaryButton(e)) return
       this.pointer.down = true
       this.press('pointer')
       element.setPointerCapture?.(e.pointerId)
-      this.gesture()
     })
     this.listen(element, 'pointermove', (e) => this.movePointer(e))
-    const up = (e: PointerEvent) => {
+    this.listen(element, 'pointerup', (e) => {
       this.movePointer(e)
-      this.pointer.down = false
-      this.release('pointer')
-    }
-    this.listen(element, 'pointerup', up)
-    this.listen(element, 'pointercancel', up)
+      if (isPrimaryButton(e)) this.pointerUp()
+    })
+    // A cancelled pointer reports no button, so any cancel of the primary pointer ends the press.
+    this.listen(element, 'pointercancel', (e) => {
+      if (e.isPrimary) this.pointerUp()
+    })
     element.style.touchAction = 'none'
   }
 
@@ -170,6 +182,11 @@ export class Input {
 
   private release(key: string): void {
     if (this.down.delete(key)) this.released.add(key)
+  }
+
+  private pointerUp(): void {
+    this.pointer.down = false
+    this.release('pointer')
   }
 
   private gesture(): void {

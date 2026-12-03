@@ -1,0 +1,135 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { Assets, Game, Input, topDown, type AssetOf, type ImageSprite, type Sound } from '../src'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  document.body.innerHTML = ''
+})
+
+/** A 2D context whose every method does nothing, since happy-dom does not draw. */
+function stubCanvasContext(): void {
+  const ctx = new Proxy({}, { get: (_, key) => (key === 'canvas' ? undefined : () => {}), set: () => true })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as CanvasRenderingContext2D)
+}
+
+function newInput(): { input: Input; el: HTMLElement } {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  return { input: new Input(el, () => {}), el }
+}
+
+const key = (type: 'keydown' | 'keyup', code: string, k: string) => new KeyboardEvent(type, { code, key: k })
+const pointer = (type: string, init: PointerEventInit = {}) =>
+  new PointerEvent(type, { isPrimary: true, button: 0, pointerId: 1, ...init })
+
+describe('Game', () => {
+  it('returns a canvas it was given to the attributes and styles it had', () => {
+    stubCanvasContext()
+    const canvas = document.createElement('canvas')
+    canvas.setAttribute('style', 'border: 1px solid red')
+    canvas.width = 300
+    document.body.appendChild(canvas)
+    const before = { style: canvas.getAttribute('style'), width: canvas.getAttribute('width') }
+
+    const game = new Game(canvas, { projection: topDown(), paused: true })
+    expect(canvas.getAttribute('role')).toBe('application')
+    expect(canvas.style.touchAction).toBe('none')
+    game.destroy()
+
+    expect(canvas.getAttribute('style')).toBe(before.style)
+    expect(canvas.getAttribute('width')).toBe(before.width)
+    expect(canvas.hasAttribute('height')).toBe(false)
+    expect(canvas.hasAttribute('role')).toBe(false)
+    expect(canvas.hasAttribute('aria-label')).toBe(false)
+    expect(canvas.hasAttribute('tabindex')).toBe(false)
+    expect(canvas.isConnected).toBe(true)
+  })
+
+  it('removes a canvas it created', () => {
+    stubCanvasContext()
+    const box = document.createElement('div')
+    document.body.appendChild(box)
+    const game = new Game(box, { projection: topDown(), paused: true })
+    expect(box.querySelector('canvas')).not.toBeNull()
+    game.destroy()
+    expect(box.querySelector('canvas')).toBeNull()
+  })
+})
+
+describe('Input', () => {
+  it('keeps a name down while another key with that name is held', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(key('keydown', 'ShiftLeft', 'Shift'))
+    el.dispatchEvent(key('keydown', 'ShiftRight', 'Shift'))
+    el.dispatchEvent(key('keyup', 'ShiftLeft', 'Shift'))
+    expect(input.isDown('shift')).toBe(true)
+    el.dispatchEvent(key('keyup', 'ShiftRight', 'Shift'))
+    expect(input.isDown('shift')).toBe(false)
+    expect(input.wasReleased('shift')).toBe(true)
+  })
+
+  it('lets go of the pointer when the window loses focus', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown'))
+    expect(input.pointer.down).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(input.isDown('pointer')).toBe(false)
+    expect(input.pointer.down).toBe(false)
+  })
+
+  it('only presses the pointer for the primary button', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2 }))
+    el.dispatchEvent(pointer('pointerdown', { isPrimary: false, pointerId: 2 }))
+    expect(input.isDown('pointer')).toBe(false)
+    expect(input.pointer.down).toBe(false)
+
+    el.dispatchEvent(pointer('pointerdown'))
+    el.dispatchEvent(pointer('pointerup', { button: 2 }))
+    expect(input.pointer.down).toBe(true)
+    el.dispatchEvent(pointer('pointerup'))
+    expect(input.isDown('pointer')).toBe(false)
+  })
+})
+
+describe('Assets', () => {
+  it('does not open an audio context for a sound that finishes loading after destroy', async () => {
+    let created = 0
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'running'
+        constructor() {
+          created++
+        }
+        close() {
+          return Promise.resolve()
+        }
+        decodeAudioData() {
+          return Promise.resolve({})
+        }
+      },
+    )
+    let respond!: (r: Response) => void
+    vi.stubGlobal('fetch', () => new Promise<Response>((r) => (respond = r)))
+
+    const assets = new Assets()
+    const loading = assets.load({ jump: 'jump.ogg' })
+    await Promise.resolve()
+    assets.destroy()
+    respond(new Response(new ArrayBuffer(4)))
+
+    await expect(loading).rejects.toThrow(/destroyed/)
+    expect(created).toBe(0)
+  })
+
+  it('types audio paths as sounds in any case and with a query', () => {
+    expectTypeOf<AssetOf<'jump.ogg'>>().toEqualTypeOf<Sound>()
+    expectTypeOf<AssetOf<'JUMP.OGG'>>().toEqualTypeOf<Sound>()
+    expectTypeOf<AssetOf<'jump.ogg?v=1'>>().toEqualTypeOf<Sound>()
+    expectTypeOf<AssetOf<'hero.png'>>().toEqualTypeOf<ImageSprite>()
+    expectTypeOf<AssetOf<'hero.png?v=1'>>().toEqualTypeOf<ImageSprite>()
+  })
+})

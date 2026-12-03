@@ -17,10 +17,13 @@ export interface GridSheetSource {
 /** An image or sound path, or a sprite sheet. */
 export type AssetSource = string | JsonSheetSource | GridSheetSource
 
-type AudioPath = `${string}.${'ogg' | 'mp3' | 'wav' | 'm4a' | 'aac' | 'flac'}`
+type AudioExtension = 'ogg' | 'mp3' | 'wav' | 'm4a' | 'aac' | 'flac'
+
+/** A path `load` reads as a sound: an audio extension in any case, optionally followed by a query. */
+type AudioPath = `${string}.${AudioExtension}` | `${string}.${AudioExtension}?${string}`
 
 /** What `load` returns for each kind of source. */
-export type AssetOf<S> = S extends AudioPath ? Sound : S extends string ? ImageSprite : Animation
+export type AssetOf<S> = S extends string ? (Lowercase<S> extends AudioPath ? Sound : ImageSprite) : Animation
 
 export interface LoadOptions {
   readonly onProgress?: (loaded: number, total: number, key: string) => void
@@ -74,6 +77,7 @@ export class Assets {
   basePath = ''
   private ctx: AudioContext | null = null
   private unlocked = false
+  private destroyed = false
 
   /**
    * Loads every entry of `manifest` and resolves with the same keys:
@@ -98,6 +102,7 @@ export class Assets {
 
   /** The audio context, created on first use and resumed at once if a gesture has already happened. */
   audioContext(): AudioContext {
+    if (this.destroyed) throw new Error('iio: these assets were destroyed')
     if (!this.ctx) {
       this.ctx = new AudioContext()
       if (this.unlocked) this.unlockAudio()
@@ -111,7 +116,9 @@ export class Assets {
     if (this.ctx?.state === 'suspended') void this.ctx.resume()
   }
 
+  /** Closes the audio context. A sound still loading rejects instead of opening a new one. */
   destroy(): void {
+    this.destroyed = true
     void this.ctx?.close()
     this.ctx = null
   }
