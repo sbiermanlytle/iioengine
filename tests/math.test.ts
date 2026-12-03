@@ -38,6 +38,11 @@ describe('Color', () => {
     expect(Color.parse('white')).toEqual(new Color(255, 255, 255, 1))
   })
 
+  it('reads percentages in rgb()', () => {
+    expect(Color.parse('rgb(100%, 0%, 0%)')).toEqual(new Color(255, 0, 0, 1))
+    expect(Color.parse('rgb(50% 0% 100% / 25%)')).toEqual(new Color(127.5, 0, 255, 0.25))
+  })
+
   it('throws on colours it cannot read', () => {
     expect(() => Color.parse('hsl(0 100% 50%)')).toThrow(/cannot parse/)
   })

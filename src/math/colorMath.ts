@@ -46,7 +46,11 @@ export class Color {
     }
     const fn = /^rgba?\(([^)]+)\)$/.exec(s)
     if (fn?.[1]) {
-      const parts = fn[1].split(/[\s,/]+/).filter(Boolean).map(Number)
+      // A channel may be 0–255 or a percentage of 255; alpha may be 0–1 or a percentage of 1.
+      const parts = fn[1]
+        .split(/[\s,/]+/)
+        .filter(Boolean)
+        .map((p, i) => (p.endsWith('%') ? (Number(p.slice(0, -1)) / 100) * (i < 3 ? 255 : 1) : Number(p)))
       if ((parts.length === 3 || parts.length === 4) && parts.every((p) => Number.isFinite(p))) {
         const [r = 0, g = 0, b = 0, a = 1] = parts
         return new Color(r, g, b, a)

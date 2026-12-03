@@ -5,6 +5,6 @@
  */
 export const version = '2.0.0-alpha.0'
 
-export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XYZ } from './math/vec'
-export { Color, css, type ColorLike } from './math/colorMath'
-export { linear, easeIn, easeOut, easeInOut, type Ease } from './math/ease'
+export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XYZ } from './math/vec.js'
+export { Color, css, type ColorLike } from './math/colorMath.js'
+export { linear, easeIn, easeOut, easeInOut, type Ease } from './math/ease.js'
