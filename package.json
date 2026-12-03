@@ -2,7 +2,7 @@
   "name": "iioengine",
   "version": "2.0.0-alpha.0",
   "description": "A 2D game engine for top-down, side-scrolling, isometric and racing views.",
-  "license": "BSD-2-Clause",
+  "license": "MIT",
   "author": "Sebastian Bierman-Lytle",
   "type": "module",
   "main": "./dist/iio.umd.cjs",

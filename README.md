@@ -17,4 +17,4 @@ npm run build
 
 ## License
 
-BSD 2-Clause. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). iio 1 in `archived-v1/` keeps its BSD 2-Clause license.
