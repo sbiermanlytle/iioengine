@@ -42,7 +42,10 @@ export interface Pointer {
   y: number
   /** The point on the ground under the pointer. */
   readonly world: Vec3
-  /** The primary button is down. Other buttons and further touches do not count. */
+  /**
+   * The main button of a primary pointer is down. Other buttons and further touches do not count.
+   * While it is down, only the pointer that pressed it moves or releases it.
+   */
   down: boolean
 }
 
@@ -58,6 +61,8 @@ export class Input {
   /** Called once, on the first key or pointer press. Browsers only allow audio after one. */
   onFirstGesture: (() => void) | null = null
   private readonly down = new Set<string>()
+  /** The pointer holding `pointer.down`, or null. Mouse, pen and touch each have a primary pointer. */
+  private pressedBy: number | null = null
   private padDown = new Set<string>()
   private readonly pressed = new Set<string>()
   private readonly released = new Set<string>()
@@ -93,6 +98,7 @@ export class Input {
     const releaseAll = () => {
       this.keyCodes.clear()
       this.pointer.down = false
+      this.pressedBy = null
       for (const k of [...this.down]) this.release(k)
     }
     this.listen(element, 'blur', releaseAll)
@@ -103,9 +109,9 @@ export class Input {
     })
     this.listen(element, 'pointermove', (e) => this.pointerEvent(e))
     this.listen(element, 'pointerup', (e) => this.pointerEvent(e))
-    // A cancelled pointer reports no button, so any cancel of the primary pointer ends the press.
+    // A cancelled pointer reports no button, so cancelling the pointer that pressed ends the press.
     this.listen(element, 'pointercancel', (e) => {
-      if (e.isPrimary) this.pointerUp()
+      if (e.pointerId === this.pressedBy) this.pointerUp()
     })
     element.style.touchAction = 'none'
   }
@@ -181,13 +187,18 @@ export class Input {
     if (this.down.delete(key)) this.released.add(key)
   }
 
-  /** Moves the pointer and presses or releases it to match the primary pointer's main button. */
+  /**
+   * Moves the pointer and presses or releases it to match a primary pointer's main button. While
+   * one pointer holds the press, events from any other (an idle mouse beside a touch) are ignored.
+   */
   private pointerEvent(e: PointerEvent): void {
+    if (this.pressedBy !== null && e.pointerId !== this.pressedBy) return
     this.movePointer(e)
     if (!e.isPrimary) return
     const held = primaryHeld(e)
     if (held && !this.pointer.down) {
       this.pointer.down = true
+      this.pressedBy = e.pointerId
       this.press('pointer')
       this.element.setPointerCapture?.(e.pointerId)
     } else if (!held && this.pointer.down) {
@@ -197,6 +208,7 @@ export class Input {
 
   private pointerUp(): void {
     this.pointer.down = false
+    this.pressedBy = null
     this.release('pointer')
   }
 

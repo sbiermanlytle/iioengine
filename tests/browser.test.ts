@@ -106,6 +106,31 @@ describe('Input', () => {
     expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
   })
 
+  // Mouse, pen and touch each have their own primary pointer (W3C Pointer Events, "primary pointer").
+  it('keeps a touch press down while an idle mouse moves', () => {
+    const { input, el } = newInput()
+    const touch = { pointerId: 7, pointerType: 'touch' }
+    el.dispatchEvent(pointer('pointerdown', { ...touch, clientX: 10, clientY: 10 }))
+    el.dispatchEvent(pointer('pointermove', { pointerType: 'mouse', buttons: 0, clientX: 90, clientY: 90 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+    expect([input.pointer.x, input.pointer.y]).toEqual([10, 10])
+    el.dispatchEvent(pointer('pointerup', { ...touch, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+  })
+
+  it('keeps a touch press down when a pen is cancelled, and ends it when the touch is', () => {
+    const { input, el } = newInput()
+    const touch = { pointerId: 7, pointerType: 'touch' }
+    el.dispatchEvent(pointer('pointerdown', touch))
+    el.dispatchEvent(pointer('pointercancel', { pointerId: 9, pointerType: 'pen', buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([true, true])
+    el.dispatchEvent(pointer('pointercancel', { ...touch, buttons: 0 }))
+    expect([input.isDown('pointer'), input.pointer.down]).toEqual([false, false])
+    // A new press from another pointer works once the first has ended.
+    el.dispatchEvent(pointer('pointerdown', { pointerType: 'mouse' }))
+    expect(input.pointer.down).toBe(true)
+  })
+
   it('keeps the pointer down when the right button lifts while the left is held', () => {
     const { input, el } = newInput()
     el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
