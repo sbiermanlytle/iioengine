@@ -36,6 +36,11 @@ describe('frame helpers', () => {
     expect([0, 0.1, 0.25, 0.3, 0.65].map((t) => frameIndexAt(anim, t))).toEqual([0, 1, 1, 2, 0])
     expect([0, 1, 2].map((i) => frameStart(anim, i))).toEqual([0, 0.1, 0.30000000000000004])
   })
+
+  it('holds the first frame of a non-looping animation played back past its start', () => {
+    expect([-0.05, -0.1, -0.35, -10].map((t) => frameIndexAt(jump, t))).toEqual([0, 0, 0, 0])
+    expect(frameIndexAt(walk, -0.05)).toBe(3)
+  })
 })
 
 describe('Entity.animSpeed', () => {
@@ -50,6 +55,12 @@ describe('Entity.animSpeed', () => {
     expect(back.animTime).toBeCloseTo(-0.5)
     // A plain looping animation still loops: 0.5 s backwards from frame 0 is frame 3.
     expect(shownFrame(back)).toBe(3)
+    // One that does not loop holds its first frame instead of cycling backwards.
+    const once = scene.add({ sprite: jump, animSpeed: -1 })
+    for (let i = 0; i < 5; i++) {
+      scene.step(0.1)
+      expect(frameAt(jump, once.animTime).x).toBe(10)
+    }
   })
 })
 
@@ -125,6 +136,28 @@ describe('animator', () => {
     run(scene, 0.3)
     expect(completed).toBe(1)
     expect(shownFrame(e)).toBe(0)
+  })
+
+  it('lets onComplete start another animation without running it on in the same update', () => {
+    const scene = new Scene()
+    const long = animation(Array.from({ length: 8 }, (_, i) => frame(20 + i)))
+    let done = 0
+    const anim = animator({ jump, long })
+    const e = scene.add({ behaviors: [anim] })
+    anim.play('jump', { onComplete: () => anim.play('long', { speed: -1, repeat: 1, onComplete: () => done++ }) })
+    // The jump finishes partway through the third step.
+    for (let i = 0; i < 3; i++) scene.step(0.1)
+    expect(anim.current).toBe('long')
+    expect(anim.frame).toBe(7)
+    expect(anim.playing).toBe(true)
+    expect(done).toBe(0)
+    expect(shownFrame(e)).toBe(27)
+    // A non-looping successor is not completed by the time left over from the first.
+    anim.play('jump', { restart: true, onComplete: () => anim.play('jump', { restart: true, onComplete: () => done++ }) })
+    scene.step(0.35)
+    expect(anim.playing).toBe(true)
+    expect(anim.frame).toBe(0)
+    expect(done).toBe(0)
   })
 
   it('plays faster with speed', () => {

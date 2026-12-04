@@ -352,6 +352,8 @@ export function animator<Name extends string>(
   /** Passes left to play, counting the current one. */
   let left = Infinity
   let onComplete: ((entity: Entity) => void) | undefined
+  /** Counts animations started, so `update` can tell when an `onComplete` started another. */
+  let started = 0
   let pending: [Name, PlayOptions | undefined] | null = initial === undefined ? null : [initial, options]
 
   const anim = (): Animation | null => (current === null ? null : animations[current])
@@ -410,6 +412,7 @@ export function animator<Name extends string>(
         speed = nextSpeed
         return self
       }
+      started++
       current = name
       speed = nextSpeed
       left = opts.repeat ?? (a.loop ? Infinity : 1)
@@ -449,12 +452,16 @@ export function animator<Name extends string>(
       const total = animationDuration(a)
       if (total <= 0) return
       time += dt * speed
-      while (playing && (time >= total || time < 0)) {
+      const run = started
+      // Stops once an `onComplete` plays another animation: `total` and `time` were this one's.
+      while (playing && run === started && (time >= total || time < 0)) {
         left--
         if (left <= 0) complete()
         else time += time >= total ? -total : total
       }
-      if (playing) show()
+      // An `onComplete` that played another animation has already shown its first frame, and the
+      // rest of this update's time belongs to the animation that finished.
+      if (playing && run === started) show()
     },
   }
   return self

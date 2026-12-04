@@ -156,6 +156,8 @@ export function frameIndexAt(anim: Animation, time: number): number {
   const last = frames.length - 1
   if (total <= 0) return last
   if (!anim.loop && time >= total) return last
+  // Played backwards past its start, an animation that does not loop holds its first frame.
+  if (!anim.loop && time < 0) return 0
   let t = time % total
   if (t < 0) t += total
   // Compare against each frame's end time rather than subtracting durations one by one. Adding
