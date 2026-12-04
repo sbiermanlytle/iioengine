@@ -34,6 +34,8 @@ export interface EntityOptions {
   readonly alpha?: number
   /** Drawn in screen pixels on top of the world, ignoring the camera. For scores and other UI. */
   readonly fixed?: boolean
+  /** Draws the entity's children (and theirs) only inside its sprite's outline. */
+  readonly clip?: boolean
   readonly children?: readonly EntityOptions[]
   readonly onUpdate?: (entity: Entity, dt: number) => void
   readonly data?: Record<string, unknown>
@@ -62,6 +64,8 @@ export class Entity {
   layer: number
   anchor: readonly [number, number] | null
   fixed: boolean
+  /** Draws the entity's children (and theirs) only inside its sprite's outline. */
+  clip: boolean
   onUpdate: ((entity: Entity, dt: number) => void) | null
   data: Record<string, unknown>
   /** Seconds since the entity was created; drives animations. */
@@ -84,6 +88,7 @@ export class Entity {
     this.layer = options.layer ?? 0
     this.anchor = options.anchor ?? null
     this.fixed = options.fixed ?? false
+    this.clip = options.clip ?? false
     this.onUpdate = options.onUpdate ?? null
     this.data = { ...options.data }
     this.tags = new Set(options.tags)

@@ -56,8 +56,14 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   or else the sprite's footprint, so in isometric and three-quarter views a tall sprite is found
   on the ground it stands on, not up its art.
 - **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
-  `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
-  becomes a diamond in isometric.
+  `rect`, `circle`, `ellipse`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a
+  square becomes a diamond in isometric.
+- **Drawing.** Anywhere a shape takes a colour it also takes `iio.linearGradient(from, to, stops)` or
+  `iio.radialGradient(center, radius, stops)`, placed in the shape's own units so it turns and
+  scales with it. Shapes take `shadow: { color, blur, offset }`, `dash`, `dashOffset`, `lineCap` and
+  `lineJoin`. Images and animations take `flipX`, `flipY`, `cornerRadius`, `shadow` and `smooth`
+  (per-sprite image smoothing). An entity with `clip: true` draws its children only inside its
+  sprite.
 - **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`. Add
   `yUp: true` in a side-scroller so the first row is still the top.
   `iio.cellAt(game.input.pointer.world)` gives the [column, row] under the pointer.
@@ -87,7 +93,7 @@ Done in this alpha: the core, top-down, three-quarter, isometric (basic depth so
 side-scroller and road projections, box, circle, ellipse, polygon and line collisions with
 `block`, clicking on entities, the `platformer` and
 `carHandling` behaviours, the Canvas 2D renderer, input, assets and the camera. Demos: `explore`
-(top-down and isometric), `platformer`, `garden` (three-quarter), `racer` and `shapes`.
+(top-down and isometric), `platformer`, `garden` (three-quarter), `racer`, `shapes` and `drawing`.
 
 Still to come: `slide`, isometric footprint sorting, a WebGL renderer and
 parallax layers for side-scrollers.
