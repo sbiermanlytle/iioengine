@@ -110,6 +110,7 @@ interface Projection {
 | View | Constructor | World → screen | Draw order |
 |---|---|---|---|
 | Top-down | `iio.topDown({ unit: 32 })` | `x·unit, y·unit` | `layer`, then `y` |
+| Three-quarter | `iio.threeQuarter({ unit: 32, tilt: 0.75 })` | `x·unit, (y·tilt − z)·unit` | `layer`, then `y` |
 | Side-scroller | `iio.sideScroller({ unit: 32, gravity: 30 })` | `x·unit, −y·unit` (y up) | `layer`, parallax layers back to front |
 | Isometric | `iio.isometric({ tile: [64, 32] })` | `(x−y)·w/2, (x+y)·h/2 − z·h` | `x + y`, then `z` |
 | 2D racer | `iio.road({ segment: 200, lanes: 3 })` | Perspective divide per road segment | Far to near |
@@ -266,6 +267,12 @@ removed by `destroy()`.
 
 Ground tiles plus entities sorted by `y`, so things lower on screen draw in front. `iio.tilemap()`
 draws a grid of tiles from a sprite sheet and gives each tile a collider when it is solid.
+
+`iio.threeQuarter({ unit, tilt })` is the angled top-down view of many RPGs. Ground depth is
+squashed by `tilt` and `z` lifts things up, so walls and trees show their fronts. Sprites stand on
+their footprint (anchor bottom-centre) and sort by `y`, so a character walks behind a tree whose
+trunk is further down the screen. A wall is a flat top face at `z = 1` plus an upright front face
+on its near edge; the garden demo builds them this way.
 
 ### Side-scroller
 
