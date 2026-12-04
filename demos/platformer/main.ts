@@ -68,7 +68,7 @@ function backdrop(x: number, y: number, depth: number, sprite: iio.Sprite, layer
 }
 for (let i = 0; i < 8; i++) {
   const w = 10 + (i % 3) * 4
-  backdrop(i * 12, 1, 0.6, iio.poly([[0, w * 0.45], [w / 2, 0], [w, w * 0.45]], '#2e3a4f'), -3)
+  backdrop(i * 12, 1, 0.6, iio.poly([[0, 0], [w / 2, w * 0.45], [w, 0]], '#2e3a4f'), -3)
 }
 for (let i = 0; i < 10; i++) {
   backdrop(i * 9 + 3, 9 + (i % 3) * 1.5, 0.85, iio.rect([2.5 + (i % 2), 0.8], '#34405a'), -4)

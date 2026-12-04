@@ -10,6 +10,11 @@ export interface Projection {
   readonly name: string
   /** Default sprite anchor for this view: centre for top-down, bottom-centre for isometric. */
   readonly anchor: readonly [number, number]
+  /**
+   * Whether world y goes up the screen. Then `poly` and `line` points are read y-up too, so a shape
+   * written in world units looks the same as the world drawn around it.
+   */
+  readonly yUp?: boolean
   /** World position to screen position in CSS pixels. */
   toScreen(p: XYZ, view: CameraView, out?: Vec2): Vec2
   /** Screen position to the world position on the ground (z = 0). */
@@ -71,6 +76,7 @@ export function sideScroller(options: SideScrollerOptions = {}): SideScrollerPro
   return {
     name: 'sideScroller',
     anchor: [0.5, 0.5],
+    yUp: true,
     gravity: options.gravity ?? 30,
     toScreen(p, v, out = new Vec2()) {
       const s = unit * zoomOf(v)
