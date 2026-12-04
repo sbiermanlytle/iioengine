@@ -8,7 +8,7 @@ const SMALL_STARS = 50
 const BIG_STARS = 26
 const SMALL_METEORS = 20
 const BIG_METEORS = 10
-/** Hits a big meteor takes before it breaks into small ones. */
+/** Hits a big meteor survives; the next one breaks it into small ones, so six in all, as in iio 1. */
 const BIG_HEALTH = 5
 /** Seconds between shots while fire is held; letting go recovers twice as fast. */
 const COOLDOWN = 0.35
