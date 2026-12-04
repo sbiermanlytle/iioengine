@@ -54,8 +54,14 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   through a spatial hash. `response: 'block'` pushes the first entity out of the second; add
   `ground: { up, maxSlope }` so surfaces steeper than `maxSlope` push sideways, as walls.
 - **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
-  `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
-  becomes a diamond in isometric.
+  `rect`, `circle`, `ellipse`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a
+  square becomes a diamond in isometric.
+- **Drawing.** Anywhere a shape takes a colour it also takes `iio.linearGradient(from, to, stops)` or
+  `iio.radialGradient(center, radius, stops)`, placed in the shape's own units so it turns and
+  scales with it. Shapes take `shadow: { color, blur, offset }`, `dash`, `dashOffset`, `lineCap` and
+  `lineJoin`. Images and animations take `flipX`, `flipY`, `cornerRadius`, `shadow` and `smooth`
+  (per-sprite image smoothing). An entity with `clip: true` draws its children only inside its
+  sprite.
 - **Animation control.** `const anim = iio.animator({ idle, walk, jump }, 'idle')` as a behaviour,
   then `anim.play('jump', { repeat: 1, speed: -1, onComplete })`, `stop()`, `resume()`, `next()`,
   `prev()` and `anim.frame = 2`. Without it, an entity's `animSpeed` slows, holds or reverses its
@@ -88,7 +94,7 @@ The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting),
 side-scroller and road projections, box and circle collisions with `block`, the `platformer` and
 `carHandling` behaviours, the Canvas 2D renderer, input, assets and the camera. Demos: `explore`
-(top-down and isometric), `platformer`, `garden` (three-quarter) and `racer`.
+(top-down and isometric), `platformer`, `garden` (three-quarter), `racer` and `drawing`.
 
 Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer and
 parallax layers for side-scrollers.

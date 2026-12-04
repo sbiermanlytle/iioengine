@@ -144,7 +144,7 @@ game.add({
 - **Children** move with their parent (a turret on a tank).
 - Entities are typed objects, not property bags. Setting an unknown option is a type error.
 
-`Shape` (rect, circle, polygon, line, text) is still a kind of sprite, so iio 1's quick
+`Shape` (rect, circle, ellipse, polygon, line, text) is still a kind of sprite, so iio 1's quick
 geometric drawing keeps working: `sprite: iio.rect([1, 1], 'red')`.
 
 ### Behaviours
@@ -242,9 +242,11 @@ run their own loops.
 interface Renderer {
   resize(width: number, height: number, pixelRatio: number): void
   begin(background: ColorLike | undefined): void
-  drawFrame(frame: Frame, width: number, height: number, p: DrawParams): void
+  drawFrame(frame: Frame, width: number, height: number, p: DrawParams, style?: ImageStyle): void
   drawShape(shape: Shape, p: DrawParams): void
-  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number): void  // flat shapes on the ground
+  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number, toScreen?: (x, y) => XY): void  // flat shapes on the ground
+  pushClip(region: ClipRegion): void  // a placed shape, or screen points of a flat one
+  popClip(): void
   end(): void
   destroy(): void
 }
@@ -252,6 +254,21 @@ interface Renderer {
 // Game does the projection, so a renderer only deals in screen pixels.
 ```
 
+- **Styles are data on the sprite.** `color` and `outline` take a colour or a gradient
+  (`iio.linearGradient`, `iio.radialGradient`) whose points are in the shape's own units: from the
+  centre of a rect, circle or ellipse, in the points' coordinates for a poly or line. `Game` mirrors
+  them with the shape in a y-up view, and for a flat shape passes `toScreen`, the projection from
+  shape units to the screen, so a gradient lies on the ground with it. Canvas gradients are affine,
+  so the renderer fits one through each gradient's own points (its ends, or its centre and radii);
+  under perspective (`road`) those land exactly and the rest is a close fit. A radial gradient on a
+  ground shape squashed by the view fills as an ellipse, but its outline uses circles of the same
+  area, since stroking under the squash would stretch the line width and dashes too. Shadows (`color`, `blur`, `offset`),
+  `dash`, `dashOffset` and line width are in screen pixels, so they look the same at any zoom.
+  Images take `flipX`, `flipY`, `cornerRadius`, `shadow` and `smooth`; `Game` turns `cornerRadius`
+  into pixels before the renderer sees it.
+- **Clipping.** An entity with `clip: true` clips its descendants to its sprite's outline (an image
+  clips to its rectangle). Draw order stays the global sort, so `Game` wraps each clipped entity's
+  draw in `pushClip` / `popClip` for every clipping ancestor, outermost first.
 - **Canvas 2D** backend first: no dependencies, enough for top-down and side-scroller demos.
 - **WebGL** backend on PixiJS when isometric cities and the racer need it. Game code does not change.
 - Both scale for high-DPI screens.
@@ -351,7 +368,9 @@ heading in the top-down view, is to come.
 
 | iio 1 | iio 2 |
 |---|---|
-| `iio.Vector`, `iio.Color`, `iio.Gradient` | Ported to TypeScript almost unchanged |
+| `iio.Vector`, `iio.Color` | Ported to TypeScript almost unchanged |
+| `iio.Gradient`, shadows, dashes, `clip`, `flip`, `rounding` | Sprite style data: `linearGradient` / `radialGradient` in shape units, `shadow`, `dash`, `clip: true` on the entity, `flipX` / `flipY` / `cornerRadius` on images |
+| `iio.Ellipse` (`vRadius`) | `iio.ellipse([rx, ry])`, also `flat` on the ground |
 | `iio.collision` shape tests | Ported, with the known bugs fixed, behind a spatial hash |
 | Shape geometry (`contains`, bounds, vertices) | Ported into `Shape` sprites and colliders |
 | `SpriteMap` frame animation | Becomes `Animation`; also reads Aseprite and TexturePacker JSON |
