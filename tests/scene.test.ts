@@ -315,6 +315,31 @@ describe('platformer', () => {
     expect(peak(scene, player, 0.3)).toBeGreaterThan(y + 1)
   })
 
+  it('does not stand on or jump from a curved wall steeper than 45° that it runs into', () => {
+    const controls = { move: 1, jump: false }
+    const scene = new Scene()
+    scene.add({ pos: [0, 0], collider: { circle: 2 }, tags: ['solid'] })
+    const walk = platformer({ controls: () => controls, gravity: 30 }) as PlatformerBehavior
+    // Touching the left side where the surface faces 60° from straight up, running into it.
+    const a = (60 * Math.PI) / 180
+    const player = scene.add({
+      pos: [-Math.sin(a) * 2.3, Math.cos(a) * 2.3],
+      collider: { circle: 0.3 },
+      tags: ['player'],
+      behaviors: [walk],
+    })
+    scene.collide('player', 'solid', undefined, { response: 'block' })
+    // Each push lifts it a little along the curve, so check while the surface is still steep.
+    for (let i = 0; i < 5; i++) {
+      scene.step(dt)
+      expect(walk.grounded).toBe(false)
+    }
+    controls.jump = true
+    scene.step(dt)
+    // The push off the slope gives some upward speed; a jump would give about 13.
+    expect(player.vel.y).toBeLessThan(6)
+  })
+
   it('does not stand on a wall it slides down', () => {
     const controls = { move: 1, jump: false }
     const { scene, player, walk } = level(controls)

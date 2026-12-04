@@ -105,6 +105,17 @@ describe('Scene collisions', () => {
     expect(player.vel.x).toBe(0)
   })
 
+  it('records the normal of each block push, and clears them each step', () => {
+    const scene = new Scene()
+    const a = scene.add({ pos: [0, 0.9], collider: { box: [1, 1] }, tags: ['a'] })
+    scene.add({ pos: [0, 0], collider: { box: [1, 1] }, tags: ['wall'] })
+    scene.collide('a', 'wall', undefined, { response: 'block' })
+    scene.step(1 / 60)
+    expect(a.contacts.map((n) => [n.x, n.y])).toEqual([[0, 1]])
+    scene.step(1 / 60)
+    expect(a.contacts).toEqual([])
+  })
+
   it('blocks only the part of the velocity that points into a diagonal contact', () => {
     const blockedWith = (vx: number, vy: number) => {
       const scene = new Scene()

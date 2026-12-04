@@ -155,8 +155,9 @@ export interface PlatformerBehavior extends Behavior {
 /**
  * Running, jumping and falling for a side-scroller, where y goes up. The entity needs a collider
  * and a `block` collision rule against the ground (`game.collide('player', 'solid', undefined,
- * { response: 'block' })`). It counts as standing when a block response stopped at least half of
- * the fall it was given in the previous update, so ground sloping up to 45° counts, steeper does not.
+ * { response: 'block' })`). It counts as standing when one of those collisions pushed it out of
+ * a surface facing within 45° of straight up (see `Entity.contacts`), so ground sloping up to 45°
+ * counts and steeper walls do not.
  */
 export function platformer(options: PlatformerOptions): PlatformerBehavior {
   const speed = options.speed ?? 6
@@ -166,7 +167,6 @@ export function platformer(options: PlatformerOptions): PlatformerBehavior {
   const jumpBuffer = options.jumpBuffer ?? 0.1
   const jumpSpeed = Math.sqrt(2 * gravity * (options.jump ?? 3))
   let grounded = false
-  let lastVy = 0
   let sinceGround = Infinity
   let buffered = 0
   let held = false
@@ -177,9 +177,9 @@ export function platformer(options: PlatformerOptions): PlatformerBehavior {
     },
     update(e, dt) {
       const c = options.controls()
-      // Standing: a block response took away at least half of the fall given last update. On flat
-      // ground that is all of it; on a curve or slope up to 45° only part, as the push is at an angle.
-      grounded = lastVy < 0 && e.vel.y - lastVy >= -lastVy * 0.5
+      // Standing: last update's collisions pushed it out of something facing up, within 45° of
+      // straight up. Running into a steeper wall pushes it sideways, so that does not count.
+      grounded = e.contacts.some((n) => n.y >= Math.SQRT1_2)
       sinceGround = grounded ? 0 : sinceGround + dt
 
       const pressed = c.jump && !held
@@ -201,7 +201,6 @@ export function platformer(options: PlatformerOptions): PlatformerBehavior {
 
       e.vel.x = clamp(c.move, -1, 1) * speed
       e.vel.y = Math.max(e.vel.y - gravity * dt, -maxFall)
-      lastVy = e.vel.y
     },
   }
 }

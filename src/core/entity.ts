@@ -46,6 +46,12 @@ export class Entity {
   readonly pos: Vec3
   /** World units per second on the ground plane. Added to `pos` after behaviours run. */
   readonly vel = new Vec2()
+  /**
+   * Unit normals of the `block` collisions that pushed this entity in the last update, each pointing
+   * away from what it hit: [0, -1] is a floor where y goes down, [0, 1] where y goes up. Cleared at
+   * the start of each collision pass.
+   */
+  readonly contacts: Vec2[] = []
   /** Radians per second. */
   spin = 0
   rotation: number

@@ -1,5 +1,5 @@
 import type { Entity } from '../core/entity.js'
-import { Vec3 } from '../math/vec.js'
+import { Vec2, Vec3 } from '../math/vec.js'
 import { boundsOf, overlap, resolveCollider, type Shape2D } from './collider.js'
 import { SpatialHash } from './spatialHash.js'
 
@@ -56,6 +56,7 @@ export class CollisionSystem {
   }
 
   run(entities: readonly Entity[]): void {
+    for (const e of entities) e.contacts.length = 0
     if (this.rules.size === 0) return
     this.hash.clear()
     const colliding: Entity[] = []
@@ -135,6 +136,7 @@ export class CollisionSystem {
     if (len === 0) return
     const nx = px / len
     const ny = py / len
+    e.contacts.push(new Vec2(nx, ny))
     const into = e.vel.x * nx + e.vel.y * ny
     if (into < 0) {
       e.vel.x -= into * nx
