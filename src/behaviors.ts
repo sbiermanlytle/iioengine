@@ -167,6 +167,8 @@ export interface CarHandlingBehavior extends Behavior {
   readonly speed: number
   /** Whether the car's middle is past the edge of the road. */
   readonly offRoad: boolean
+  /** Brings the car to a standstill, for a restart or a respawn. Its next update starts from zero speed. */
+  stop(): void
 }
 
 function checkGrip(grip: number): number {
@@ -197,6 +199,10 @@ export function carHandling(options: CarHandlingOptions): CarHandlingBehavior {
     },
     get offRoad() {
       return offRoad
+    },
+    stop() {
+      speed = 0
+      lastVy = 0
     },
     update(e, dt) {
       // Something blocked the car since its last update.

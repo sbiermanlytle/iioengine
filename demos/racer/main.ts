@@ -171,7 +171,9 @@ function restart(): void {
   traffic.length = 0
   addTraffic()
   player.pos.set(0, 0, 0)
+  player.vel.set(0, 0)
   player.savePrev()
+  drive.stop()
   lap = 1
   lapTime = 0
   total = 0

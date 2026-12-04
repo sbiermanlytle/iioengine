@@ -105,6 +105,18 @@ describe('carHandling', () => {
     expect(e.pos.y).toBeGreaterThan(100)
   })
 
+  it('starts again from a standstill after stop()', () => {
+    const controls = { throttle: 1, brake: 0, steer: 0 }
+    const { car, e, scene } = drive(controls, undefined, 2)
+    expect(car.speed).toBeGreaterThan(30)
+    car.stop()
+    controls.throttle = 0
+    const y = e.pos.y
+    scene.step(1 / 60)
+    expect(car.speed).toBe(0)
+    expect(e.pos.y).toBe(y)
+  })
+
   it('slows on the grass', () => {
     const controls = { throttle: 1, brake: 0, steer: 0 }
     const { car, e, scene } = drive(controls, undefined, 4)
