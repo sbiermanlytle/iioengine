@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { Camera, isometric, MAX_SCALE, MIN_SCALE, sideScroller, topDown, Vec3, type CameraView, type Projection } from '../src'
+import {
+  Camera,
+  isometric,
+  MAX_SCALE,
+  MIN_SCALE,
+  sideScroller,
+  threeQuarter,
+  topDown,
+  Vec3,
+  type CameraView,
+  type Projection,
+} from '../src'
 
 const view: CameraView = { x: 3, y: -2, zoom: 1.5, width: 800, height: 600 }
 
@@ -7,6 +18,7 @@ describe.each<[string, Projection]>([
   ['topDown', topDown({ unit: 40 })],
   ['sideScroller', sideScroller({ unit: 40 })],
   ['isometric', isometric({ tile: [64, 32] })],
+  ['threeQuarter', threeQuarter({ unit: 40, tilt: 0.6 })],
 ])('%s', (_name, projection) => {
   it('puts the camera position at the centre of the screen', () => {
     const s = projection.toScreen(new Vec3(view.x, view.y, 0), view)
@@ -42,6 +54,27 @@ describe('sideScroller', () => {
     const p = sideScroller({ unit: 10 })
     const v: CameraView = { x: 0, y: 0, zoom: 1, width: 100, height: 100 }
     expect(p.toScreen(new Vec3(0, 1), v).y).toBe(40)
+  })
+})
+
+describe('threeQuarter', () => {
+  const p = threeQuarter({ unit: 10, tilt: 0.5 })
+  const v: CameraView = { x: 0, y: 0, zoom: 1, width: 0, height: 0 }
+
+  it('squashes ground depth by tilt and draws width and height at full size', () => {
+    expect(p.toScreen(new Vec3(1, 0), v)).toMatchObject({ x: 10, y: 0 })
+    expect(p.toScreen(new Vec3(0, 1), v)).toMatchObject({ x: 0, y: 5 })
+    expect(p.toScreen(new Vec3(0, 0, 1), v)).toMatchObject({ x: 0, y: -10 })
+  })
+
+  it('stands sprites on their footprint and draws things nearer the bottom in front', () => {
+    expect(p.anchor).toEqual([0.5, 1])
+    expect(p.depth(new Vec3(0, 5))).toBeGreaterThan(p.depth(new Vec3(0, 4, 3)))
+  })
+
+  it('rejects a tilt outside 0.05 to 1', () => {
+    for (const tilt of [0, 0.01, 1.5, Number.NaN]) expect(() => threeQuarter({ tilt })).toThrow(/tilt/)
+    expect(threeQuarter().tilt).toBe(0.75)
   })
 })
 

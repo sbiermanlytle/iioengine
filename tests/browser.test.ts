@@ -1,6 +1,19 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { Assets, Game, Input, topDown, type AssetOf, type ImageSprite, type Sound } from '../src'
+import {
+  Assets,
+  CanvasRenderer,
+  Game,
+  Input,
+  line,
+  poly,
+  sideScroller,
+  topDown,
+  type AssetOf,
+  type ImageSprite,
+  type Shape,
+  type Sound,
+} from '../src'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -82,6 +95,45 @@ describe('Game', () => {
     observed!()
     game.destroy()
     expect(sizes).toEqual([[640, 480]])
+  })
+
+  it('reads poly and line points y-up in a y-up view, and as given otherwise', () => {
+    stubCanvasContext()
+    const drawn: Shape[] = []
+    vi.spyOn(CanvasRenderer.prototype, 'drawShape').mockImplementation((shape) => void drawn.push(shape))
+    const peak = poly([[0, 0], [1, 2], [2, 0]], 'red')
+    const slope = line([0, 0], [1, 1])
+    for (const projection of [sideScroller(), topDown()]) {
+      const game = new Game(document.body, { projection, paused: true })
+      game.add({ sprite: peak })
+      game.add({ sprite: slope })
+      game.add({ sprite: peak, fixed: true })
+      game.render()
+      game.destroy()
+    }
+    expect(drawn.map((s) => (s.kind === 'poly' ? s.points : s.kind === 'line' ? [s.from, s.to] : null))).toEqual([
+      [[0, -0], [1, -2], [2, -0]],
+      [[0, -0], [1, -1]],
+      [[0, 0], [1, 2], [2, 0]],
+      [[0, 0], [1, 2], [2, 0]],
+      [[0, 0], [1, 1]],
+      [[0, 0], [1, 2], [2, 0]],
+    ])
+  })
+
+  it('turns a positive rotation counter-clockwise on screen in a y-up view', () => {
+    stubCanvasContext()
+    const rotations: number[] = []
+    vi.spyOn(CanvasRenderer.prototype, 'drawShape').mockImplementation((_shape, p) => void rotations.push(p.rotation))
+    for (const projection of [sideScroller(), topDown()]) {
+      const game = new Game(document.body, { projection, paused: true })
+      game.add({ sprite: poly([[0, 0], [1, 0], [0, 1]], 'red'), rotation: 1 })
+      game.add({ sprite: poly([[0, 0], [1, 0], [0, 1]], 'red'), rotation: 1, fixed: true })
+      game.render()
+      game.destroy()
+    }
+    // Canvas rotates clockwise for a positive angle, so y-up world entities get the opposite one.
+    expect(rotations).toEqual([-1, 1, 1, 1])
   })
 
   it('removes a canvas it created', () => {

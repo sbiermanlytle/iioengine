@@ -12,17 +12,30 @@ export { Entity, type EntityOptions, type Behavior, type BehaviorResult } from '
 export { Camera, type CameraView, type CameraBounds, type FollowOptions } from './core/camera.js'
 export { Loop, type LoopOptions } from './core/loop.js'
 
-export { topDown, sideScroller, isometric } from './projection/projection.js'
+export { topDown, sideScroller, isometric, threeQuarter } from './projection/projection.js'
+export { road, roadSurface, type RoadOptions, type RoadProjection, type RoadSection, type RoadSurfaceOptions } from './projection/road.js'
 export type {
   Projection,
   TopDownOptions,
   SideScrollerOptions,
   SideScrollerProjection,
   IsometricOptions,
+  ThreeQuarterOptions,
+  ThreeQuarterProjection,
 } from './projection/projection.js'
 
-export { velocity, acceleration, spin, fade, shrink, bounds, tween } from './behaviors.js'
-export type { BoundsArea, TweenProps } from './behaviors.js'
+export { velocity, acceleration, spin, fade, shrink, bounds, tween, platformer, carHandling } from './behaviors.js'
+export type {
+  BoundsArea,
+  TweenProps,
+  PlatformerControls,
+  PlatformerOptions,
+  PlatformerBehavior,
+  CarControls,
+  CarRoad,
+  CarHandlingOptions,
+  CarHandlingBehavior,
+} from './behaviors.js'
 
 export { image, animation, sheet, frameAt, rect, circle, poly, line, text } from './sprite.js'
 export type {
@@ -48,7 +61,7 @@ export { tilemap, cellAt, type TilemapOptions, type TileDef } from './tilemap.js
 
 export { overlap, resolveCollider, boundsOf, type Collider, type Shape2D, type Bounds } from './collision/collider.js'
 export { SpatialHash } from './collision/spatialHash.js'
-export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse } from './collision/collisionSystem.js'
+export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse, type GroundOptions } from './collision/collisionSystem.js'
 
 export { Input, keyName, type Pointer, type InputEvent } from './input/input.js'
 export { Assets, Sound, type AssetSource, type AssetOf, type JsonSheetSource, type GridSheetSource, type LoadOptions } from './assets/assets.js'

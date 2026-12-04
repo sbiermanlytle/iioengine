@@ -10,19 +10,30 @@ export interface Projection {
   readonly name: string
   /** Default sprite anchor for this view: centre for top-down, bottom-centre for isometric. */
   readonly anchor: readonly [number, number]
+  /**
+   * Whether world y goes up the screen. Then `poly` and `line` points are read y-up too, and a
+   * positive rotation turns counter-clockwise on screen, so shapes follow the world drawn around them.
+   */
+  readonly yUp?: boolean
   /** World position to screen position in CSS pixels. */
   toScreen(p: XYZ, view: CameraView, out?: Vec2): Vec2
   /** Screen position to the world position on the ground (z = 0). */
   toWorld(s: XY, view: CameraView, out?: Vec3): Vec3
-  /** Sort key within a layer: higher draws in front. Ties are left to the caller (Game draws lower z first). */
-  depth(p: XYZ): number
+  /**
+   * Sort key within a layer: higher draws in front. Ties are left to the caller (Game draws lower z
+   * first). `view` is for projections whose order depends on the camera, such as `road`.
+   */
+  depth(p: XYZ, view?: CameraView): number
+  /** Whether something at `p` can be seen at all. Left out, everything is drawn. */
+  visible?(p: XYZ, view: CameraView): boolean
   /**
    * Screen pixels per world unit for things drawn upright: sprites and shapes that are not `flat`.
    * In top-down and side-scroller views every world unit has this length on screen. Isometric
    * foreshortens the ground, so there it is the length of one unit of height (z); ground lengths
-   * come out longer, and `flat` shapes are projected point by point instead.
+   * come out longer, and `flat` shapes are projected point by point instead. With perspective
+   * (`road`) it depends on how far away `p` is.
    */
-  pixelsPerUnit(view: CameraView): number
+  pixelsPerUnit(view: CameraView, p?: XYZ): number
 }
 
 /** The view's zoom, checked on every call since a view can be built by hand, not only by `Camera`. */
@@ -71,6 +82,7 @@ export function sideScroller(options: SideScrollerOptions = {}): SideScrollerPro
   return {
     name: 'sideScroller',
     anchor: [0.5, 0.5],
+    yUp: true,
     gravity: options.gravity ?? 30,
     toScreen(p, v, out = new Vec2()) {
       const s = unit * zoomOf(v)
@@ -81,6 +93,47 @@ export function sideScroller(options: SideScrollerOptions = {}): SideScrollerPro
       return out.set((p.x - v.width / 2) / s + v.x, -(p.y - v.height / 2) / s + v.y, 0)
     },
     depth: () => 0,
+    pixelsPerUnit: (v) => unit * zoomOf(v),
+  }
+}
+
+export interface ThreeQuarterOptions {
+  /** Screen pixels per world unit at zoom 1, across and upwards, from 1e-6 to 1e6. */
+  readonly unit?: number
+  /**
+   * How much of a unit of ground depth (y) shows on screen, from 0.05 to 1. Lower looks more side-on;
+   * 1 is top-down with heights drawn on top. Defaults to 0.75.
+   */
+  readonly tilt?: number
+}
+
+export interface ThreeQuarterProjection extends Projection {
+  readonly tilt: number
+}
+
+/**
+ * Three-quarter top-down, as in many top-down RPGs: looking down at an angle, so the ground is
+ * squashed by `tilt` and things with height show their fronts. x goes right, y goes down the
+ * screen, and z lifts things up by one unit per unit. Sprites stand on their footprint, and things
+ * lower on screen draw in front, so a character can walk behind a tree or a wall.
+ */
+export function threeQuarter(options: ThreeQuarterOptions = {}): ThreeQuarterProjection {
+  const unit = checkScale('unit', options.unit ?? 32)
+  const tilt = options.tilt ?? 0.75
+  if (!(tilt >= 0.05 && tilt <= 1)) throw new RangeError(`iio: tilt must be from 0.05 to 1, got ${tilt}`)
+  return {
+    name: 'threeQuarter',
+    anchor: [0.5, 1],
+    tilt,
+    toScreen(p, v, out = new Vec2()) {
+      const s = unit * zoomOf(v)
+      return out.set((p.x - v.x) * s + v.width / 2, ((p.y - v.y) * tilt - p.z) * s + v.height / 2)
+    },
+    toWorld(p, v, out = new Vec3()) {
+      const s = unit * zoomOf(v)
+      return out.set((p.x - v.width / 2) / s + v.x, (p.y - v.height / 2) / (s * tilt) + v.y, 0)
+    },
+    depth: (p) => p.y,
     pixelsPerUnit: (v) => unit * zoomOf(v),
   }
 }
