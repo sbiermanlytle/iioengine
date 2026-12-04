@@ -332,7 +332,7 @@ archived-v1/       iio 1.4 source, build and demos, unchanged
 src/
   core/            Game, Loop, Scene, Entity, Camera
   math/            vec (Vec2, Vec3), colorMath (Color), ease
-  projection/      projection.ts: topDown, sideScroller, isometric; road.ts: road, roadSurface
+  projection/      projection.ts: topDown, threeQuarter, sideScroller, isometric; road.ts: road, roadSurface
   collision/       collider (shape tests), spatialHash, collisionSystem (rules and responses)
   render/          renderer (Renderer interface), canvasRenderer (pixi to come)
   assets/          loader, sprite sheets, audio

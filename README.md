@@ -1,7 +1,7 @@
 # iio Engine 2
 
 A 2D game engine for the browser that draws the same game from different views: top-down,
-isometric, side-scrolling and a pseudo-3D racer. Written in TypeScript with no runtime
+three-quarter, isometric, side-scrolling and a pseudo-3D racer. Written in TypeScript with no runtime
 dependencies.
 
 > **Alpha.** `2.0.0-alpha` is published under the npm `next` tag. The API will still change.
