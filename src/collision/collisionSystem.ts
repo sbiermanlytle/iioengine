@@ -1,5 +1,5 @@
 import type { Entity } from '../core/entity.js'
-import { Vec3 } from '../math/vec.js'
+import { Vec2, Vec3, type Vec2Like } from '../math/vec.js'
 import { boundsOf, overlap, resolveCollider, type Shape2D } from './collider.js'
 import { SpatialHash } from './spatialHash.js'
 
@@ -9,8 +9,23 @@ import { SpatialHash } from './spatialHash.js'
  */
 export type CollisionResponse = 'none' | 'block'
 
+/** Which way is up for a `block` rule, and how steep a surface can be and still be ground. */
+export interface GroundOptions {
+  /** The world direction of up: [0, 1] in the side-scroller. Need not be unit length. */
+  readonly up: Vec2Like
+  /** Steepest ground, in radians from flat. Defaults to π/4 (45°). */
+  readonly maxSlope?: number
+}
+
 export interface CollideOptions {
   readonly response?: CollisionResponse
+  /**
+   * With `block`, makes surfaces steeper than `maxSlope` that face upward act as walls: they push
+   * the first entity straight out sideways, never up, so running into one does not climb it.
+   * Surfaces within 30° of flat always push straight out, whatever `maxSlope` is, so a near-flat
+   * surface cannot throw an entity far sideways. Contacts still record the surface's own normal.
+   */
+  readonly ground?: GroundOptions
 }
 
 export type CollideHandler = (a: Entity, b: Entity) => void
@@ -20,6 +35,8 @@ interface Rule {
   readonly b: string
   readonly fn: CollideHandler | undefined
   readonly response: CollisionResponse
+  /** Unit up, and the cosine of the steepest ground slope; null without `ground`. */
+  readonly ground: { readonly x: number; readonly y: number; readonly minCos: number } | null
 }
 
 /** One rule's work in one update. */
@@ -50,12 +67,13 @@ export class CollisionSystem {
 
   /** Returns a function that removes the rule. */
   add(a: string, b: string, fn?: CollideHandler, options: CollideOptions = {}): () => void {
-    const rule: Rule = { a, b, fn, response: options.response ?? 'none' }
+    const rule: Rule = { a, b, fn, response: options.response ?? 'none', ground: groundOf(options.ground) }
     this.rules.add(rule)
     return () => this.rules.delete(rule)
   }
 
   run(entities: readonly Entity[]): void {
+    for (const e of entities) e.contacts.length = 0
     if (this.rules.size === 0) return
     this.hash.clear()
     const colliding: Entity[] = []
@@ -90,7 +108,7 @@ export class CollisionSystem {
       const push = overlap(this.shapeOf(e), otherWas)
       if (!push) continue
       pass.handled.add(key)
-      if (rule.response === 'block') this.block(e, push.x, push.y)
+      if (rule.response === 'block') this.block(e, push.x, push.y, rule.ground)
       rule.fn?.(e, other)
       if (this.active(other)) this.refileIfMoved(pass, other, otherWas)
       if (!this.active(e)) return
@@ -128,13 +146,31 @@ export class CollisionSystem {
   }
 
   /** Moves `e` out by the push and removes the part of its velocity that points into the contact. */
-  private block(e: Entity, px: number, py: number): void {
-    e.pos.x += px
-    e.pos.y += py
+  private block(e: Entity, px: number, py: number, ground: Rule['ground']): void {
     const len = Math.hypot(px, py)
     if (len === 0) return
-    const nx = px / len
-    const ny = py / len
+    let nx = px / len
+    let ny = py / len
+    e.contacts.push(new Vec2(nx, ny))
+    if (ground) {
+      // A steep surface facing up is a wall: push along its sideways part only, far enough to clear
+      // the same depth, and stop only the velocity going into it sideways. That push is the depth
+      // divided by the sideways part, so surfaces nearer flat than WALL_MIN_SIDE allows keep the
+      // straight-out push rather than being thrown far sideways.
+      const along = nx * ground.x + ny * ground.y
+      const sx = nx - along * ground.x
+      const sy = ny - along * ground.y
+      const side = Math.hypot(sx, sy)
+      if (along > 0 && along < ground.minCos && side >= WALL_MIN_SIDE) {
+        const scale = len / side
+        px = (sx / side) * scale
+        py = (sy / side) * scale
+        nx = sx / side
+        ny = sy / side
+      }
+    }
+    e.pos.x += px
+    e.pos.y += py
     const into = e.vel.x * nx + e.vel.y * ny
     if (into < 0) {
       e.vel.x -= into * nx
@@ -146,4 +182,20 @@ export class CollisionSystem {
   private shapeOf(e: Entity): Shape2D {
     return resolveCollider(e.collider as NonNullable<Entity['collider']>, e.worldPos(this.scratch))
   }
+}
+
+/**
+ * Sideways part of a surface normal below which `ground` does not treat the surface as a wall:
+ * sin 30°, so a wall push is at most twice the overlap.
+ */
+const WALL_MIN_SIDE = 0.5
+
+function groundOf(g: GroundOptions | undefined): Rule['ground'] {
+  if (!g) return null
+  const up = Vec2.from(g.up)
+  const len = up.length()
+  if (!(len > 0) || !Number.isFinite(len)) throw new RangeError('iio: ground.up must be a non-zero direction')
+  const maxSlope = g.maxSlope ?? Math.PI / 4
+  if (!(maxSlope >= 0 && maxSlope < Math.PI / 2)) throw new RangeError(`iio: ground.maxSlope must be from 0 to below π/2, got ${maxSlope}`)
+  return { x: up.x / len, y: up.y / len, minCos: Math.cos(maxSlope) }
 }

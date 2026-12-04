@@ -17,19 +17,27 @@ export interface TilemapOptions {
    */
   readonly rows: readonly (string | readonly (string | number | null)[])[]
   readonly tiles: Readonly<Record<string, TileDef>>
-  /** World position of the top-left corner of the map. */
+  /** World position of the map's top-left corner, or its bottom-left corner when `yUp` is set. */
   readonly origin?: Vec3Like
+  /**
+   * Set for views where y goes up (the side-scroller), so the first row is still drawn at the top:
+   * row r then covers y from (rows - 1 - r) to (rows - r).
+   */
+  readonly yUp?: boolean
   /** Layer for tiles that do not set their own. Defaults to -1, under other entities. */
   readonly layer?: number
 }
 
 /**
  * Builds a grid of tiles as one parent entity with a child per tile. Tile (col, row) covers
- * x from col to col + 1 and y from row to row + 1. Add the result with `game.add(...)`.
+ * x from col to col + 1 and y from row to row + 1 (see `yUp` for y-up views). Add the result with
+ * `game.add(...)`.
  */
 export function tilemap(options: TilemapOptions): EntityOptions {
   const children: EntityOptions[] = []
-  options.rows.forEach((row, y) => {
+  const last = options.rows.length - 1
+  options.rows.forEach((row, r) => {
+    const y = options.yUp ? last - r : r
     const cells = typeof row === 'string' ? [...row] : row
     cells.forEach((key, x) => {
       if (key === null) return

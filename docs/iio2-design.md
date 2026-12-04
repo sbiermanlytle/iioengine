@@ -161,7 +161,7 @@ Built in:
 | `iio.fade(seconds)` | `fade` | Removes the entity at alpha 0 |
 | `iio.shrink(seconds)` | `shrink` | |
 | `iio.bounds(rect, onExit)` | `bounds` | |
-| `iio.platformer({ speed, jump })` | — | Gravity, ground check, jumping; side-scroller |
+| `iio.platformer({ controls, speed, jump, gravity })` | — | Gravity, ground check, jumping (coyote time, jump buffer, short hops); side-scroller |
 | `iio.carHandling({ accel, grip })` | — | Speed, steering, off-road slowdown; racer |
 | `iio.gridMove({ speed })` | — | Tile-to-tile movement; top-down and isometric |
 | `iio.tween(props, seconds, ease)` | — | Animate any number |
@@ -178,6 +178,11 @@ game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
 - Detection uses box and circle shape tests, with a spatial hash in front so each entity is only
   tested against its neighbours. Polygon and line tests from iio 1's `collision.js` are to come.
 - `response` is `'none'` (default: just call `fn`) or `'block'` (push out of the other collider).
+  `ground: { up, maxSlope }` on a block rule makes upward-facing surfaces steeper than `maxSlope`
+  push out sideways only, so a platformer slides down a steep curve instead of being lifted up it.
+  Surfaces within 30° of flat always push straight out, so the sideways push is at most twice the
+  overlap.
+  Each push's surface normal is recorded in `entity.contacts` for the next update.
   `'slide'` (block, keeping the movement along the surface) is to come. Platformers and racers need
   these.
 - Collisions happen in world space, so they work the same in every view.
@@ -264,9 +269,12 @@ draws a grid of tiles from a sprite sheet and gives each tile a collider when it
 
 ### Side-scroller
 
-Gravity comes from the projection. `iio.platformer()` handles running, jumping and landing, using
-`'block'` collisions against tiles tagged `solid`. Background layers scroll at fractions of the
-camera's speed (`parallax: 0.3`).
+Gravity is set on the projection, and the game passes it to `iio.platformer({ gravity:
+projection.gravity, controls })`, which handles running, jumping and landing using `'block'` (with `ground: { up: [0, 1] }`)
+collisions against tiles tagged `solid`. `controls` is a function read each update, so the same
+behaviour works for keyboard, gamepad or an AI. `iio.tilemap({ yUp: true })` keeps the first row of
+a level at the top. Background layers scrolling at fractions of the camera's speed (`parallax: 0.3`)
+are to come; the platformer demo moves its scenery by hand for now.
 
 ### Isometric
 
@@ -309,7 +317,7 @@ src/
   render/          renderer (Renderer interface), canvasRenderer (pixi to come)
   assets/          loader, sprite sheets, audio
   input/
-  behaviors.ts     velocity, acceleration, spin, fade, shrink, bounds, tween (platformer, carHandling to come)
+  behaviors.ts     velocity, acceleration, spin, fade, shrink, bounds, tween, platformer (carHandling to come)
   sprite.ts        images, animations and shapes
   tilemap.ts       iio.tilemap()
   index.ts         the `iio` export
