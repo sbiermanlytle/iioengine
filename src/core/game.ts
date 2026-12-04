@@ -63,6 +63,10 @@ interface ClickEntry {
 
 const CIRCLE_SEGMENTS = 24
 
+/** Most guesses `groundUnder` makes, and how near in CSS pixels its answer must be drawn to the point. */
+const GROUND_ROUNDS = 20
+const GROUND_TOLERANCE = 1e-4
+
 /** Each shape's points mirrored top to bottom, made once per shape. */
 const flipped = new WeakMap<Shape, Shape>()
 
@@ -211,7 +215,8 @@ export class Game {
    * at the entity's height (`pos.z`) must be inside its collider, or without one its sprite's
    * footprint. In isometric and three-quarter views a tall sprite stands on its footprint, so
    * pressing its upper part finds the ground behind it, not the sprite; give it a collider as big
-   * as its base. Fixed entities are tested against the pointer's pixel position.
+   * as its base. Fixed entities are tested against the pointer's pixel position: a sprite placed by
+   * its anchor as drawn, a collider centred on the position plus its `offset` as always.
    */
   onClick(target: string | Entity, fn: ClickHandler, options: ClickOptions = {}): () => void {
     const button = options.button ?? 'pointer'
@@ -259,13 +264,48 @@ export class Game {
 
   /**
    * The ground point that, lifted to height `z`, is drawn at `screen`. `ground` is the point under
-   * `screen` at z = 0. Views where height moves things on screen by a fixed amount (isometric,
-   * three-quarter) give the exact point; height does not move things in top-down or side views.
+   * `screen` at z = 0. Searches by Newton's method over the screen point to unproject, measuring
+   * how lifting moves nearby points: exact in one round where height moves things on screen by a
+   * fixed amount (isometric, three-quarter), a few rounds with perspective (`road`), and none where
+   * height does not move things (top-down, side views).
    */
   private groundUnder(screen: XY, ground: Vec3, z: number, view: CameraView, out: Vec3): Vec3 {
-    if (z === 0) return out.set(ground.x, ground.y, 0)
-    const lifted = this.projection.toScreen({ x: ground.x, y: ground.y, z }, view)
-    return this.projection.toWorld({ x: 2 * screen.x - lifted.x, y: 2 * screen.y - lifted.y }, view, out)
+    out.set(ground.x, ground.y, 0)
+    if (z === 0) return out
+    const aim = { x: screen.x, y: screen.y }
+    const probe = new Vec3()
+    const at = new Vec2()
+    /** Where the ground point under screen point (x, y), lifted by z, is drawn. */
+    const lifted = (x: number, y: number, into: Vec2): Vec2 => {
+      this.projection.toWorld({ x, y }, view, probe)
+      probe.z = z
+      return this.projection.toScreen(probe, view, into)
+    }
+    const dx = new Vec2()
+    const dy = new Vec2()
+    for (let i = 0; i < GROUND_ROUNDS; i++) {
+      lifted(aim.x, aim.y, at)
+      const ex = screen.x - at.x
+      const ey = screen.y - at.y
+      if (!Number.isFinite(ex) || !Number.isFinite(ey)) break
+      if (Math.hypot(ex, ey) < GROUND_TOLERANCE) break
+      // How the lifted point moves per pixel the aim moves, across and down.
+      lifted(aim.x + 1, aim.y, dx)
+      lifted(aim.x, aim.y + 1, dy)
+      const a = dx.x - at.x
+      const b = dy.x - at.x
+      const c = dx.y - at.y
+      const d = dy.y - at.y
+      const det = a * d - b * c
+      if (Math.abs(det) > 1e-12 && Number.isFinite(det)) {
+        aim.x += (d * ex - b * ey) / det
+        aim.y += (a * ey - c * ex) / det
+      } else {
+        aim.x += ex
+        aim.y += ey
+      }
+    }
+    return this.projection.toWorld(aim, view, out)
   }
 
   private dispatchClick(button: string): void {

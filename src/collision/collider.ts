@@ -223,10 +223,12 @@ export function boundsOf(s: Shape2D): Bounds {
   }
 }
 
-/** Whether two placed shapes are the same shape in the same place and turn. */
+/** Whether two placed shapes are the same shape, size, place and turn. */
 export function samePlace(a: Shape2D, b: Shape2D): boolean {
   if (a.kind !== b.kind || a.x !== b.x || a.y !== b.y) return false
-  if (a.kind === 'ellipse' && b.kind === 'ellipse') return a.angle === b.angle
+  if (a.kind === 'box' && b.kind === 'box') return a.hw === b.hw && a.hh === b.hh
+  if (a.kind === 'circle' && b.kind === 'circle') return a.r === b.r
+  if (a.kind === 'ellipse' && b.kind === 'ellipse') return a.angle === b.angle && a.rx === b.rx && a.ry === b.ry
   if ((a.kind === 'poly' || a.kind === 'line') && (b.kind === 'poly' || b.kind === 'line')) {
     return a.points.length === b.points.length && a.points.every((p, i) => p.x === b.points[i]!.x && p.y === b.points[i]!.y)
   }

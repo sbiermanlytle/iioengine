@@ -183,7 +183,8 @@ export class Entity {
    * is drawn. A `flat` shape's footprint is the shape as it lies. An upright sprite's is its
    * bounding box centred on the entity's position, whatever its anchor: in isometric and
    * three-quarter views the art rises above it, so only the ground it stands on counts. A `fixed`
-   * entity's sprite is placed by its anchor, in pixels, exactly as drawn. Text, and images without
+   * entity's sprite is placed by its anchor, in pixels, exactly as drawn. A collider is never moved
+   * by the anchor, fixed or not: it sits on the position plus its `offset`, as in collisions. Text, and images without
    * a `size` on entities that are not fixed, have no footprint, so give those a collider.
    */
   footprint(): Shape2D | null {

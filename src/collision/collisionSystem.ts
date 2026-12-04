@@ -119,7 +119,7 @@ export class CollisionSystem {
   }
 
   /**
-   * If `x` is no longer where `was` says (moved, or turned if its collider turns), files it at its new place and queues whatever may meet it
+   * If `x` is no longer where `was` says (moved, resized, or turned if its collider turns), files it at its new place and queues whatever may meet it
    * there: `x` itself as the first side, and first-side entities near it if it is a second side.
    * Old hash entries stay, which is harmless: every overlap test uses current positions.
    */

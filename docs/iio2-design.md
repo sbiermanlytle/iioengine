@@ -284,8 +284,10 @@ The pointer's ground point at the entity's height (`pos.z`) must be inside its c
 one, its sprite's footprint: a `flat` shape as it lies; an upright sprite's bounding box centred on
 its position, whatever its anchor. In isometric and three-quarter views upright art stands on that
 footprint, so pressing a tree's canopy finds the ground behind the tree. Give a tall entity a
-collider as big as its base to make that base the target. Fixed entities are tested in pixels,
-placed by their anchor as drawn. Text, and image sprites without a `size`, need a collider to be
+collider as big as its base to make that base the target. Fixed entities are tested in pixels:
+a sprite placed by its anchor as drawn, a collider on the position plus its `offset` as always
+(the anchor never moves a collider, so a top-left-anchored button's collider needs an `offset` of
+half its size). Text, and image sprites without a `size`, need a collider to be
 clickable.
 
 Pointer events (mouse, touch and pen together), keyboard by `KeyboardEvent.key`, and gamepads. Input

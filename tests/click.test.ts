@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Game, isometric, rect, threeQuarter, topDown, Vec3, type Entity, type Projection, type XY } from '../src'
+import { Game, isometric, rect, road, threeQuarter, topDown, Vec3, type Entity, type Projection, type XY } from '../src'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -120,6 +120,21 @@ describe('Game.entitiesAt', () => {
     const roof = game.add({ pos: [2, 2, 1], collider: { box: [1, 1] } })
     expect(game.entitiesAt(screenOf(game, 2, 2, 1))).toEqual([roof])
     expect(game.entitiesAt(screenOf(game, 2, 2, 0))).toEqual([])
+    game.destroy()
+  })
+
+  it('with perspective (road), finds a raised entity where it is drawn', () => {
+    const game = newGame(road({ track: [{ length: 100 }, { length: 300, hill: 20 }, { length: 800 }], loop: false }))
+    game.camera.moveTo([0, 10])
+    // Heights stay below the eye (3 up): anything at eye height is drawn on the horizon, wherever it is.
+    for (const [x, y, z] of [[0, 150, 1], [2, 60, 1.5], [-1, 30, 0.5]] as const) {
+      const e = game.add({ pos: [x, y, z], collider: { box: [1, 1] } })
+      const s = screenOf(game, x, y, z)
+      const found = game.entitiesAt(s)
+      expect(found).toContain(e)
+      e.remove()
+      game.step(0)
+    }
     game.destroy()
   })
 

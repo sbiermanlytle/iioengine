@@ -169,6 +169,13 @@ describe('Entity.contains', () => {
     expect(centred.contains(at(-10, 5))).toBe(true)
   })
 
+  it('never moves a fixed entity’s collider by its anchor', () => {
+    const button = new Entity({ pos: [10, 10], sprite: rect([50, 20], 'red'), collider: { box: [50, 20], offset: [25, 10] }, fixed: true })
+    expect(button.contains(at(55, 25))).toBe(true)
+    const centred = new Entity({ pos: [10, 10], collider: { box: [50, 20] }, fixed: true })
+    expect(centred.contains(at(-10, 5))).toBe(true)
+  })
+
   it('uses a child entity’s world position', () => {
     const parent = new Entity({ pos: [10, 0] })
     const child = parent.add({ pos: [1, 0], collider: { circle: 0.5 } })
@@ -186,6 +193,20 @@ describe('Scene collisions with turning colliders', () => {
     scene.collide('ship', 'beam', (s) => hit.push(s.pos.y))
     scene.step(0)
     expect(hit).toEqual([9])
+  })
+
+  it('files again an entity whose collider a handler resized', () => {
+    const scene = new Scene({ cellSize: 1 })
+    scene.add({ pos: [0, 0], collider: { circle: 0.5 }, tags: ['blast'] })
+    scene.add({ pos: [0, 0.2], collider: { circle: 0.1 }, tags: ['fuse'] })
+    scene.add({ pos: [0, 2], collider: { circle: 0.5 }, tags: ['crate'] })
+    const hits: string[] = []
+    scene.collide('blast', 'fuse', (b) => {
+      b.collider = { circle: 2 }
+    })
+    scene.collide('crate', 'blast', () => hits.push('hit'))
+    scene.step(0)
+    expect(hits).toEqual(['hit'])
   })
 
   it('stands on a gentle polygon ramp and slides off a steep one', () => {
