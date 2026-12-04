@@ -125,7 +125,7 @@ A projection can also add rules specific to its view. `sideScroller` supplies gr
 game.add({
   pos: [x, y, z?],
   sprite?: Sprite | Animation | Shape,
-  collider?: { box: [w, h] } | { circle: r },   // { poly: Vec2[] } to come
+  collider?: { box: [w, h] } | { circle: r } | { ellipse: [rx, ry] } | { poly: [x, y][] } | { line: [[x, y], [x, y]] },
   tags?: string[],
   behaviors?: Behavior[],
   layer?: number,
@@ -177,8 +177,19 @@ game.collide('player', 'wall', fn, { response: 'block' })
 game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
 ```
 
-- Detection uses box and circle shape tests, with a spatial hash in front so each entity is only
-  tested against its neighbours. Polygon and line tests from iio 1's `collision.js` are to come.
+- Colliders are boxes, circles, ellipses, convex polygons and line segments, with a spatial hash
+  in front so each entity is only tested against its neighbours. Ellipses, polygons and lines turn
+  with the entity's `rotation` (offset included) and their hash bounds follow; boxes and circles
+  stay upright, so a box is always axis-aligned (write a turning box as a four-point `poly`). A
+  `poly` must be convex; a concave or self-crossing one throws when first used.
+- `overlap(a, b)` returns the minimum translation vector: box and circle pairs by direct tests,
+  everything else by the separating axis test. Against an ellipse the shortest push can lie
+  between the axes the test needs, so more are tried and the best is refined; every push returned
+  separates the shapes. Shapes that only touch do not overlap. This replaces iio 1's
+  `collision.js` and its known problems: its tests only answered yes or no, so nothing could be
+  pushed apart; a polygon checked against a line passed them to the line test the wrong way round,
+  and a line wholly inside a polygon was missed; line crossings went through slopes, special-casing
+  vertical lines; and the ellipse test answered "no collision" when it ran out of iterations.
 - `response` is `'none'` (default: just call `fn`) or `'block'` (push out of the other collider).
   `ground: { up, maxSlope }` on a block rule makes upward-facing surfaces steeper than `maxSlope`
   push out sideways only, so a platformer slides down a steep curve instead of being lifted up it.
@@ -257,7 +268,25 @@ game.input.on('press', 'jump', fn)
 game.input.map({ jump: ['space', 'w', 'pad:a'], left: ['a', 'arrowleft', 'pad:left'] })
 game.input.pointer.world        // pointer position in world coordinates, via the projection
 game.input.on('press', 'pointer:right', fn)   // also 'pointer:middle'
+game.onClick('unit', (e) => select(e))        // a tag or an entity; { button: 'pointer:right' } for others
+game.entitiesAt()                             // everything under the pointer, topmost first
+entity.contains(game.input.pointer.world)
 ```
+
+Clicking entities lives on `Game`, not `Input`, because finding what is under the pointer needs
+the scene, the projection and the draw order, and `Input` knows none of them. A press goes to the
+topmost entity under the pointer that has a click handler, and to every handler for it (entities
+beneath do not get it); topmost is what draws in front: fixed entities, then higher layers, then
+nearer depth.
+
+"Under the pointer" is decided on the ground, in world units, so it works the same in every view.
+The pointer's ground point at the entity's height (`pos.z`) must be inside its collider or, without
+one, its sprite's footprint: a `flat` shape as it lies; an upright sprite's bounding box centred on
+its position, whatever its anchor. In isometric and three-quarter views upright art stands on that
+footprint, so pressing a tree's canopy finds the ground behind the tree. Give a tall entity a
+collider as big as its base to make that base the target. Fixed entities are tested in pixels,
+placed by their anchor as drawn. Text, and image sprites without a `size`, need a collider to be
+clickable.
 
 Pointer events (mouse, touch and pen together), keyboard by `KeyboardEvent.key`, and gamepads. Input
 listeners are attached to the game's canvas, so keys reach a game while its canvas has focus, and are
@@ -329,7 +358,7 @@ heading in the top-down view, is to come.
 | iio 1 | iio 2 |
 |---|---|
 | `iio.Vector`, `iio.Color`, `iio.Gradient` | Ported to TypeScript almost unchanged |
-| `iio.collision` shape tests | Ported, with the known bugs fixed, behind a spatial hash |
+| `iio.collision` shape tests | Rewritten as minimum-translation tests for every shape pair, behind a spatial hash |
 | Shape geometry (`contains`, bounds, vertices) | Ported into `Shape` sprites and colliders |
 | `SpriteMap` frame animation | Becomes `Animation`; also reads Aseprite and TexturePacker JSON |
 | `Grid` | Becomes `iio.tilemap()` |
