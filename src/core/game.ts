@@ -229,7 +229,11 @@ export class Game {
     const scale = (entity.fixed ? 1 : this.projection.pixelsPerUnit(view)) * entity.scale
     const zoom = (entity.fixed ? 1 : view.zoom) * entity.scale
     const anchor = entity.anchor ?? (entity.fixed ? ([0, 0] as const) : this.projection.anchor)
-    const p: DrawParams = { x: screen.x, y: screen.y, scale, rotation, alpha: entity.alpha, anchor }
+    // Rotation is in world terms: positive turns from +x towards +y. Screen y points down, so in a
+    // y-up view an upright sprite turns the other way on screen. Flat shapes rotate in the world.
+    const yUp = !entity.fixed && this.projection.yUp === true
+    const screenRotation = yUp ? -rotation : rotation
+    const p: DrawParams = { x: screen.x, y: screen.y, scale, rotation: screenRotation, alpha: entity.alpha, anchor }
 
     if (sprite.kind === 'image' || sprite.kind === 'animation') {
       const frame = sprite.kind === 'image' ? sprite.frame : frameAt(sprite, entity.animTime)
@@ -242,7 +246,7 @@ export class Game {
       this.drawFlat(sprite, entity, world, rotation, view)
       return
     }
-    this.renderer.drawShape(this.projection.yUp && !entity.fixed ? flipY(sprite) : sprite, p)
+    this.renderer.drawShape(yUp ? flipY(sprite) : sprite, p)
   }
 
   /** Projects each point of a flat shape onto the ground so it takes the view's perspective. */

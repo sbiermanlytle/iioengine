@@ -94,6 +94,21 @@ describe('Game', () => {
     ])
   })
 
+  it('turns a positive rotation counter-clockwise on screen in a y-up view', () => {
+    stubCanvasContext()
+    const rotations: number[] = []
+    vi.spyOn(CanvasRenderer.prototype, 'drawShape').mockImplementation((_shape, p) => void rotations.push(p.rotation))
+    for (const projection of [sideScroller(), topDown()]) {
+      const game = new Game(document.body, { projection, paused: true })
+      game.add({ sprite: poly([[0, 0], [1, 0], [0, 1]], 'red'), rotation: 1 })
+      game.add({ sprite: poly([[0, 0], [1, 0], [0, 1]], 'red'), rotation: 1, fixed: true })
+      game.render()
+      game.destroy()
+    }
+    // Canvas rotates clockwise for a positive angle, so y-up world entities get the opposite one.
+    expect(rotations).toEqual([-1, 1, 1, 1])
+  })
+
   it('removes a canvas it created', () => {
     stubCanvasContext()
     const box = document.createElement('div')

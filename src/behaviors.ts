@@ -143,7 +143,7 @@ export interface PlatformerOptions {
   readonly maxFall?: number
   /** Seconds after running off a ledge during which a jump still works. Defaults to 0.1. */
   readonly coyoteTime?: number
-  /** Seconds a jump pressed just before landing is remembered. Defaults to 0.1. */
+  /** Seconds a jump pressed just before landing is remembered. 0 turns this off. Defaults to 0.1. */
   readonly jumpBuffer?: number
 }
 
@@ -155,8 +155,8 @@ export interface PlatformerBehavior extends Behavior {
 /**
  * Running, jumping and falling for a side-scroller, where y goes up. The entity needs a collider
  * and a `block` collision rule against the ground (`game.collide('player', 'solid', undefined,
- * { response: 'block' })`). It counts as standing when a block response stopped the fall it was
- * given in the previous update.
+ * { response: 'block' })`). It counts as standing when a block response stopped at least half of
+ * the fall it was given in the previous update, so ground sloping up to 45° counts, steeper does not.
  */
 export function platformer(options: PlatformerOptions): PlatformerBehavior {
   const speed = options.speed ?? 6
@@ -177,12 +177,15 @@ export function platformer(options: PlatformerOptions): PlatformerBehavior {
     },
     update(e, dt) {
       const c = options.controls()
-      grounded = lastVy < 0 && e.vel.y >= 0
+      // Standing: a block response took away at least half of the fall given last update. On flat
+      // ground that is all of it; on a curve or slope up to 45° only part, as the push is at an angle.
+      grounded = lastVy < 0 && e.vel.y - lastVy >= -lastVy * 0.5
       sinceGround = grounded ? 0 : sinceGround + dt
 
-      buffered = c.jump && !held ? jumpBuffer : Math.max(0, buffered - dt)
+      const pressed = c.jump && !held
+      buffered = pressed ? jumpBuffer : Math.max(0, buffered - dt)
       held = c.jump
-      if (buffered > 0 && sinceGround <= coyoteTime) {
+      if ((pressed || buffered > 0) && sinceGround <= coyoteTime) {
         e.vel.y = jumpSpeed
         buffered = 0
         sinceGround = Infinity

@@ -28,6 +28,7 @@ export interface EntityOptions {
   readonly layer?: number
   /** Which point of the sprite sits on `pos`, from [0, 0] top-left to [1, 1] bottom-right. Defaults to the projection's. */
   readonly anchor?: readonly [number, number]
+  /** Radians, turning from +x towards +y: clockwise on screen where y goes down, counter-clockwise where it goes up. */
   readonly rotation?: number
   readonly scale?: number
   readonly alpha?: number

@@ -11,8 +11,8 @@ export interface Projection {
   /** Default sprite anchor for this view: centre for top-down, bottom-centre for isometric. */
   readonly anchor: readonly [number, number]
   /**
-   * Whether world y goes up the screen. Then `poly` and `line` points are read y-up too, so a shape
-   * written in world units looks the same as the world drawn around it.
+   * Whether world y goes up the screen. Then `poly` and `line` points are read y-up too, and a
+   * positive rotation turns counter-clockwise on screen, so shapes follow the world drawn around them.
    */
   readonly yUp?: boolean
   /** World position to screen position in CSS pixels. */

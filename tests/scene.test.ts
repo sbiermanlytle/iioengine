@@ -238,7 +238,7 @@ describe('platformer', () => {
   // A floor along y = 0 to 1, with a wall at x = 9 to 10 rising to y = 4.
   const LEVEL = ['.........#', '.........#', '.........#', '##########']
 
-  function level(controls: { move: number; jump: boolean }, options: { jump?: number } = {}) {
+  function level(controls: { move: number; jump: boolean }, options: { jump?: number; jumpBuffer?: number } = {}) {
     const scene = new Scene()
     scene.add(tilemap({ rows: LEVEL, tiles: { '#': { solid: true } }, yUp: true }))
     const walk = platformer({ controls: () => controls, gravity: 30, speed: 5, ...options })
@@ -290,6 +290,39 @@ describe('platformer', () => {
     short.scene.step(dt)
     tapped.jump = false
     expect(peak(short.scene, short.player, 1) - 1.5).toBeLessThan(2)
+  })
+
+  it('still jumps from the ground with the jump buffer turned off', () => {
+    const controls = { move: 0, jump: false }
+    const { scene, player } = level(controls, { jumpBuffer: 0 })
+    run(scene, 0.5)
+    controls.jump = true
+    expect(peak(scene, player, 0.5)).toBeGreaterThan(3)
+  })
+
+  it('stands and jumps on a curved surface', () => {
+    const controls = { move: 0, jump: false }
+    const scene = new Scene()
+    scene.add({ pos: [0, 0], collider: { circle: 2 }, tags: ['solid'] })
+    const walk = platformer({ controls: () => controls, gravity: 30 }) as PlatformerBehavior
+    // Off the top, so the ground under it slopes.
+    const player = scene.add({ pos: [0.6, 3], collider: { circle: 0.3 }, tags: ['player'], behaviors: [walk] })
+    scene.collide('player', 'solid', undefined, { response: 'block' })
+    for (let i = 0; i < 20 && !walk.grounded; i++) scene.step(dt)
+    expect(walk.grounded).toBe(true)
+    const y = player.pos.y
+    controls.jump = true
+    expect(peak(scene, player, 0.3)).toBeGreaterThan(y + 1)
+  })
+
+  it('does not stand on a wall it slides down', () => {
+    const controls = { move: 1, jump: false }
+    const { scene, player, walk } = level(controls)
+    player.pos.set(8.4, 3.5)
+    for (let i = 0; i < 10; i++) {
+      scene.step(dt)
+      expect(walk.grounded).toBe(false)
+    }
   })
 
   it('only jumps again after the button is let go and pressed again', () => {
