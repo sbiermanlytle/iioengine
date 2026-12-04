@@ -102,8 +102,9 @@ interface Projection {
   readonly anchor: readonly [number, number]                // default sprite anchor for this view
   toScreen(p: XYZ, view: CameraView, out?: Vec2): Vec2       // CSS pixels
   toWorld(s: XY, view: CameraView, out?: Vec3): Vec3         // for picking: the ground point under s
-  depth(p: XYZ): number                                      // sort key within a layer; higher draws in front
-  pixelsPerUnit(view: CameraView): number                    // for sizing sprites measured in world units
+  depth(p: XYZ, view?: CameraView): number                   // sort key within a layer; higher draws in front
+  visible?(p: XYZ, view: CameraView): boolean                // left out: everything is drawn
+  pixelsPerUnit(view: CameraView, p?: XYZ): number           // for sizing sprites measured in world units
 }
 ```
 
@@ -112,7 +113,7 @@ interface Projection {
 | Top-down | `iio.topDown({ unit: 32 })` | `x·unit, y·unit` | `layer`, then `y` |
 | Side-scroller | `iio.sideScroller({ unit: 32, gravity: 30 })` | `x·unit, −y·unit` (y up) | `layer`, parallax layers back to front |
 | Isometric | `iio.isometric({ tile: [64, 32] })` | `(x−y)·w/2, (x+y)·h/2 − z·h` | `x + y`, then `z` |
-| 2D racer | `iio.road({ segment: 200, lanes: 3 })` | Perspective divide per road segment | Far to near |
+| 2D racer | `iio.road({ track: [{ length, curve, hill }] })` | Perspective divide, with bends and hills along the track | Far to near |
 
 A projection can also add rules specific to its view. `sideScroller` supplies gravity to the
 `iio.platformer()` behaviour, and `road` owns the track (curves and hills per segment).
@@ -162,7 +163,7 @@ Built in:
 | `iio.shrink(seconds)` | `shrink` | |
 | `iio.bounds(rect, onExit)` | `bounds` | |
 | `iio.platformer({ speed, jump })` | — | Gravity, ground check, jumping; side-scroller |
-| `iio.carHandling({ accel, grip })` | — | Speed, steering, off-road slowdown; racer |
+| `iio.carHandling({ controls, road, accel, grip })` | — | Speed, steering, bends, off-road slowdown; racer |
 | `iio.gridMove({ speed })` | — | Tile-to-tile movement; top-down and isometric |
 | `iio.tween(props, seconds, ease)` | — | Animate any number |
 
@@ -277,10 +278,22 @@ Canvas 2D renderer (tile caching, depth sorting) is the starting point for this 
 
 ### 2D racer
 
-`iio.road()` builds a track from segments, each with a curve and a hill amount. Each frame it projects
-the segments from the camera forward, scales roadside sprites and cars by `1 / distance`, and draws far
-to near. World `pos` for things on the road is `[lateral offset, distance along track, height]`.
-`iio.carHandling()` drives the player. A top-down racer is the top-down view plus `carHandling`.
+`iio.road({ track })` builds a track from sections, each with a length, a curvature and a height
+change. World `pos` for things on the road is `[sideways offset from the middle, distance along the
+track, height above the road]`, so anything placed on the track follows its bends and hills. The
+camera's position is the point it follows (the player's car); the eye sits `behind` it and `height`
+above the road. Points are scaled by `1 / distance` (sprites too: `pixelsPerUnit` takes the
+position), nearer things draw in front, and only things between the eye and `drawDistance` are drawn
+(the `visible` hook on `Projection`). Bends are drawn relative to the way the camera faces, so a road
+that keeps turning keeps sweeping away. A looping track (the default) joins its end to its start.
+
+`iio.roadSurface(road)` lays flat strips for the road, rumble strips, lanes and grass. Each strip's
+position is its far edge, so it sorts behind what stands on it and a hill crest hides what is beyond.
+
+`iio.carHandling({ controls, road })` drives the player: throttle, brake and drag, steering that
+quickens with speed, bends pushing the car outwards (`curve × speed² / grip`), and a lower top speed
+off the road. A `block` collision that stops the car takes its speed. A top-down racer, steering by
+heading in the top-down view, is to come.
 
 ## What carries over from iio 1
 
@@ -304,12 +317,12 @@ archived-v1/       iio 1.4 source, build and demos, unchanged
 src/
   core/            Game, Loop, Scene, Entity, Camera
   math/            vec (Vec2, Vec3), colorMath (Color), ease
-  projection/      projection.ts: topDown, sideScroller, isometric (road to come)
+  projection/      projection.ts: topDown, sideScroller, isometric; road.ts: road, roadSurface
   collision/       collider (shape tests), spatialHash, collisionSystem (rules and responses)
   render/          renderer (Renderer interface), canvasRenderer (pixi to come)
   assets/          loader, sprite sheets, audio
   input/
-  behaviors.ts     velocity, acceleration, spin, fade, shrink, bounds, tween (platformer, carHandling to come)
+  behaviors.ts     velocity, acceleration, spin, fade, shrink, bounds, tween, carHandling (platformer to come)
   sprite.ts        images, animations and shapes
   tilemap.ts       iio.tilemap()
   index.ts         the `iio` export

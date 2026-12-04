@@ -185,7 +185,8 @@ export class Game {
     this.scene.forEach((entity) => {
       if (!entity.sprite || entity.removed) return
       const world = entity.drawPos(alpha)
-      items.push({ entity, world, depth: entity.fixed ? 0 : this.projection.depth(world) })
+      if (!entity.fixed && this.projection.visible && !this.projection.visible(world, view)) return
+      items.push({ entity, world, depth: entity.fixed ? 0 : this.projection.depth(world, view) })
     })
     items.sort(
       (a, b) =>
@@ -206,7 +207,7 @@ export class Game {
     if (!sprite || entity.alpha <= 0) return
     const rotation = entity.drawRotation(alpha)
     const screen = entity.fixed ? new Vec2(world.x, world.y) : this.projection.toScreen(world, view)
-    const scale = (entity.fixed ? 1 : this.projection.pixelsPerUnit(view)) * entity.scale
+    const scale = (entity.fixed ? 1 : this.projection.pixelsPerUnit(view, world)) * entity.scale
     const zoom = (entity.fixed ? 1 : view.zoom) * entity.scale
     const anchor = entity.anchor ?? (entity.fixed ? ([0, 0] as const) : this.projection.anchor)
     const p: DrawParams = { x: screen.x, y: screen.y, scale, rotation, alpha: entity.alpha, anchor }

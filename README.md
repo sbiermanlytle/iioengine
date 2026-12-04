@@ -1,7 +1,7 @@
 # iio Engine 2
 
 A 2D game engine for the browser that draws the same game from different views: top-down,
-isometric and side-scrolling now, with a 2D racer to come. Written in TypeScript with no runtime
+isometric, side-scrolling and a pseudo-3D racer. Written in TypeScript with no runtime
 dependencies.
 
 > **Alpha.** `2.0.0-alpha` is published under the npm `next` tag. The API will still change.
@@ -34,8 +34,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
 
 - **World coordinates.** Every position is in world units. `pos: [x, y]` is on the ground and
   `pos: [x, y, z]` adds height. The projection turns world units into pixels.
-- **Projections.** `iio.topDown({ unit })`, `iio.sideScroller({ unit, gravity })` and
-  `iio.isometric({ tile })` decide where things are drawn, what is in front, and which world
+- **Projections.** `iio.topDown({ unit })`, `iio.sideScroller({ unit, gravity })`,
+  `iio.isometric({ tile })` and `iio.road({ track })` decide where things are drawn, what is in front, and which world
   point is under the pointer. `game.projection` can be swapped while the game runs.
 - **Entities.** `game.add({...})` takes a sprite, a collider, tags, behaviours, a layer and
   children, and returns the `Entity`. Sprite and collider are separate.
@@ -48,6 +48,9 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
 - **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
   `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
   becomes a diamond in isometric.
+- **Racing.** `iio.road({ track: [{ length, curve, hill }] })` draws a pseudo-3D track from behind
+  the car, `iio.roadSurface(road)` lays the road, and `iio.carHandling({ controls, road })` drives
+  on it. Give image sprites a `size` in world units so they shrink with distance.
 - **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`.
 - **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
 - **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
@@ -63,12 +66,12 @@ The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 
 ## Status
 
-Done in this alpha: the core, top-down, isometric (basic depth sorting) and side-scroller
-projections, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
+Done in this alpha: the core, top-down, isometric (basic depth sorting), side-scroller and road
+projections, `carHandling`, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
 camera.
 
 Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer,
-`platformer` and parallax for side-scrollers, and the 2D racer (`iio.road`, `carHandling`).
+`platformer` and parallax for side-scrollers.
 
 ## Developing
 
