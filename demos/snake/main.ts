@@ -41,16 +41,16 @@ function showScore(): void {
 
 const occupied = (c: number, r: number) => body.some((s) => s.pos.x === c + 0.5 && s.pos.y === r + 0.5)
 
-function placeFood(): void {
-  let c: number
-  let r: number
-  do {
-    c = Math.floor(Math.random() * cols)
-    r = Math.floor(Math.random() * rows)
-  } while (occupied(c, r))
+/** Puts the food on a free cell. Returns false when there is none: the snake fills the board. */
+function placeFood(): boolean {
+  const free: [number, number][] = []
+  for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) if (!occupied(c, r)) free.push([c, r])
+  const pick = free[Math.floor(Math.random() * free.length)]
+  if (!pick) return false
   if (!food) food = game.add({ sprite: iio.rect(0.7, '#bf616a') })
-  food.pos.set(c + 0.5, r + 0.5)
+  food.pos.set(pick[0] + 0.5, pick[1] + 0.5)
   food.savePrev()
+  return true
 }
 
 function reset(): void {
@@ -97,7 +97,12 @@ function step(): void {
   head.sprite = segment(false)
   body.unshift(moved)
   if (ate) {
-    placeFood()
+    if (!placeFood()) {
+      if (status) status.textContent = `You filled the board at length ${body.length}!`
+      showScore()
+      reset()
+      return
+    }
     tick.seconds = 1 / (START_SPEED + body.length - 3)
     showScore()
   }

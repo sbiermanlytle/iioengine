@@ -342,6 +342,55 @@ describe('Input mouse buttons', () => {
     input.destroy()
   })
 
+  it('runs press handlers in the order the keys went down within one update', () => {
+    const { input, el } = newInput()
+    input.map({ up: ['arrowup', 'w'], left: ['arrowleft', 'a'] })
+    const order: string[] = []
+    input.on('press', 'up', () => order.push('up'))
+    input.on('press', 'left', () => order.push('left'))
+    input.on('press', 'arrowleft', () => order.push('arrowleft'))
+    el.dispatchEvent(key('keydown', 'ArrowLeft', 'ArrowLeft'))
+    el.dispatchEvent(key('keydown', 'KeyW', 'w'))
+    el.dispatchEvent(key('keydown', 'ArrowUp', 'ArrowUp'))
+    input.update()
+    expect(order).toEqual(['left', 'arrowleft', 'up'])
+    input.destroy()
+  })
+
+  it('runs press handlers once per press, even when one key is tapped twice in an update', () => {
+    const { input, el } = newInput()
+    input.map({ up: ['arrowup', 'w'], left: ['arrowleft'] })
+    const order: string[] = []
+    input.on('press', 'up', () => order.push('up'))
+    input.on('press', 'left', () => order.push('left'))
+    input.on('release', 'up', () => order.push('up released'))
+    for (const [code, k] of [['ArrowUp', 'ArrowUp'], ['ArrowLeft', 'ArrowLeft'], ['ArrowUp', 'ArrowUp']]) {
+      el.dispatchEvent(key('keydown', code!, k!))
+      el.dispatchEvent(key('keyup', code!, k!))
+    }
+    input.update()
+    expect(order).toEqual(['up', 'up released', 'left', 'up', 'up released'])
+    input.destroy()
+  })
+
+  it('presses a name once when two of its keys go down, and releases it when the last comes up', () => {
+    const { input, el } = newInput()
+    input.map({ up: ['arrowup', 'w'] })
+    const order: string[] = []
+    input.on('press', 'up', () => order.push('press'))
+    input.on('release', 'up', () => order.push('release'))
+    el.dispatchEvent(key('keydown', 'ArrowUp', 'ArrowUp'))
+    el.dispatchEvent(key('keydown', 'KeyW', 'w'))
+    input.update()
+    el.dispatchEvent(key('keyup', 'ArrowUp', 'ArrowUp'))
+    input.update()
+    expect(order).toEqual(['press'])
+    el.dispatchEvent(key('keyup', 'KeyW', 'w'))
+    input.update()
+    expect(order).toEqual(['press', 'release'])
+    input.destroy()
+  })
+
   it('keeps the context menu until right clicks are used', () => {
     const { input, el } = newInput()
     const menu = () => {
