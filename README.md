@@ -44,7 +44,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   `init` and `update`, so writing your own is easy. Entities also have `vel` and `spin` fields and
   an `onUpdate` callback.
 - **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
-  through a spatial hash. `response: 'block'` pushes the first entity out of the second.
+  through a spatial hash. `response: 'block'` pushes the first entity out of the second; add
+  `ground: { up, maxSlope }` so surfaces steeper than `maxSlope` push sideways, as walls.
 - **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
   `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
   becomes a diamond in isometric.

@@ -178,6 +178,9 @@ game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
 - Detection uses box and circle shape tests, with a spatial hash in front so each entity is only
   tested against its neighbours. Polygon and line tests from iio 1's `collision.js` are to come.
 - `response` is `'none'` (default: just call `fn`) or `'block'` (push out of the other collider).
+  `ground: { up, maxSlope }` on a block rule makes upward-facing surfaces steeper than `maxSlope`
+  push out sideways only, so a platformer slides down a steep curve instead of being lifted up it.
+  Each push's surface normal is recorded in `entity.contacts` for the next update.
   `'slide'` (block, keeping the movement along the surface) is to come. Platformers and racers need
   these.
 - Collisions happen in world space, so they work the same in every view.
@@ -265,7 +268,7 @@ draws a grid of tiles from a sprite sheet and gives each tile a collider when it
 ### Side-scroller
 
 Gravity is set on the projection, and the game passes it to `iio.platformer({ gravity:
-projection.gravity, controls })`, which handles running, jumping and landing using `'block'`
+projection.gravity, controls })`, which handles running, jumping and landing using `'block'` (with `ground: { up: [0, 1] }`)
 collisions against tiles tagged `solid`. `controls` is a function read each update, so the same
 behaviour works for keyboard, gamepad or an AI. `iio.tilemap({ yUp: true })` keeps the first row of
 a level at the top. Background layers scrolling at fractions of the camera's speed (`parallax: 0.3`)

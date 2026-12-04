@@ -243,7 +243,7 @@ describe('platformer', () => {
     scene.add(tilemap({ rows: LEVEL, tiles: { '#': { solid: true } }, yUp: true }))
     const walk = platformer({ controls: () => controls, gravity: 30, speed: 5, ...options })
     const player = scene.add({ pos: [2, 3], collider: { box: [0.8, 1] }, tags: ['player'], behaviors: [walk] })
-    scene.collide('player', 'solid', undefined, { response: 'block' })
+    scene.collide('player', 'solid', undefined, { response: 'block', ground: { up: [0, 1] } })
     return { scene, player, walk: walk as PlatformerBehavior }
   }
 
@@ -307,7 +307,7 @@ describe('platformer', () => {
     const walk = platformer({ controls: () => controls, gravity: 30 }) as PlatformerBehavior
     // Off the top, so the ground under it slopes.
     const player = scene.add({ pos: [0.6, 3], collider: { circle: 0.3 }, tags: ['player'], behaviors: [walk] })
-    scene.collide('player', 'solid', undefined, { response: 'block' })
+    scene.collide('player', 'solid', undefined, { response: 'block', ground: { up: [0, 1] } })
     for (let i = 0; i < 20 && !walk.grounded; i++) scene.step(dt)
     expect(walk.grounded).toBe(true)
     const y = player.pos.y
@@ -328,16 +328,17 @@ describe('platformer', () => {
       tags: ['player'],
       behaviors: [walk],
     })
-    scene.collide('player', 'solid', undefined, { response: 'block' })
-    // Each push lifts it a little along the curve, so check while the surface is still steep.
-    for (let i = 0; i < 5; i++) {
+    scene.collide('player', 'solid', undefined, { response: 'block', ground: { up: [0, 1] } })
+    const startY = player.pos.y
+    for (let i = 0; i < 30; i++) {
       scene.step(dt)
       expect(walk.grounded).toBe(false)
     }
+    // The wall pushes it sideways, so it slides down rather than running up the curve.
+    expect(player.pos.y).toBeLessThan(startY)
     controls.jump = true
     scene.step(dt)
-    // The push off the slope gives some upward speed; a jump would give about 13.
-    expect(player.vel.y).toBeLessThan(6)
+    expect(player.vel.y).toBeLessThan(0)
   })
 
   it('does not stand on a wall it slides down', () => {

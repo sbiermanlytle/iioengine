@@ -145,6 +145,8 @@ export interface PlatformerOptions {
   readonly coyoteTime?: number
   /** Seconds a jump pressed just before landing is remembered. 0 turns this off. Defaults to 0.1. */
   readonly jumpBuffer?: number
+  /** Steepest surface it can stand on, in radians from flat. Match the collide rule's `ground.maxSlope`. Defaults to π/4 (45°). */
+  readonly maxSlope?: number
 }
 
 export interface PlatformerBehavior extends Behavior {
@@ -154,10 +156,11 @@ export interface PlatformerBehavior extends Behavior {
 
 /**
  * Running, jumping and falling for a side-scroller, where y goes up. The entity needs a collider
- * and a `block` collision rule against the ground (`game.collide('player', 'solid', undefined,
- * { response: 'block' })`). It counts as standing when one of those collisions pushed it out of
- * a surface facing within 45° of straight up (see `Entity.contacts`), so ground sloping up to 45°
- * counts and steeper walls do not.
+ * and a `block` collision rule against the ground with y as up:
+ * `game.collide('player', 'solid', undefined, { response: 'block', ground: { up: [0, 1] } })`.
+ * It counts as standing when one of those collisions pushed it out of a surface no steeper than
+ * `maxSlope` (see `Entity.contacts`); with `ground` set, steeper surfaces push it sideways, so it
+ * slides down them instead of running up them.
  */
 export function platformer(options: PlatformerOptions): PlatformerBehavior {
   const speed = options.speed ?? 6
@@ -166,6 +169,7 @@ export function platformer(options: PlatformerOptions): PlatformerBehavior {
   const coyoteTime = options.coyoteTime ?? 0.1
   const jumpBuffer = options.jumpBuffer ?? 0.1
   const jumpSpeed = Math.sqrt(2 * gravity * (options.jump ?? 3))
+  const minUp = Math.cos(options.maxSlope ?? Math.PI / 4)
   let grounded = false
   let sinceGround = Infinity
   let buffered = 0
@@ -177,9 +181,9 @@ export function platformer(options: PlatformerOptions): PlatformerBehavior {
     },
     update(e, dt) {
       const c = options.controls()
-      // Standing: last update's collisions pushed it out of something facing up, within 45° of
-      // straight up. Running into a steeper wall pushes it sideways, so that does not count.
-      grounded = e.contacts.some((n) => n.y >= Math.SQRT1_2)
+      // Standing: last update's collisions pushed it out of a surface facing up, no steeper than
+      // maxSlope. Running into a steeper wall pushes it sideways, so that does not count.
+      grounded = e.contacts.some((n) => n.y >= minUp)
       sinceGround = grounded ? 0 : sinceGround + dt
 
       const pressed = c.jump && !held

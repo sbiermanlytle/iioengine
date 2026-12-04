@@ -137,7 +137,7 @@ function hudText(): iio.TextShape {
   return iio.text(`${message}${hint}`, { size: 16, color: '#eceff4', align: 'left' })
 }
 
-game.collide('player', 'solid', undefined, { response: 'block' })
+game.collide('player', 'solid', undefined, { response: 'block', ground: { up: [0, 1] } })
 game.collide('player', 'coin', (_player, coin) => {
   coin.untag('coin')
   coin.collider = null

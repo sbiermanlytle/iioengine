@@ -116,6 +116,47 @@ describe('Scene collisions', () => {
     expect(a.contacts).toEqual([])
   })
 
+  it('pushes sideways off a steep upward surface when the rule says which way is up', () => {
+    // A circle touching a big circle where its surface faces 60° from up, overlapping by 0.1.
+    const a = (60 * Math.PI) / 180
+    const place = (scene: Scene) => {
+      const p = scene.add({ pos: [-Math.sin(a) * 2.2, Math.cos(a) * 2.2], collider: { circle: 0.3 }, tags: ['p'] })
+      scene.add({ pos: [0, 0], collider: { circle: 2 }, tags: ['wall'] })
+      return p
+    }
+    const plain = new Scene()
+    const lifted = place(plain)
+    plain.collide('p', 'wall', undefined, { response: 'block' })
+    plain.step(1 / 60)
+    expect(lifted.pos.y).toBeGreaterThan(Math.cos(a) * 2.2)
+
+    const walls = new Scene()
+    const pushed = place(walls)
+    walls.collide('p', 'wall', undefined, { response: 'block', ground: { up: [0, 1] } })
+    walls.step(1 / 60)
+    expect(pushed.pos.y).toBeCloseTo(Math.cos(a) * 2.2, 12)
+    expect(pushed.pos.x).toBeCloseTo(-Math.sin(a) * 2.2 - 0.1 / Math.sin(a), 12)
+    // The contact still records the surface's own normal.
+    expect(pushed.contacts[0]!.x).toBeCloseTo(-Math.sin(a))
+    expect(pushed.contacts[0]!.y).toBeCloseTo(Math.cos(a))
+  })
+
+  it('still pushes up off ground no steeper than maxSlope', () => {
+    const scene = new Scene()
+    const a = (30 * Math.PI) / 180
+    const p = scene.add({ pos: [-Math.sin(a) * 2.2, Math.cos(a) * 2.2], collider: { circle: 0.3 }, tags: ['p'] })
+    scene.add({ pos: [0, 0], collider: { circle: 2 }, tags: ['wall'] })
+    scene.collide('p', 'wall', undefined, { response: 'block', ground: { up: [0, 1] } })
+    scene.step(1 / 60)
+    expect(Math.hypot(p.pos.x, p.pos.y)).toBeCloseTo(2.3, 12)
+  })
+
+  it('rejects a ground direction of zero or a slope of 90° or more', () => {
+    const scene = new Scene()
+    expect(() => scene.collide('a', 'b', undefined, { response: 'block', ground: { up: [0, 0] } })).toThrow(/up/)
+    expect(() => scene.collide('a', 'b', undefined, { response: 'block', ground: { up: [0, 1], maxSlope: Math.PI / 2 } })).toThrow(/maxSlope/)
+  })
+
   it('blocks only the part of the velocity that points into a diagonal contact', () => {
     const blockedWith = (vx: number, vy: number) => {
       const scene = new Scene()
