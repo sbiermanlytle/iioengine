@@ -58,6 +58,12 @@ function flipY(shape: Shape): Shape {
   return out
 }
 
+/** Whether the entity and all its ancestors are visible. */
+function shown(entity: Entity): boolean {
+  for (let e: Entity | null = entity; e; e = e.parent) if (!e.visible) return false
+  return true
+}
+
 const CANVAS_ATTRIBUTES = ['width', 'height', 'style', 'tabindex', 'role', 'aria-label'] as const
 
 /**
@@ -220,7 +226,7 @@ export class Game {
     const view = this.camera.view(alpha)
     const items: DrawItem[] = []
     this.scene.forEach((entity) => {
-      if (!entity.sprite || entity.removed) return
+      if (!entity.sprite || entity.removed || !shown(entity)) return
       const world = entity.drawPos(alpha)
       if (!entity.fixed && this.projection.visible && !this.projection.visible(world, view)) return
       items.push({ entity, world, depth: entity.fixed ? 0 : this.projection.depth(world, view) })
@@ -251,6 +257,15 @@ export class Game {
     // y-up view an upright sprite turns the other way on screen. Flat shapes rotate in the world.
     const yUp = !entity.fixed && this.projection.yUp === true
     const screenRotation = yUp ? -rotation : rotation
+    // Turning about the pivot rather than `pos` moves the drawn position by pivot − R(pivot).
+    const px = entity.pivot[0] * scale
+    const py = (yUp ? -entity.pivot[1] : entity.pivot[1]) * scale
+    if (screenRotation && (px || py)) {
+      const c = Math.cos(screenRotation)
+      const s = Math.sin(screenRotation)
+      screen.x += px - (px * c - py * s)
+      screen.y += py - (px * s + py * c)
+    }
     const p: DrawParams = { x: screen.x, y: screen.y, scale, rotation: screenRotation, alpha: entity.alpha, anchor }
 
     if (sprite.kind === 'image' || sprite.kind === 'animation') {
@@ -299,9 +314,12 @@ export class Game {
     const c = Math.cos(rotation)
     const s = Math.sin(rotation)
     const k = entity.scale
+    const [ox, oy] = entity.pivot
     const point = new Vec3()
     const points = local.map(([x, y]) => {
-      point.set(world.x + (x * c - y * s) * k, world.y + (x * s + y * c) * k, world.z)
+      const dx = x - ox
+      const dy = y - oy
+      point.set(world.x + (ox + dx * c - dy * s) * k, world.y + (oy + dx * s + dy * c) * k, world.z)
       return this.projection.toScreen(point, view)
     })
     this.renderer.drawPath(points, closed, shape, entity.alpha)

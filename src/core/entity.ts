@@ -30,8 +30,18 @@ export interface EntityOptions {
   readonly anchor?: readonly [number, number]
   /** Radians, turning from +x towards +y: clockwise on screen where y goes down, counter-clockwise where it goes up. */
   readonly rotation?: number
+  /**
+   * The point the entity turns around, as an offset from `pos` in world units (pixels on a `fixed`
+   * entity), scaled with the entity, x right and y the way the view's y goes. Defaults to [0, 0],
+   * turning about `pos`. Only drawing turns about it: `pos` and the collider stay where they are.
+   */
+  readonly pivot?: readonly [number, number]
   readonly scale?: number
   readonly alpha?: number
+  /** False skips drawing the entity and its children; they still update and collide. Defaults to true. */
+  readonly visible?: boolean
+  /** How fast `animTime` runs: 0 holds the frame, 2 plays twice as fast, -1 plays backwards. Defaults to 1. */
+  readonly animSpeed?: number
   /** Drawn in screen pixels on top of the world, ignoring the camera. For scores and other UI. */
   readonly fixed?: boolean
   readonly children?: readonly EntityOptions[]
@@ -55,8 +65,12 @@ export class Entity {
   /** Radians per second. */
   spin = 0
   rotation: number
+  /** The point the entity is drawn turning around, as an offset from `pos`. See `EntityOptions.pivot`. */
+  pivot: readonly [number, number]
   scale: number
   alpha: number
+  /** False skips drawing the entity and its children; they still update and collide. */
+  visible: boolean
   sprite: Sprite | null
   collider: Collider | null
   layer: number
@@ -64,8 +78,10 @@ export class Entity {
   fixed: boolean
   onUpdate: ((entity: Entity, dt: number) => void) | null
   data: Record<string, unknown>
-  /** Seconds since the entity was created; drives animations. */
+  /** Seconds of animation played since the entity was created; drives animations. */
   animTime = 0
+  /** How fast `animTime` runs: 0 holds the frame, 2 plays twice as fast, -1 plays backwards. */
+  animSpeed: number
   removed = false
   parent: Entity | null = null
   scene: Scene | null = null
@@ -77,6 +93,9 @@ export class Entity {
   constructor(options: EntityOptions = {}) {
     this.pos = options.pos ? Vec3.from(options.pos) : new Vec3()
     this.rotation = options.rotation ?? 0
+    this.pivot = options.pivot ?? [0, 0]
+    this.visible = options.visible ?? true
+    this.animSpeed = options.animSpeed ?? 1
     this.scale = options.scale ?? 1
     this.alpha = options.alpha ?? 1
     this.sprite = options.sprite ?? null
@@ -205,6 +224,6 @@ export class Entity {
     this.pos.x += this.vel.x * dt
     this.pos.y += this.vel.y * dt
     this.rotation += this.spin * dt
-    this.animTime += dt
+    this.animTime += dt * this.animSpeed
   }
 }
