@@ -23,8 +23,8 @@ export type {
   ThreeQuarterProjection,
 } from './projection/projection.js'
 
-export { velocity, acceleration, spin, fade, shrink, bounds, tween } from './behaviors.js'
-export type { BoundsArea, TweenProps } from './behaviors.js'
+export { velocity, acceleration, spin, fade, shrink, bounds, tween, platformer } from './behaviors.js'
+export type { BoundsArea, TweenProps, PlatformerControls, PlatformerOptions, PlatformerBehavior } from './behaviors.js'
 
 export { image, animation, sheet, frameAt, rect, circle, poly, line, text } from './sprite.js'
 export type {
@@ -50,7 +50,7 @@ export { tilemap, type TilemapOptions, type TileDef } from './tilemap.js'
 
 export { overlap, resolveCollider, boundsOf, type Collider, type Shape2D, type Bounds } from './collision/collider.js'
 export { SpatialHash } from './collision/spatialHash.js'
-export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse } from './collision/collisionSystem.js'
+export { CollisionSystem, type CollideHandler, type CollideOptions, type CollisionResponse, type GroundOptions } from './collision/collisionSystem.js'
 
 export { Input, keyName, type Pointer, type InputEvent } from './input/input.js'
 export { Assets, Sound, type AssetSource, type AssetOf, type JsonSheetSource, type GridSheetSource, type LoadOptions } from './assets/assets.js'

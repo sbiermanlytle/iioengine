@@ -173,12 +173,15 @@ export function circle(radius: number, color?: ColorLike, style: ShapeStyle = {}
   return { kind: 'circle', radius, ...(color !== undefined ? { color } : {}), ...style }
 }
 
-/** A polygon in world units. The entity's anchor picks a point of the points' bounding box. */
+/**
+ * A polygon in world units, with y going the way the view's y does (up in the side-scroller).
+ * The entity's anchor picks a point of the points' bounding box.
+ */
 export function poly(points: readonly (readonly [number, number])[], color?: ColorLike, style: ShapeStyle = {}): PolyShape {
   return { kind: 'poly', points, ...(color !== undefined ? { color } : {}), ...style }
 }
 
-/** A line in world units. The entity's anchor picks a point of its bounding box. */
+/** A line in world units, with y going the way the view's y does. The entity's anchor picks a point of its bounding box. */
 export function line(
   from: readonly [number, number],
   to: readonly [number, number],

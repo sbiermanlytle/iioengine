@@ -44,11 +44,15 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   `init` and `update`, so writing your own is easy. Entities also have `vel` and `spin` fields and
   an `onUpdate` callback.
 - **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
-  through a spatial hash. `response: 'block'` pushes the first entity out of the second.
+  through a spatial hash. `response: 'block'` pushes the first entity out of the second; add
+  `ground: { up, maxSlope }` so surfaces steeper than `maxSlope` push sideways, as walls.
 - **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
   `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
   becomes a diamond in isometric.
-- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`.
+- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`. Add
+  `yUp: true` in a side-scroller so the first row is still the top.
+- **Platformer.** `iio.platformer({ controls, speed, jump, gravity })` runs, jumps (with coyote time,
+  a jump buffer and shorter jumps when the button is let go early) and lands on `solid` tiles.
 - **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
 - **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
   then `isDown`, `wasPressed` or `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground
@@ -64,11 +68,12 @@ The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 ## Status
 
 Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting) and
-side-scroller projections, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
-camera.
+side-scroller projections, box and circle collisions with `block`, the `platformer` behaviour, the
+Canvas 2D renderer, input, assets and the camera. Demos: `explore` (top-down and isometric),
+`platformer` and `garden` (three-quarter).
 
 Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer,
-`platformer` and parallax for side-scrollers, and the 2D racer (`iio.road`, `carHandling`).
+parallax layers for side-scrollers, and the 2D racer (`iio.road`, `carHandling`).
 
 ## Developing
 
