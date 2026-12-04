@@ -70,6 +70,33 @@ describe('Game', () => {
     expect(canvas.isConnected).toBe(true)
   })
 
+  it('tells resize listeners the new size when the canvas changes size', () => {
+    stubCanvasContext()
+    let observed: (() => void) | null = null
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: () => void) {
+          observed = fn
+        }
+        observe() {}
+        disconnect() {}
+      },
+    )
+    const canvas = document.createElement('canvas')
+    document.body.appendChild(canvas)
+    let size = { width: 300, height: 200 }
+    vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(() => ({ ...size }) as DOMRect)
+    const game = new Game(canvas, { projection: topDown(), paused: true })
+    const sizes: number[][] = []
+    game.onResize((w, h) => sizes.push([w, h]))
+    size = { width: 640, height: 480 }
+    observed!()
+    observed!()
+    game.destroy()
+    expect(sizes).toEqual([[640, 480]])
+  })
+
   it('reads poly and line points y-up in a y-up view, and as given otherwise', () => {
     stubCanvasContext()
     const drawn: Shape[] = []
@@ -270,5 +297,61 @@ describe('Assets', () => {
     expectTypeOf<AssetOf<'jump.ogg?v=1'>>().toEqualTypeOf<Sound>()
     expectTypeOf<AssetOf<'hero.png'>>().toEqualTypeOf<ImageSprite>()
     expectTypeOf<AssetOf<'hero.png?v=1'>>().toEqualTypeOf<ImageSprite>()
+  })
+})
+
+describe('Input mouse buttons', () => {
+  it('presses and releases the right and middle buttons by name', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    expect(input.wasPressed('pointer:right')).toBe(true)
+    expect(input.isDown('pointer')).toBe(false)
+    // The middle button chorded onto the held right one.
+    el.dispatchEvent(pointer('pointermove', { button: 1, buttons: 6 }))
+    expect(input.isDown('pointer:middle')).toBe(true)
+    el.dispatchEvent(pointer('pointerup', { button: 2, buttons: 4 }))
+    expect(input.wasReleased('pointer:right')).toBe(true)
+    expect(input.isDown('pointer:middle')).toBe(true)
+    window.dispatchEvent(new Event('blur'))
+    expect(input.isDown('pointer:middle')).toBe(false)
+    input.destroy()
+  })
+
+  it('does not press a right button held through a blur when the mouse moves', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    window.dispatchEvent(new Event('blur'))
+    input.endStep()
+    el.dispatchEvent(pointer('pointermove', { buttons: 2 }))
+    expect(input.isDown('pointer:right')).toBe(false)
+    input.destroy()
+  })
+
+  it('releases a right or middle button when its pointer is cancelled', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointermove', { button: 1, buttons: 6 }))
+    el.dispatchEvent(pointer('pointercancel', { button: -1, buttons: 0 }))
+    expect(input.isDown('pointer:right')).toBe(false)
+    expect(input.isDown('pointer:middle')).toBe(false)
+    expect(input.wasReleased('pointer:right')).toBe(true)
+    // Another pointer's cancel leaves a held right button alone.
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointercancel', { pointerId: 7, buttons: 0 }))
+    expect(input.isDown('pointer:right')).toBe(true)
+    input.destroy()
+  })
+
+  it('keeps the context menu until right clicks are used', () => {
+    const { input, el } = newInput()
+    const menu = () => {
+      const e = new MouseEvent('contextmenu', { cancelable: true })
+      el.dispatchEvent(e)
+      return e.defaultPrevented
+    }
+    expect(menu()).toBe(false)
+    input.map({ flag: ['pointer:right'] })
+    expect(menu()).toBe(true)
+    input.destroy()
   })
 })

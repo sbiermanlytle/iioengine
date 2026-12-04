@@ -1,4 +1,4 @@
-import type { Behavior, Entity } from './core/entity.js'
+import type { Behavior, BehaviorResult, Entity } from './core/entity.js'
 import { easeInOut, type Ease } from './math/ease.js'
 import { clamp, Vec2, Vec3, type Vec2Like } from './math/vec.js'
 
@@ -31,8 +31,18 @@ export function spin(radiansPerSecond: number): Behavior {
   }
 }
 
-/** Fades from the current alpha to 0 over `seconds`, then removes the entity. */
-export function fade(seconds: number): Behavior {
+/** Ends a fade or shrink: removes the entity, or hands it to `onDone` and ends only the behaviour. */
+function finish(e: Entity, onDone: ((entity: Entity) => void) | undefined): BehaviorResult {
+  if (!onDone) return 'remove'
+  onDone(e)
+  return 'done'
+}
+
+/**
+ * Fades from the current alpha to 0 over `seconds`. Then, without `onDone`, it removes the entity;
+ * with it, `onDone` decides (bring it back somewhere else, say) and the entity stays.
+ */
+export function fade(seconds: number, onDone?: (entity: Entity) => void): Behavior {
   let start = 1
   let t = 0
   return {
@@ -42,13 +52,16 @@ export function fade(seconds: number): Behavior {
     update(e, dt) {
       t += dt
       e.alpha = Math.max(0, start * (1 - t / seconds))
-      return t >= seconds ? 'remove' : undefined
+      return t >= seconds ? finish(e, onDone) : undefined
     },
   }
 }
 
-/** Shrinks from the current scale to 0 over `seconds`, then removes the entity. */
-export function shrink(seconds: number): Behavior {
+/**
+ * Shrinks from the current scale to 0 over `seconds`. Then, without `onDone`, it removes the entity;
+ * with it, `onDone` decides and the entity stays.
+ */
+export function shrink(seconds: number, onDone?: (entity: Entity) => void): Behavior {
   let start = 1
   let t = 0
   return {
@@ -58,7 +71,7 @@ export function shrink(seconds: number): Behavior {
     update(e, dt) {
       t += dt
       e.scale = Math.max(0, start * (1 - t / seconds))
-      return t >= seconds ? 'remove' : undefined
+      return t >= seconds ? finish(e, onDone) : undefined
     },
   }
 }

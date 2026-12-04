@@ -45,6 +45,12 @@ function primaryPressed(e: PointerEvent): boolean {
   return e.button === 0 && primaryHeld(e) && (e.type === 'pointerdown' || e.type === 'pointermove')
 }
 
+/** Other mouse buttons by name, with their `button` number and their bit in `buttons`. */
+const EXTRA_BUTTONS = [
+  { name: 'pointer:right', button: 2, bit: 2 },
+  { name: 'pointer:middle', button: 1, bit: 4 },
+] as const
+
 export interface Pointer {
   /** CSS pixels from the canvas's top-left corner. */
   x: number
@@ -62,8 +68,10 @@ export type InputEvent = 'press' | 'release'
 
 /**
  * Keyboard, pointer and gamepad input, read once per update. Names are keys (`a`, `arrowleft`,
- * `space`), `pointer` for the primary pointer button, `pad:*` for gamepad buttons and stick
- * directions, or action names set up with `map()`.
+ * `space`), `pointer` for the primary pointer button, `pointer:right` and `pointer:middle` for the
+ * other mouse buttons, `pad:*` for gamepad buttons and stick directions, or action names set up
+ * with `map()`. Once `pointer:right` is mapped or listened for, right clicks on the game no longer
+ * open the browser's context menu.
  */
 export class Input {
   readonly pointer: Pointer = { x: 0, y: 0, world: new Vec3(), down: false }
@@ -72,6 +80,8 @@ export class Input {
   private readonly down = new Set<string>()
   /** The pointer holding `pointer.down`, or null. Mouse, pen and touch each have a primary pointer. */
   private pressedBy: number | null = null
+  /** The pointer whose right or middle button is down, or null. */
+  private extraBy: number | null = null
   private padDown = new Set<string>()
   private readonly pressed = new Set<string>()
   private readonly released = new Set<string>()
@@ -108,6 +118,7 @@ export class Input {
       this.keyCodes.clear()
       this.pointer.down = false
       this.pressedBy = null
+      this.extraBy = null
       for (const k of [...this.down]) this.release(k)
     }
     this.listen(element, 'blur', releaseAll)
@@ -118,9 +129,13 @@ export class Input {
     })
     this.listen(element, 'pointermove', (e) => this.pointerEvent(e))
     this.listen(element, 'pointerup', (e) => this.pointerEvent(e))
+    this.listen(element, 'contextmenu', (e) => {
+      if (this.wantsRightClick()) e.preventDefault()
+    })
     // A cancelled pointer reports no button, so cancelling the pointer that pressed ends the press.
     this.listen(element, 'pointercancel', (e) => {
       if (e.pointerId === this.pressedBy) this.pointerUp()
+      if (e.pointerId === this.extraBy) this.releaseExtraButtons()
     })
     element.style.touchAction = 'none'
   }
@@ -204,6 +219,7 @@ export class Input {
     if (this.pressedBy !== null && e.pointerId !== this.pressedBy) return
     this.movePointer(e)
     if (!e.isPrimary) return
+    this.extraButtons(e)
     if (!this.pointer.down && primaryPressed(e)) {
       this.pointer.down = true
       this.pressedBy = e.pointerId
@@ -212,6 +228,35 @@ export class Input {
     } else if (this.pointer.down && !primaryHeld(e)) {
       this.pointerUp()
     }
+  }
+
+  /**
+   * Presses and releases the other mouse buttons. As with the main button, a press needs that
+   * button to change in this event, so one held through a blur does not press again on a move.
+   */
+  private extraButtons(e: PointerEvent): void {
+    for (const { name, button, bit } of EXTRA_BUTTONS) {
+      const held = (e.buttons & bit) !== 0
+      const pressedNow = held && e.button === button && (e.type === 'pointerdown' || e.type === 'pointermove')
+      if (pressedNow && !this.down.has(name)) {
+        this.press(name)
+        this.extraBy = e.pointerId
+        // So the release still arrives if the mouse leaves the game before the button comes up.
+        this.element.setPointerCapture?.(e.pointerId)
+      } else if (!held && this.down.has(name)) this.release(name)
+    }
+    if (!EXTRA_BUTTONS.some(({ name }) => this.down.has(name))) this.extraBy = null
+  }
+
+  /** A cancelled pointer reports no buttons, so cancelling it releases whatever it held. */
+  private releaseExtraButtons(): void {
+    for (const { name } of EXTRA_BUTTONS) this.release(name)
+    this.extraBy = null
+  }
+
+  private wantsRightClick(): boolean {
+    if (this.handlers.press.has('pointer:right') || this.handlers.release.has('pointer:right')) return true
+    return this.isBound('pointer:right')
   }
 
   private pointerUp(): void {

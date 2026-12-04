@@ -1,5 +1,5 @@
 import type { EntityOptions } from './core/entity.js'
-import type { Vec3Like } from './math/vec.js'
+import type { Vec3Like, XY } from './math/vec.js'
 import type { Sprite } from './sprite.js'
 
 export interface TileDef {
@@ -54,4 +54,12 @@ export function tilemap(options: TilemapOptions): EntityOptions {
     })
   })
   return { pos: options.origin ?? [0, 0], tags: ['tilemap'], children }
+}
+
+/**
+ * The [column, row] of the grid cell holding a world point, for cells `size` units square with
+ * cell (0, 0) starting at `origin`. Use it with `game.input.pointer.world` to find the clicked tile.
+ */
+export function cellAt(p: XY, origin: XY = { x: 0, y: 0 }, size = 1): [number, number] {
+  return [Math.floor((p.x - origin.x) / size), Math.floor((p.y - origin.y) / size)]
 }

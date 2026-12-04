@@ -41,7 +41,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   children, and returns the `Entity`. Sprite and collider are separate.
 - **Behaviours.** `velocity`, `acceleration`, `spin`, `fade`, `shrink`, `bounds` and `tween`.
   They update with `dt`, so speed does not depend on frame rate. A behaviour is a plain object with
-  `init` and `update`, so writing your own is easy. Entities also have `vel` and `spin` fields and
+  `init` and `update`, so writing your own is easy. `fade` and `shrink` remove the entity when they
+  finish, or hand it to an `onDone` callback instead. Entities also have `vel` and `spin` fields and
   an `onUpdate` callback.
 - **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
   through a spatial hash. `response: 'block'` pushes the first entity out of the second; add
@@ -51,6 +52,7 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   becomes a diamond in isometric.
 - **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`. Add
   `yUp: true` in a side-scroller so the first row is still the top.
+  `iio.cellAt(game.input.pointer.world)` gives the [column, row] under the pointer.
 - **Platformer.** `iio.platformer({ controls, speed, jump, gravity })` runs, jumps (with coyote time,
   a jump buffer and shorter jumps when the button is let go early) and lands on `solid` tiles.
 - **Racing.** `iio.road({ track: [{ length, curve, hill }] })` draws a pseudo-3D track from behind
@@ -59,11 +61,14 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
 - **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
 - **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
   then `isDown`, `wasPressed` or `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground
-  point under the pointer. Keys reach the game while its canvas has focus (a click focuses it, or call
+  point under the pointer; `pointer:right` and `pointer:middle` are the other mouse buttons. Keys reach the game while its canvas has focus (a click focuses it, or call
   `game.canvas.focus()`).
 - **Assets.** `await game.assets.load({ hero: 'hero.png', run: { sheet: 'run.png', grid: { w: 32, h: 32 } }, jump: 'jump.ogg' })`.
 - **Loop.** One fixed-step loop per game, drawing with interpolation. `game.pause()`,
   `game.resume()` and `game.destroy()`, so games can be mounted and unmounted (in React, for example).
+- **Timers.** `game.every(seconds, fn)` and `game.after(seconds, fn)` run on game time, so they pause
+  with the game. Set a timer's `seconds` to speed it up. `game.onResize((w, h) => ...)` hears about
+  size changes.
 - **Scene.** `iio.Scene` is the simulation without the browser, for tests and servers.
 
 The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).

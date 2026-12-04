@@ -10,7 +10,7 @@ import { frameAt, type Shape } from '../sprite.js'
 import { Camera, type CameraView } from './camera.js'
 import type { Entity, EntityOptions } from './entity.js'
 import { Loop } from './loop.js'
-import { Scene } from './scene.js'
+import { Scene, type Timer } from './scene.js'
 
 export interface GameOptions {
   /** Which view: `iio.topDown()`, `iio.sideScroller()` or `iio.isometric()`. */
@@ -76,6 +76,7 @@ export class Game {
   private readonly renderer: Renderer
   private readonly loop: Loop
   private readonly resizeObserver: ResizeObserver | null
+  private readonly resizeListeners = new Set<(width: number, height: number) => void>()
   private readonly ownsCanvas: boolean
   /** A caller's canvas's attributes before iio changed them, restored by `destroy()`. */
   private readonly savedAttributes = new Map<string, string | null>()
@@ -160,6 +161,22 @@ export class Game {
 
   onUpdate(fn: (dt: number) => void): () => void {
     return this.scene.onUpdate(fn)
+  }
+
+  /** Calls `fn` every `seconds` of game time. See `Scene.every`. */
+  every(seconds: number, fn: () => void): Timer {
+    return this.scene.every(seconds, fn)
+  }
+
+  /** Calls `fn` once, `seconds` of game time from now. */
+  after(seconds: number, fn: () => void): Timer {
+    return this.scene.after(seconds, fn)
+  }
+
+  /** Calls `fn` with the new size in CSS pixels whenever the canvas changes size. Returns a function that stops it. */
+  onResize(fn: (width: number, height: number) => void): () => void {
+    this.resizeListeners.add(fn)
+    return () => this.resizeListeners.delete(fn)
   }
 
   pause(): void {
@@ -296,9 +313,12 @@ export class Game {
     const height = r.height || this.canvas.height
     const ratio = this.pixelRatio ?? (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1)
     this.renderer.resize(width, height, ratio)
+    const changed = width !== this.camera.width || height !== this.camera.height
     this.camera.width = width
     this.camera.height = height
-    if (!this.destroyed) this.render(1)
+    if (this.destroyed) return
+    if (changed) for (const fn of [...this.resizeListeners]) fn(width, height)
+    this.render(1)
   }
 }
 
