@@ -141,7 +141,7 @@ describe('gradients', () => {
       { x: 2, y: 1 },
     ]
     // Shape units to screen: x stretched by 2, then moved to (5, 5).
-    renderer.drawPath(pts, true, { color: linearGradient([0, 0], [1, 1], ['red', 'blue']) }, 1, [2, 0, 0, 1, 5, 5])
+    renderer.drawPath(pts, true, { color: linearGradient([0, 0], [1, 1], ['red', 'blue']) }, 1, affine([2, 0, 0, 1, 5, 5]))
     const args = find('createLinearGradient')[0]!.slice(1)
     // Local (1, 1) is at the end; local (1, -1) is on the start line (perpendicular in shape units).
     expect(gradientT(args, 2 + 5, 1 + 5)).toBeCloseTo(1)
@@ -149,10 +149,35 @@ describe('gradients', () => {
     expect(gradientT(args, 5, 5)).toBeCloseTo(0)
   })
 
+  it('puts a linear gradient\'s ends where a perspective projection puts them', () => {
+    const { renderer, find } = recorder()
+    // Farther points (larger y) shrink towards the horizon, as in the road view.
+    const perspective = (x: number, y: number): XY => ({ x: 200 + (x * 100) / (1 + y), y: 300 - (y * 100) / (1 + y) })
+    const g = linearGradient([-1, 1], [1, 4], ['red', 'blue'])
+    renderer.drawPath([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }], true, { color: g, outline: g }, 1, perspective)
+    for (const call of find('createLinearGradient')) {
+      const start = perspective(-1, 1)
+      const end = perspective(1, 4)
+      expect(gradientT(call.slice(1), start.x, start.y)).toBeCloseTo(0, 9)
+      expect(gradientT(call.slice(1), end.x, end.y)).toBeCloseTo(1, 9)
+    }
+    expect(find('createLinearGradient')).toHaveLength(2)
+  })
+
+  it('puts a radial gradient\'s centre and rim where a perspective projection puts them', () => {
+    const { renderer, find } = recorder()
+    const perspective = (x: number, y: number): XY => ({ x: 200 + (x * 100) / (1 + y), y: 300 - (y * 100) / (1 + y) })
+    renderer.drawPath([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }], true, { outline: radialGradient([0, 2], 1, ['red', 'blue']) }, 1, perspective)
+    const [, cx, cy] = find('createRadialGradient')[0] as number[]
+    const centre = perspective(0, 2)
+    expect(cx).toBeCloseTo(centre.x, 9)
+    expect(cy).toBeCloseTo(centre.y, 9)
+  })
+
   it('fills a radial gradient on a squashed flat shape under the shape transform', () => {
     const { renderer, calls } = recorder()
     const local = [2, 1, -2, 1, 50, 60] as const
-    renderer.drawPath([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }], true, { color: radialGradient([0, 0], 1, ['red', 'blue']) }, 1, local)
+    renderer.drawPath([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }], true, { color: radialGradient([0, 0], 1, ['red', 'blue']) }, 1, affine(local))
     const names = calls.map((c) => c[0])
     const t = names.indexOf('transform')
     expect(calls[t]).toEqual(['transform', ...local])
@@ -329,6 +354,22 @@ describe('clipping', () => {
   })
 })
 
+describe('clipping to a shrunken image', () => {
+  it('clips to nothing when the image has scale 0, as a rectangle does', () => {
+    stubCanvasContext()
+    const regions: ClipRegion[] = []
+    vi.spyOn(CanvasRenderer.prototype, 'pushClip').mockImplementation((r) => void regions.push(r))
+    const game = new Game(document.body, { projection: topDown({ unit: 10 }), paused: true })
+    game.add({ sprite: image(source(64, 32)), scale: 0, clip: true, children: [{ sprite: rect(1, 'red') }] })
+    game.add({ sprite: rect(2, 'black'), scale: 0, clip: true, children: [{ sprite: rect(1, 'red') }] })
+    game.render()
+    game.destroy()
+    expect(regions).toHaveLength(2)
+    expect(regions[0]).toMatchObject({ shape: { kind: 'rect', size: [0, 0] }, p: { scale: 0 } })
+    expect(regions[1]).toMatchObject({ p: { scale: 0 } })
+  })
+})
+
 describe('image options', () => {
   it('carries flip, corner radius, smoothing and shadow on images and animations', () => {
     const style = { flipX: true, flipY: true, cornerRadius: 2, smooth: false, shadow: { color: 'black' } }
@@ -391,6 +432,10 @@ describe('paint on every shape', () => {
 function stubCanvasContext(): void {
   const ctx = new Proxy({}, { get: (_, key) => (key === 'canvas' ? undefined : () => ({ addColorStop() {} })), set: () => true })
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as CanvasRenderingContext2D)
+}
+
+function affine(m: readonly number[]): (x: number, y: number) => XY {
+  return (x, y) => ({ x: m[0]! * x + m[2]! * y + m[4]!, y: m[1]! * x + m[3]! * y + m[5]! })
 }
 
 function source(width: number, height: number): HTMLCanvasElement {

@@ -37,9 +37,9 @@ export interface Renderer {
   drawShape(shape: Shape, p: DrawParams): void
   /**
    * Draws a shape whose points are already in screen pixels (a flat shape on the ground).
-   * `local` maps the shape's own units to screen pixels, for placing its gradients.
+   * `toScreen` maps a point in the shape's own units to screen pixels, for placing its gradients.
    */
-  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number, local?: Affine): void
+  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number, toScreen?: (x: number, y: number) => XY): void
   /** Draws only inside `region` until the matching `popClip()`. Clips nest. */
   pushClip(region: ClipRegion): void
   popClip(): void

@@ -221,7 +221,7 @@ interface Renderer {
   begin(background: ColorLike | undefined): void
   drawFrame(frame: Frame, width: number, height: number, p: DrawParams, style?: ImageStyle): void
   drawShape(shape: Shape, p: DrawParams): void
-  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number, local?: Affine): void  // flat shapes on the ground
+  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number, toScreen?: (x, y) => XY): void  // flat shapes on the ground
   pushClip(region: ClipRegion): void  // a placed shape, or screen points of a flat one
   popClip(): void
   end(): void
@@ -234,8 +234,12 @@ interface Renderer {
 - **Styles are data on the sprite.** `color` and `outline` take a colour or a gradient
   (`iio.linearGradient`, `iio.radialGradient`) whose points are in the shape's own units: from the
   centre of a rect, circle or ellipse, in the points' coordinates for a poly or line. `Game` mirrors
-  them with the shape in a y-up view, and for a flat shape passes `local`, the map from shape units
-  to the screen, so a gradient lies on the ground with it. Shadows (`color`, `blur`, `offset`),
+  them with the shape in a y-up view, and for a flat shape passes `toScreen`, the projection from
+  shape units to the screen, so a gradient lies on the ground with it. Canvas gradients are affine,
+  so the renderer fits one through each gradient's own points (its ends, or its centre and radii);
+  under perspective (`road`) those land exactly and the rest is a close fit. A radial gradient on a
+  ground shape squashed by the view fills as an ellipse, but its outline uses circles of the same
+  area, since stroking under the squash would stretch the line width and dashes too. Shadows (`color`, `blur`, `offset`),
   `dash`, `dashOffset` and line width are in screen pixels, so they look the same at any zoom.
   Images take `flipX`, `flipY`, `cornerRadius`, `shadow` and `smooth`; `Game` turns `cornerRadius`
   into pixels before the renderer sees it.

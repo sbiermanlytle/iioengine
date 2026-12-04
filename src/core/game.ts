@@ -5,7 +5,7 @@ import type { ColorLike } from '../math/colorMath.js'
 import { Vec2, Vec3, type XY } from '../math/vec.js'
 import type { Projection } from '../projection/projection.js'
 import { CanvasRenderer } from '../render/canvasRenderer.js'
-import type { Affine, ClipRegion, DrawParams, Renderer } from '../render/renderer.js'
+import type { ClipRegion, DrawParams, Renderer } from '../render/renderer.js'
 import { frameAt, isGradient, type Gradient, type ImageStyle, type Paint, type Shape } from '../sprite.js'
 import { Camera, type CameraView } from './camera.js'
 import type { Entity, EntityOptions } from './entity.js'
@@ -303,10 +303,10 @@ export class Game {
     const world = entity.drawPos(alpha)
     const { p, rotation, zoom, yUp } = this.place(entity, world, view, alpha)
     if (sprite.kind === 'image' || sprite.kind === 'animation') {
-      if (p.scale === 0) return null
       const frame = sprite.kind === 'image' ? sprite.frame : frameAt(sprite, entity.animTime)
-      const w = sprite.size ? sprite.size[0] : (frame.w * zoom) / p.scale
-      const h = sprite.size ? sprite.size[1] : (frame.h * zoom) / p.scale
+      // At scale 0 the image has shrunk to nothing, and so has the window it clips its children to.
+      const w = sprite.size ? sprite.size[0] : p.scale === 0 ? 0 : (frame.w * zoom) / p.scale
+      const h = sprite.size ? sprite.size[1] : p.scale === 0 ? 0 : (frame.h * zoom) / p.scale
       return { shape: { kind: 'rect', size: [w, h] }, p }
     }
     if (sprite.flat && !entity.fixed) {
@@ -334,8 +334,8 @@ export class Game {
       return
     }
     if (sprite.kind !== 'text' && sprite.flat && !entity.fixed) {
-      const { points, closed, local } = this.flatPoints(sprite, entity, world, rotation, view)
-      this.renderer.drawPath(points, closed, sprite, entity.alpha, local)
+      const { points, closed, project } = this.flatPoints(sprite, entity, world, rotation, view)
+      this.renderer.drawPath(points, closed, sprite, entity.alpha, project)
       return
     }
     this.renderer.drawShape(yUp ? flipY(sprite) : sprite, p)
@@ -343,7 +343,7 @@ export class Game {
 
   /**
    * Projects each point of a flat shape onto the ground so it takes the view's perspective.
-   * `local` maps the shape's own units to the screen at the entity's position, for gradients.
+   * `project` maps a point in the shape's own units to the screen, for gradients.
    */
   private flatPoints(
     shape: Exclude<Shape, { kind: 'text' }>,
@@ -351,7 +351,7 @@ export class Game {
     world: Vec3,
     rotation: number,
     view: CameraView,
-  ): { points: Vec2[]; closed: boolean; local: Affine } {
+  ): { points: Vec2[]; closed: boolean; project: (x: number, y: number) => Vec2 } {
     let local: (readonly [number, number])[]
     let closed = true
     switch (shape.kind) {
@@ -387,11 +387,7 @@ export class Game {
       point.set(world.x + (x * c - y * s) * k, world.y + (x * s + y * c) * k, world.z)
       return this.projection.toScreen(point, view)
     }
-    const points = local.map(([x, y]) => project(x, y))
-    const o = project(0, 0)
-    const ex = project(1, 0)
-    const ey = project(0, 1)
-    return { points, closed, local: [ex.x - o.x, ex.y - o.y, ey.x - o.x, ey.y - o.y, o.x, o.y] }
+    return { points: local.map(([x, y]) => project(x, y)), closed, project }
   }
 
   private resize(): void {

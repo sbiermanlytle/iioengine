@@ -101,7 +101,13 @@ export class CanvasRenderer implements Renderer {
     ctx.restore()
   }
 
-  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number, local: Affine = IDENTITY): void {
+  drawPath(
+    points: readonly XY[],
+    closed: boolean,
+    style: ShapeStyle,
+    alpha: number,
+    toScreen?: (x: number, y: number) => XY,
+  ): void {
     if (points.length === 0) return
     const ctx = this.ctx
     ctx.save()
@@ -110,7 +116,7 @@ export class CanvasRenderer implements Renderer {
     ctx.beginPath()
     points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)))
     if (closed) ctx.closePath()
-    this.paint(style, closed, local)
+    this.paint(style, closed, toScreen ?? IDENTITY)
     ctx.restore()
   }
 
@@ -187,7 +193,7 @@ export class CanvasRenderer implements Renderer {
     }
   }
 
-  private paint(style: ShapeStyle, fillable: boolean, local: Affine): void {
+  private paint(style: ShapeStyle, fillable: boolean, local: Local): void {
     const ctx = this.ctx
     if (fillable && style.color !== undefined) this.fill(style.color, local)
     if (style.outline !== undefined) {
@@ -201,8 +207,9 @@ export class CanvasRenderer implements Renderer {
     }
   }
 
-  private fill(paint: Paint, local: Affine): void {
+  private fill(paint: Paint, to: Local): void {
     const ctx = this.ctx
+    const local = isGradient(paint) ? gradientAffine(paint, to) : IDENTITY
     // A circle squashed by the ground projection (an ellipse) cannot be a canvas radial
     // gradient, so fill under the shape's own transform. The path is already placed, so the
     // transform moves only the gradient.
@@ -219,14 +226,16 @@ export class CanvasRenderer implements Renderer {
     ctx.fill()
   }
 
-  private paintStyle(paint: Paint, local: Affine): string | CanvasGradient {
-    return isGradient(paint) ? this.gradient(paint, local) : css(paint)
+  private paintStyle(paint: Paint, to: Local): string | CanvasGradient {
+    return isGradient(paint) ? this.gradient(paint, gradientAffine(paint, to)) : css(paint)
   }
 
   /**
    * A canvas gradient for `g` with its points mapped by `m`. A linear gradient maps exactly under
-   * any transform. A radial one maps exactly under turns and even scaling; under uneven scaling
-   * its circles keep their area.
+   * any transform. A radial one maps exactly under turns and even scaling. Under uneven scaling
+   * its circles should become ellipses, which a canvas gradient cannot be: `fill` draws those under
+   * the transform instead, and an outline gets circles of the same area, since a stroke under a
+   * transform would stretch its line width and dashes too.
    */
   private gradient(g: Gradient, m: Affine): CanvasGradient {
     const ctx = this.ctx
@@ -284,6 +293,41 @@ export class CanvasRenderer implements Renderer {
     ctx.fill()
     ctx.restore()
   }
+}
+
+/** Where a shape's own units go on the canvas: a transform, or a projection that may bend (perspective). */
+type Local = Affine | ((x: number, y: number) => XY)
+
+/**
+ * The transform from shape units to the canvas for one gradient. Canvas gradients are affine, so
+ * under a projection that bends this fits one through three of the gradient's own points (its ends,
+ * or its centre and two radii), which then land exactly where the projection puts them.
+ */
+function gradientAffine(g: Gradient, to: Local): Affine {
+  if (typeof to !== 'function') return to
+  let o: readonly [number, number]
+  let u: [number, number]
+  if (g.kind === 'linear') {
+    o = g.from
+    u = [g.to[0] - g.from[0], g.to[1] - g.from[1]]
+    if (u[0] === 0 && u[1] === 0) u = [1, 0]
+  } else {
+    o = g.center
+    u = [g.radius || 1, 0]
+  }
+  const v: [number, number] = [-u[1], u[0]]
+  const p0 = to(o[0], o[1])
+  const pu = to(o[0] + u[0], o[1] + u[1])
+  const pv = to(o[0] + v[0], o[1] + v[1])
+  const U = [pu.x - p0.x, pu.y - p0.y]
+  const V = [pv.x - p0.x, pv.y - p0.y]
+  // L·u = U and L·v = V, so L = [U V]·[u v]⁻¹; u and v are square and equally long.
+  const n = u[0] * u[0] + u[1] * u[1]
+  const a = (U[0]! * u[0] + V[0]! * v[0]) / n
+  const c = (U[0]! * u[1] + V[0]! * v[1]) / n
+  const b = (U[1]! * u[0] + V[1]! * v[0]) / n
+  const d = (U[1]! * u[1] + V[1]! * v[1]) / n
+  return [a, b, c, d, p0.x - a * o[0] - c * o[1], p0.y - b * o[0] - d * o[1]]
 }
 
 function apply(m: Affine, [x, y]: readonly [number, number]): [number, number] {
