@@ -1,6 +1,6 @@
 import type { Entity } from '../core/entity.js'
 import { Vec2, Vec3, type Vec2Like } from '../math/vec.js'
-import { boundsOf, overlap, resolveCollider, type Shape2D } from './collider.js'
+import { boundsOf, overlap, resolveCollider, samePlace, type Shape2D } from './collider.js'
 import { SpatialHash } from './spatialHash.js'
 
 /**
@@ -119,13 +119,13 @@ export class CollisionSystem {
   }
 
   /**
-   * If `x` is no longer where `was` says, files it at its new place and queues whatever may meet it
+   * If `x` is no longer where `was` says (moved, resized, or turned if its collider turns), files it at its new place and queues whatever may meet it
    * there: `x` itself as the first side, and first-side entities near it if it is a second side.
    * Old hash entries stay, which is harmless: every overlap test uses current positions.
    */
   private refileIfMoved(pass: Pass, x: Entity, was: Shape2D): boolean {
     const now = this.shapeOf(x)
-    if (now.x === was.x && now.y === was.y) return false
+    if (samePlace(now, was)) return false
     const bounds = boundsOf(now)
     this.hash.insert(x, bounds)
     if (x.has(pass.rule.a)) this.enqueue(pass, x)
@@ -180,7 +180,7 @@ export class CollisionSystem {
 
   /** Only for active entities, which have a collider. */
   private shapeOf(e: Entity): Shape2D {
-    return resolveCollider(e.collider as NonNullable<Entity['collider']>, e.worldPos(this.scratch))
+    return resolveCollider(e.collider as NonNullable<Entity['collider']>, e.worldPos(this.scratch), e.rotation)
   }
 }
 

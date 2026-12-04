@@ -50,9 +50,17 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   velocity of its own (a conveyor belt, wind) that can be changed or removed on its own.
 - **Pivot and visibility.** `pivot: [x, y]` turns an entity's drawing about a point other than `pos`.
   `visible: false` skips drawing an entity and its children while they keep updating.
-- **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
-  through a spatial hash. `response: 'block'` pushes the first entity out of the second; add
-  `ground: { up, maxSlope }` so surfaces steeper than `maxSlope` push sideways, as walls.
+- **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks colliders through a spatial
+  hash: `box`, `circle`, `ellipse`, convex `poly` and `line`. Ellipses, polygons and lines turn
+  with the entity's `rotation`; boxes and circles stay upright. `response: 'block'` pushes the
+  first entity out of the second by the shortest way; add `ground: { up, maxSlope }` so surfaces
+  steeper than `maxSlope` push sideways, as walls.
+- **Clicking entities.** `game.onClick('unit', (e) => ...)` (a tag or an entity) runs when the
+  pointer is pressed on it; only the topmost entity under the pointer with a handler gets the
+  press. `game.entitiesAt()` lists everything under the pointer, topmost first, and
+  `entity.contains(point)` tests one entity. Hits are tested on the ground, against the collider
+  or else the sprite's footprint, so in isometric and three-quarter views a tall sprite is found
+  on the ground it stands on, not up its art.
 - **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
   `rect`, `circle`, `ellipse`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a
   square becomes a diamond in isometric.
@@ -92,11 +100,12 @@ The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 ## Status
 
 Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting),
-side-scroller and road projections, box and circle collisions with `block`, the `platformer` and
+side-scroller and road projections, box, circle, ellipse, polygon and line collisions with
+`block`, clicking on entities, the `platformer` and
 `carHandling` behaviours, the Canvas 2D renderer, input, assets and the camera. Demos: `explore`
-(top-down and isometric), `platformer`, `garden` (three-quarter), `racer` and `drawing`.
+(top-down and isometric), `platformer`, `garden` (three-quarter), `racer`, `shapes` and `drawing`.
 
-Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer and
+Still to come: `slide`, isometric footprint sorting, a WebGL renderer and
 parallax layers for side-scrollers.
 
 ## Developing

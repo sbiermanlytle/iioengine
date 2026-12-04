@@ -1,5 +1,5 @@
-import type { Collider } from '../collision/collider.js'
-import { lerp, Vec2, Vec3, type Vec3Like } from '../math/vec.js'
+import { containsPoint, resolveCollider, spriteFootprint, type Collider, type Shape2D } from '../collision/collider.js'
+import { lerp, Vec2, Vec3, type Vec3Like, type XY } from '../math/vec.js'
 import type { Sprite } from '../sprite.js'
 import type { Scene } from './scene.js'
 
@@ -189,6 +189,40 @@ export class Entity {
     out.set(this.pos.x, this.pos.y, this.pos.z)
     for (let p = this.parent; p; p = p.parent) out.add(p.pos)
     return out
+  }
+
+  /**
+   * Whether `point` (x and y on the ground, in world units; in pixels on a `fixed` entity) is on
+   * this entity: inside its collider, or without one, inside its sprite's footprint. See
+   * `footprint()`.
+   */
+  contains(point: XY): boolean {
+    const shape = this.footprint()
+    return shape !== null && containsPoint(shape, point)
+  }
+
+  /**
+   * The area `contains` tests, placed in the world: the collider (turned with `rotation` if it is
+   * an ellipse, polygon or line), or without one, the sprite's footprint scaled and turned as it
+   * is drawn, turning about the `pivot` as the drawing does. A `flat` shape's footprint is the shape as it lies. An upright sprite's is its
+   * bounding box centred on the entity's position, whatever its anchor: in isometric and
+   * three-quarter views the art rises above it, so only the ground it stands on counts. A `fixed`
+   * entity's sprite is placed by its anchor, in pixels, exactly as drawn. A collider is never moved
+   * by the anchor, fixed or not: it sits on the position plus its `offset`, as in collisions. Text, and images without
+   * a `size` on entities that are not fixed, have no footprint, so give those a collider.
+   */
+  footprint(): Shape2D | null {
+    const at = this.worldPos()
+    if (this.collider) return resolveCollider(this.collider, at, this.rotation)
+    if (!this.sprite) return null
+    // The sprite turns about the pivot, which moves it by pivot − R(pivot), scaled.
+    const [ox, oy] = this.pivot
+    const c = Math.cos(this.rotation)
+    const s = Math.sin(this.rotation)
+    at.x += (ox - (ox * c - oy * s)) * this.scale
+    at.y += (oy - (ox * s + oy * c)) * this.scale
+    const anchor = this.fixed ? (this.anchor ?? [0, 0]) : undefined
+    return spriteFootprint(this.sprite, at, this.rotation, this.scale, this.animTime, anchor)
   }
 
   /** World position between the last two updates, for smooth drawing. */

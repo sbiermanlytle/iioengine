@@ -36,7 +36,36 @@ interface DrawItem {
   readonly depth: number
 }
 
+/** Draw order: fixed entities on top, then by layer, depth, height and age. */
+function drawOrder(a: DrawItem, b: DrawItem): number {
+  return (
+    Number(a.entity.fixed) - Number(b.entity.fixed) ||
+    a.entity.layer - b.entity.layer ||
+    a.depth - b.depth ||
+    // Equal depth (say, things stacked on one tile): the higher one draws in front.
+    a.world.z - b.world.z ||
+    a.entity.id - b.entity.id
+  )
+}
+
+/** Called with the entity clicked. */
+export type ClickHandler = (entity: Entity) => void
+
+export interface ClickOptions {
+  /** The input that clicks: `pointer` (the default), `pointer:right`, `pointer:middle`, or an action name. */
+  readonly button?: string
+}
+
+interface ClickEntry {
+  readonly target: string | Entity
+  readonly fn: ClickHandler
+}
+
 const CIRCLE_SEGMENTS = 24
+
+/** Most guesses `groundUnder` makes, and how near in CSS pixels its answer must be drawn to the point. */
+const GROUND_ROUNDS = 20
+const GROUND_TOLERANCE = 1e-4
 
 /** Points around an ellipse with radii `rx` and `ry`, for drawing it flat on the ground. */
 function ellipsePoints(rx: number, ry: number): (readonly [number, number])[] {
@@ -113,6 +142,8 @@ export class Game {
   /** A caller's canvas's attributes before iio changed them, restored by `destroy()`. */
   private readonly savedAttributes = new Map<string, string | null>()
   private readonly pixelRatio: number | undefined
+  /** Click handlers by input name, with the function that stops listening to that input. */
+  private readonly clicks = new Map<string, { readonly entries: Set<ClickEntry>; readonly stop: () => void }>()
   private destroyed = false
 
   constructor(target: HTMLCanvasElement | HTMLElement | string, options: GameOptions) {
@@ -205,6 +236,121 @@ export class Game {
     return this.scene.after(seconds, fn)
   }
 
+  /**
+   * Calls `fn` when the pointer is pressed on an entity with the tag, or on that entity. A press
+   * goes to the topmost entity under the pointer that has a click handler, and to every handler
+   * for it; entities beneath do not get it. Topmost is what draws in front: fixed entities over the
+   * world, then higher layers, then nearer depth. Runs at the start of the update after the press,
+   * like `input.on`. Returns a function that stops it.
+   *
+   * "Under the pointer" is tested on the ground, with `Entity.contains`: the pointer's ground point
+   * at the entity's height (`pos.z`) must be inside its collider, or without one its sprite's
+   * footprint. In isometric and three-quarter views a tall sprite stands on its footprint, so
+   * pressing its upper part finds the ground behind it, not the sprite; give it a collider as big
+   * as its base. Fixed entities are tested against the pointer's pixel position: a sprite placed by
+   * its anchor as drawn, a collider centred on the position plus its `offset` as always.
+   */
+  onClick(target: string | Entity, fn: ClickHandler, options: ClickOptions = {}): () => void {
+    const button = options.button ?? 'pointer'
+    let slot = this.clicks.get(button)
+    if (!slot) {
+      slot = { entries: new Set(), stop: this.input.on('press', button, () => this.dispatchClick(button)) }
+      this.clicks.set(button, slot)
+    }
+    const entry: ClickEntry = { target, fn }
+    slot.entries.add(entry)
+    const { entries } = slot
+    return () => {
+      entries.delete(entry)
+      const current = this.clicks.get(button)
+      if (current && current.entries.size === 0) {
+        current.stop()
+        this.clicks.delete(button)
+      }
+    }
+  }
+
+  /**
+   * The entities under a point on the canvas (CSS pixels; the pointer by default), topmost first,
+   * by the same test as `onClick`. Entities with neither a collider nor a sprite footprint, hidden
+   * ones (`visible: false`, or under a hidden parent) and any the projection hides are left out.
+   */
+  entitiesAt(screen: XY = this.input.pointer): Entity[] {
+    const view = this.camera.view(1)
+    const ground = this.projection.toWorld(screen, view)
+    const at = new Vec3()
+    const items: DrawItem[] = []
+    this.scene.forEach((entity) => {
+      if (entity.removed || !shown(entity)) return
+      const world = entity.worldPos()
+      if (entity.fixed) {
+        if (!entity.contains(screen)) return
+      } else {
+        if (this.projection.visible && !this.projection.visible(world, view)) return
+        if (!entity.contains(this.groundUnder(screen, ground, world.z, view, at))) return
+      }
+      items.push({ entity, world, depth: entity.fixed ? 0 : this.projection.depth(world, view) })
+    })
+    return items.sort(drawOrder).reverse().map((item) => item.entity)
+  }
+
+  /**
+   * The ground point that, lifted to height `z`, is drawn at `screen`. `ground` is the point under
+   * `screen` at z = 0. Searches by Newton's method over the screen point to unproject, measuring
+   * how lifting moves nearby points: exact in one round where height moves things on screen by a
+   * fixed amount (isometric, three-quarter), a few rounds with perspective (`road`), and none where
+   * height does not move things (top-down, side views).
+   */
+  private groundUnder(screen: XY, ground: Vec3, z: number, view: CameraView, out: Vec3): Vec3 {
+    out.set(ground.x, ground.y, 0)
+    if (z === 0) return out
+    const aim = { x: screen.x, y: screen.y }
+    const probe = new Vec3()
+    const at = new Vec2()
+    /** Where the ground point under screen point (x, y), lifted by z, is drawn. */
+    const lifted = (x: number, y: number, into: Vec2): Vec2 => {
+      this.projection.toWorld({ x, y }, view, probe)
+      probe.z = z
+      return this.projection.toScreen(probe, view, into)
+    }
+    const dx = new Vec2()
+    const dy = new Vec2()
+    for (let i = 0; i < GROUND_ROUNDS; i++) {
+      lifted(aim.x, aim.y, at)
+      const ex = screen.x - at.x
+      const ey = screen.y - at.y
+      if (!Number.isFinite(ex) || !Number.isFinite(ey)) break
+      if (Math.hypot(ex, ey) < GROUND_TOLERANCE) break
+      // How the lifted point moves per pixel the aim moves, across and down.
+      lifted(aim.x + 1, aim.y, dx)
+      lifted(aim.x, aim.y + 1, dy)
+      const a = dx.x - at.x
+      const b = dy.x - at.x
+      const c = dx.y - at.y
+      const d = dy.y - at.y
+      const det = a * d - b * c
+      if (Math.abs(det) > 1e-12 && Number.isFinite(det)) {
+        aim.x += (d * ex - b * ey) / det
+        aim.y += (a * ey - c * ex) / det
+      } else {
+        aim.x += ex
+        aim.y += ey
+      }
+    }
+    return this.projection.toWorld(aim, view, out)
+  }
+
+  private dispatchClick(button: string): void {
+    const entries = this.clicks.get(button)?.entries
+    if (!entries) return
+    for (const entity of this.entitiesAt()) {
+      const fns = [...entries].filter(({ target }) => (typeof target === 'string' ? entity.has(target) : target === entity))
+      if (fns.length === 0) continue
+      for (const { fn } of fns) fn(entity)
+      return
+    }
+  }
+
   /** Calls `fn` with the new size in CSS pixels whenever the canvas changes size. Returns a function that stops it. */
   onResize(fn: (width: number, height: number) => void): () => void {
     this.resizeListeners.add(fn)
@@ -257,15 +403,7 @@ export class Game {
       if (!entity.fixed && this.projection.visible && !this.projection.visible(world, view)) return
       items.push({ entity, world, depth: entity.fixed ? 0 : this.projection.depth(world, view) })
     })
-    items.sort(
-      (a, b) =>
-        Number(a.entity.fixed) - Number(b.entity.fixed) ||
-        a.entity.layer - b.entity.layer ||
-        a.depth - b.depth ||
-        // Equal depth (say, things stacked on one tile): the higher one draws in front.
-        a.world.z - b.world.z ||
-        a.entity.id - b.entity.id,
-    )
+    items.sort(drawOrder)
     this.renderer.begin(this.background)
     const regions = new Map<Entity, ClipRegion | null>()
     const clips: ClipRegion[] = []
