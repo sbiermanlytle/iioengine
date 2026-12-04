@@ -5,8 +5,8 @@ import type { ColorLike } from '../math/colorMath.js'
 import { Vec2, Vec3, type XY } from '../math/vec.js'
 import type { Projection } from '../projection/projection.js'
 import { CanvasRenderer } from '../render/canvasRenderer.js'
-import type { DrawParams, Renderer } from '../render/renderer.js'
-import { frameAt, type Shape } from '../sprite.js'
+import type { Affine, ClipRegion, DrawParams, Renderer } from '../render/renderer.js'
+import { frameAt, isGradient, type Gradient, type ImageStyle, type Paint, type Shape } from '../sprite.js'
 import { Camera, type CameraView } from './camera.js'
 import type { Entity, EntityOptions } from './entity.js'
 import { Loop } from './loop.js'
@@ -38,21 +38,47 @@ interface DrawItem {
 
 const CIRCLE_SEGMENTS = 24
 
-/** Each shape's points mirrored top to bottom, made once per shape. */
+/** Points around an ellipse with radii `rx` and `ry`, for drawing it flat on the ground. */
+function ellipsePoints(rx: number, ry: number): (readonly [number, number])[] {
+  return Array.from({ length: CIRCLE_SEGMENTS }, (_, i) => {
+    const a = (i / CIRCLE_SEGMENTS) * Math.PI * 2
+    return [Math.cos(a) * rx, Math.sin(a) * ry] as const
+  })
+}
+
+/** Each shape mirrored top to bottom, made once per shape. */
 const flipped = new WeakMap<Shape, Shape>()
+
+function mirrorGradient(g: Gradient): Gradient {
+  return g.kind === 'linear'
+    ? { ...g, from: [g.from[0], -g.from[1]], to: [g.to[0], -g.to[1]] }
+    : { ...g, center: [g.center[0], -g.center[1]], inner: [g.inner[0], -g.inner[1]] }
+}
+
+function mirrorPaint(paint: Paint): Paint {
+  return isGradient(paint) ? mirrorGradient(paint) : paint
+}
+
+const hasGradient = (paint: Paint | undefined): boolean => paint !== undefined && isGradient(paint)
 
 /**
  * Renderers take shape points y-down, as screen pixels are, so a y-up view mirrors `poly` and
- * `line` points before drawing. Rectangles, circles and text look the same either way.
+ * `line` points, and gradients, before drawing. Rectangles, circles, ellipses and text are the
+ * same shape either way.
  */
 function flipY(shape: Shape): Shape {
-  if (shape.kind !== 'poly' && shape.kind !== 'line') return shape
+  const outline = shape.kind === 'text' ? undefined : shape.outline
+  if (shape.kind !== 'poly' && shape.kind !== 'line' && !hasGradient(shape.color) && !hasGradient(outline)) return shape
   let out = flipped.get(shape)
   if (!out) {
     out =
       shape.kind === 'poly'
         ? { ...shape, points: shape.points.map(([x, y]) => [x, -y] as const) }
-        : { ...shape, from: [shape.from[0], -shape.from[1]], to: [shape.to[0], -shape.to[1]] }
+        : shape.kind === 'line'
+          ? { ...shape, from: [shape.from[0], -shape.from[1]], to: [shape.to[0], -shape.to[1]] }
+          : { ...shape }
+    if (hasGradient(shape.color)) out = { ...out, color: mirrorPaint(shape.color!) } as Shape
+    if (outline !== undefined && hasGradient(outline)) out = { ...out, outline: mirrorPaint(outline) } as Shape
     flipped.set(shape, out)
   }
   return out
@@ -235,13 +261,28 @@ export class Game {
         a.entity.id - b.entity.id,
     )
     this.renderer.begin(this.background)
-    for (const item of items) this.draw(item, view, alpha)
+    const regions = new Map<Entity, ClipRegion | null>()
+    const clips: ClipRegion[] = []
+    for (const item of items) {
+      clips.length = 0
+      for (let a = item.entity.parent; a; a = a.parent) {
+        if (!a.clip) continue
+        let region = regions.get(a)
+        if (region === undefined) {
+          region = this.clipRegion(a, alpha, view)
+          regions.set(a, region)
+        }
+        if (region) clips.push(region)
+      }
+      for (let i = clips.length - 1; i >= 0; i--) this.renderer.pushClip(clips[i]!)
+      this.draw(item, view, alpha)
+      for (let i = 0; i < clips.length; i++) this.renderer.popClip()
+    }
     this.renderer.end()
   }
 
-  private draw({ entity, world }: DrawItem, view: CameraView, alpha: number): void {
-    const sprite = entity.sprite
-    if (!sprite || entity.alpha <= 0) return
+  /** Where an entity is drawn on screen, and how big. */
+  private place(entity: Entity, world: Vec3, view: CameraView, alpha: number) {
     const rotation = entity.drawRotation(alpha)
     const screen = entity.fixed ? new Vec2(world.x, world.y) : this.projection.toScreen(world, view)
     const scale = (entity.fixed ? 1 : this.projection.pixelsPerUnit(view, world)) * entity.scale
@@ -252,23 +293,65 @@ export class Game {
     const yUp = !entity.fixed && this.projection.yUp === true
     const screenRotation = yUp ? -rotation : rotation
     const p: DrawParams = { x: screen.x, y: screen.y, scale, rotation: screenRotation, alpha: entity.alpha, anchor }
+    return { p, rotation, zoom, yUp }
+  }
+
+  /** The outline an entity with `clip` set draws its descendants inside, or null if it has none. */
+  private clipRegion(entity: Entity, alpha: number, view: CameraView): ClipRegion | null {
+    const sprite = entity.sprite
+    if (!sprite || sprite.kind === 'text') return null
+    const world = entity.drawPos(alpha)
+    const { p, rotation, zoom, yUp } = this.place(entity, world, view, alpha)
+    if (sprite.kind === 'image' || sprite.kind === 'animation') {
+      if (p.scale === 0) return null
+      const frame = sprite.kind === 'image' ? sprite.frame : frameAt(sprite, entity.animTime)
+      const w = sprite.size ? sprite.size[0] : (frame.w * zoom) / p.scale
+      const h = sprite.size ? sprite.size[1] : (frame.h * zoom) / p.scale
+      return { shape: { kind: 'rect', size: [w, h] }, p }
+    }
+    if (sprite.flat && !entity.fixed) {
+      if (sprite.kind === 'line') return null
+      return { points: this.flatPoints(sprite, entity, world, rotation, view).points }
+    }
+    return { shape: yUp ? flipY(sprite) : sprite, p }
+  }
+
+  private draw({ entity, world }: DrawItem, view: CameraView, alpha: number): void {
+    const sprite = entity.sprite
+    if (!sprite || entity.alpha <= 0) return
+    const { p, rotation, zoom, yUp } = this.place(entity, world, view, alpha)
 
     if (sprite.kind === 'image' || sprite.kind === 'animation') {
       const frame = sprite.kind === 'image' ? sprite.frame : frameAt(sprite, entity.animTime)
-      const w = sprite.size ? sprite.size[0] * scale : frame.w * zoom
-      const h = sprite.size ? sprite.size[1] * scale : frame.h * zoom
-      this.renderer.drawFrame(frame, w, h, p)
+      const w = sprite.size ? sprite.size[0] * p.scale : frame.w * zoom
+      const h = sprite.size ? sprite.size[1] * p.scale : frame.h * zoom
+      // The renderer takes the corner radius in screen pixels.
+      const style: ImageStyle =
+        sprite.cornerRadius === undefined
+          ? sprite
+          : { ...sprite, cornerRadius: sprite.cornerRadius * (sprite.size ? p.scale : zoom) }
+      this.renderer.drawFrame(frame, w, h, p, style)
       return
     }
     if (sprite.kind !== 'text' && sprite.flat && !entity.fixed) {
-      this.drawFlat(sprite, entity, world, rotation, view)
+      const { points, closed, local } = this.flatPoints(sprite, entity, world, rotation, view)
+      this.renderer.drawPath(points, closed, sprite, entity.alpha, local)
       return
     }
     this.renderer.drawShape(yUp ? flipY(sprite) : sprite, p)
   }
 
-  /** Projects each point of a flat shape onto the ground so it takes the view's perspective. */
-  private drawFlat(shape: Exclude<Shape, { kind: 'text' }>, entity: Entity, world: Vec3, rotation: number, view: CameraView): void {
+  /**
+   * Projects each point of a flat shape onto the ground so it takes the view's perspective.
+   * `local` maps the shape's own units to the screen at the entity's position, for gradients.
+   */
+  private flatPoints(
+    shape: Exclude<Shape, { kind: 'text' }>,
+    entity: Entity,
+    world: Vec3,
+    rotation: number,
+    view: CameraView,
+  ): { points: Vec2[]; closed: boolean; local: Affine } {
     let local: (readonly [number, number])[]
     let closed = true
     switch (shape.kind) {
@@ -283,10 +366,10 @@ export class Game {
         break
       }
       case 'circle':
-        local = Array.from({ length: CIRCLE_SEGMENTS }, (_, i) => {
-          const a = (i / CIRCLE_SEGMENTS) * Math.PI * 2
-          return [Math.cos(a) * shape.radius, Math.sin(a) * shape.radius] as const
-        })
+        local = ellipsePoints(shape.radius, shape.radius)
+        break
+      case 'ellipse':
+        local = ellipsePoints(shape.radius[0], shape.radius[1])
         break
       case 'poly':
         local = [...shape.points]
@@ -300,11 +383,15 @@ export class Game {
     const s = Math.sin(rotation)
     const k = entity.scale
     const point = new Vec3()
-    const points = local.map(([x, y]) => {
+    const project = (x: number, y: number): Vec2 => {
       point.set(world.x + (x * c - y * s) * k, world.y + (x * s + y * c) * k, world.z)
       return this.projection.toScreen(point, view)
-    })
-    this.renderer.drawPath(points, closed, shape, entity.alpha)
+    }
+    const points = local.map(([x, y]) => project(x, y))
+    const o = project(0, 0)
+    const ex = project(1, 0)
+    const ey = project(0, 1)
+    return { points, closed, local: [ex.x - o.x, ex.y - o.y, ey.x - o.x, ey.y - o.y, o.x, o.y] }
   }
 
   private resize(): void {

@@ -1,12 +1,20 @@
 import { css, type ColorLike } from '../math/colorMath.js'
 import type { XY } from '../math/vec.js'
-import type { Frame, Shape, ShapeStyle } from '../sprite.js'
-import type { DrawParams, Renderer } from './renderer.js'
+import { isGradient, type Frame, type Gradient, type ImageStyle, type Paint, type Shadow, type Shape, type ShapeStyle } from '../sprite.js'
+import type { Affine, ClipRegion, DrawParams, Renderer } from './renderer.js'
 
 export interface CanvasRendererOptions {
   /** Turns off image smoothing so pixel art stays sharp. */
   readonly pixelArt?: boolean
 }
+
+const IDENTITY: Affine = [1, 0, 0, 1, 0, 0]
+
+/**
+ * How far (in canvas pixels) a shape is moved off the canvas so that only its shadow, offset back
+ * by the same amount, is drawn.
+ */
+const SHADOW_THROW = 100_000
 
 /** Draws with the Canvas 2D API. */
 export class CanvasRenderer implements Renderer {
@@ -44,13 +52,30 @@ export class CanvasRenderer implements Renderer {
     }
   }
 
-  drawFrame(frame: Frame, width: number, height: number, p: DrawParams): void {
+  /** `style.cornerRadius` is in screen pixels here. */
+  drawFrame(frame: Frame, width: number, height: number, p: DrawParams, style: ImageStyle = {}): void {
     const ctx = this.ctx
     ctx.save()
     ctx.globalAlpha = p.alpha
     ctx.translate(p.x, p.y)
     if (p.rotation) ctx.rotate(p.rotation)
-    ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, -p.anchor[0] * width, -p.anchor[1] * height, width, height)
+    if (style.smooth !== undefined) ctx.imageSmoothingEnabled = style.smooth
+    // Work from the centre of the image, so flipping mirrors it in place.
+    ctx.translate((0.5 - p.anchor[0]) * width, (0.5 - p.anchor[1]) * height)
+    const x = -width / 2
+    const y = -height / 2
+    const radius = Math.min(style.cornerRadius ?? 0, Math.abs(width) / 2, Math.abs(height) / 2)
+    if (radius > 0) {
+      // A clip would cut the image's shadow off, so the rounded rectangle casts it instead.
+      if (style.shadow) this.castShadow(style.shadow, p.rotation, () => roundedRect(ctx, x, y, width, height, radius))
+      ctx.beginPath()
+      roundedRect(ctx, x, y, width, height, radius)
+      ctx.clip()
+    } else if (style.shadow) {
+      this.applyShadow(style.shadow)
+    }
+    if (style.flipX || style.flipY) ctx.scale(style.flipX ? -1 : 1, style.flipY ? -1 : 1)
+    ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, x, y, width, height)
     ctx.restore()
   }
 
@@ -60,28 +85,90 @@ export class CanvasRenderer implements Renderer {
     ctx.globalAlpha = p.alpha
     ctx.translate(p.x, p.y)
     if (p.rotation) ctx.rotate(p.rotation)
+    if (shape.shadow) this.applyShadow(shape.shadow)
     if (shape.kind === 'text') {
       ctx.font = `${shape.size * p.scale}px ${shape.font}`
       ctx.textAlign = shape.align
       ctx.textBaseline = 'middle'
-      ctx.fillStyle = css(shape.color)
+      ctx.fillStyle = this.paintStyle(shape.color, [p.scale, 0, 0, p.scale, 0, 0])
       ctx.fillText(shape.text, 0, 0)
       ctx.restore()
       return
     }
     ctx.beginPath()
+    const local = this.trace(shape, p)
+    this.paint(shape, shape.kind !== 'line', local)
+    ctx.restore()
+  }
+
+  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number, local: Affine = IDENTITY): void {
+    if (points.length === 0) return
+    const ctx = this.ctx
+    ctx.save()
+    ctx.globalAlpha = alpha
+    if (style.shadow) this.applyShadow(style.shadow)
+    ctx.beginPath()
+    points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)))
+    if (closed) ctx.closePath()
+    this.paint(style, closed, local)
+    ctx.restore()
+  }
+
+  pushClip(region: ClipRegion): void {
+    const ctx = this.ctx
+    ctx.save()
+    ctx.beginPath()
+    if ('points' in region) {
+      region.points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)))
+      ctx.closePath()
+    } else {
+      // Text has no outline to clip to.
+      if (region.shape.kind === 'text') return
+      ctx.translate(region.p.x, region.p.y)
+      if (region.p.rotation) ctx.rotate(region.p.rotation)
+      this.trace(region.shape, region.p)
+    }
+    ctx.clip()
+    // The clip keeps the path as it was placed; later drawing starts from the base transform.
+    ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0)
+  }
+
+  popClip(): void {
+    this.ctx.restore()
+  }
+
+  end(): void {}
+
+  destroy(): void {}
+
+  /**
+   * Adds a shape's outline to the current path, around the origin as `p.anchor` places it, and
+   * returns the transform from the shape's own units (where its gradients are) to the canvas's.
+   */
+  private trace(shape: Exclude<Shape, { kind: 'text' }>, p: DrawParams): Affine {
+    const ctx = this.ctx
     const s = p.scale
     switch (shape.kind) {
       case 'rect': {
         const w = shape.size[0] * s
         const h = shape.size[1] * s
         ctx.rect(-p.anchor[0] * w, -p.anchor[1] * h, w, h)
-        break
+        return [s, 0, 0, s, (0.5 - p.anchor[0]) * w, (0.5 - p.anchor[1]) * h]
       }
       case 'circle': {
         const r = shape.radius * s
-        ctx.arc((0.5 - p.anchor[0]) * 2 * r, (0.5 - p.anchor[1]) * 2 * r, r, 0, Math.PI * 2)
-        break
+        const cx = (0.5 - p.anchor[0]) * 2 * r
+        const cy = (0.5 - p.anchor[1]) * 2 * r
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        return [s, 0, 0, s, cx, cy]
+      }
+      case 'ellipse': {
+        const rx = Math.abs(shape.radius[0] * s)
+        const ry = Math.abs(shape.radius[1] * s)
+        const cx = (0.5 - p.anchor[0]) * 2 * rx
+        const cy = (0.5 - p.anchor[1]) * 2 * ry
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+        return [s, 0, 0, s, cx, cy]
       }
       case 'poly': {
         const [ox, oy] = anchorOffset(shape.points, p.anchor)
@@ -89,47 +176,135 @@ export class CanvasRenderer implements Renderer {
           i === 0 ? ctx.moveTo((x - ox) * s, (y - oy) * s) : ctx.lineTo((x - ox) * s, (y - oy) * s),
         )
         ctx.closePath()
-        break
+        return [s, 0, 0, s, -ox * s, -oy * s]
       }
       case 'line': {
         const [ox, oy] = anchorOffset([shape.from, shape.to], p.anchor)
         ctx.moveTo((shape.from[0] - ox) * s, (shape.from[1] - oy) * s)
         ctx.lineTo((shape.to[0] - ox) * s, (shape.to[1] - oy) * s)
-        break
+        return [s, 0, 0, s, -ox * s, -oy * s]
       }
     }
-    this.paint(shape, shape.kind !== 'line')
-    ctx.restore()
   }
 
-  drawPath(points: readonly XY[], closed: boolean, style: ShapeStyle, alpha: number): void {
-    if (points.length === 0) return
+  private paint(style: ShapeStyle, fillable: boolean, local: Affine): void {
     const ctx = this.ctx
-    ctx.save()
-    ctx.globalAlpha = alpha
-    ctx.beginPath()
-    points.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)))
-    if (closed) ctx.closePath()
-    this.paint(style, closed)
-    ctx.restore()
-  }
-
-  end(): void {}
-
-  destroy(): void {}
-
-  private paint(style: ShapeStyle, fillable: boolean): void {
-    const ctx = this.ctx
-    if (fillable && style.color !== undefined) {
-      ctx.fillStyle = css(style.color)
-      ctx.fill()
-    }
+    if (fillable && style.color !== undefined) this.fill(style.color, local)
     if (style.outline !== undefined) {
-      ctx.strokeStyle = css(style.outline)
+      ctx.strokeStyle = this.paintStyle(style.outline, local)
       ctx.lineWidth = style.lineWidth ?? 1
+      if (style.dash) ctx.setLineDash(style.dash as number[])
+      if (style.dashOffset) ctx.lineDashOffset = style.dashOffset
+      if (style.lineCap) ctx.lineCap = style.lineCap
+      if (style.lineJoin) ctx.lineJoin = style.lineJoin
       ctx.stroke()
     }
   }
+
+  private fill(paint: Paint, local: Affine): void {
+    const ctx = this.ctx
+    // A circle squashed by the ground projection (an ellipse) cannot be a canvas radial
+    // gradient, so fill under the shape's own transform. The path is already placed, so the
+    // transform moves only the gradient.
+    if (isGradient(paint) && paint.kind === 'radial' && !isSimilarity(local)) {
+      if (Math.abs(local[0] * local[3] - local[1] * local[2]) < 1e-12) return
+      ctx.save()
+      ctx.transform(...local)
+      ctx.fillStyle = this.gradient(paint, IDENTITY)
+      ctx.fill()
+      ctx.restore()
+      return
+    }
+    ctx.fillStyle = this.paintStyle(paint, local)
+    ctx.fill()
+  }
+
+  private paintStyle(paint: Paint, local: Affine): string | CanvasGradient {
+    return isGradient(paint) ? this.gradient(paint, local) : css(paint)
+  }
+
+  /**
+   * A canvas gradient for `g` with its points mapped by `m`. A linear gradient maps exactly under
+   * any transform. A radial one maps exactly under turns and even scaling; under uneven scaling
+   * its circles keep their area.
+   */
+  private gradient(g: Gradient, m: Affine): CanvasGradient {
+    const ctx = this.ctx
+    const [a, b, c, d] = m
+    let out: CanvasGradient
+    if (g.kind === 'linear' && isSimilarity(m)) {
+      out = ctx.createLinearGradient(...apply(m, g.from), ...apply(m, g.to))
+    } else if (g.kind === 'linear') {
+      const [fx, fy] = apply(m, g.from)
+      const dx = g.to[0] - g.from[0]
+      const dy = g.to[1] - g.from[1]
+      const det = a * d - b * c
+      const len2 = dx * dx + dy * dy
+      // Under uneven scaling or skew the gradient's lines stop being square to from→to, so it
+      // runs along their transformed normal instead: (m⁻¹)ᵀ applied to the direction, over its squared length.
+      const gx = (d * dx - b * dy) / det / len2
+      const gy = (-c * dx + a * dy) / det / len2
+      const g2 = gx * gx + gy * gy
+      out = len2 > 0 && det !== 0 && g2 > 0 ? ctx.createLinearGradient(fx, fy, fx + gx / g2, fy + gy / g2) : ctx.createLinearGradient(fx, fy, fx, fy)
+    } else {
+      const k = Math.sqrt(Math.abs(a * d - b * c))
+      const [ix, iy] = apply(m, g.inner)
+      const [cx, cy] = apply(m, g.center)
+      out = ctx.createRadialGradient(ix, iy, Math.max(0, g.innerRadius * k), cx, cy, Math.max(0, g.radius * k))
+    }
+    for (const [offset, color] of g.stops) out.addColorStop(Math.min(1, Math.max(0, offset)), css(color))
+    return out
+  }
+
+  /** Canvas shadows ignore the transform, so they are scaled to CSS pixels here. */
+  private applyShadow(shadow: Shadow, throwX = 0, throwY = 0): void {
+    const ctx = this.ctx
+    const r = this.pixelRatio
+    ctx.shadowColor = css(shadow.color)
+    ctx.shadowBlur = (shadow.blur ?? 0) * r
+    ctx.shadowOffsetX = (shadow.offset?.[0] ?? 0) * r + throwX
+    ctx.shadowOffsetY = (shadow.offset?.[1] ?? 0) * r + throwY
+  }
+
+  /**
+   * Draws only the shadow of the path `trace` makes: the path is filled far off the canvas and
+   * its shadow is offset back. `rotation` is the turn applied since the base transform.
+   */
+  private castShadow(shadow: Shadow, rotation: number, trace: () => void): void {
+    const ctx = this.ctx
+    const r = this.pixelRatio
+    ctx.save()
+    // Move SHADOW_THROW canvas pixels to the right, undoing the rotation and pixel ratio.
+    const local = SHADOW_THROW / r
+    ctx.translate(local * Math.cos(rotation), -local * Math.sin(rotation))
+    this.applyShadow(shadow, -SHADOW_THROW, 0)
+    ctx.fillStyle = 'black'
+    ctx.beginPath()
+    trace()
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
+function apply(m: Affine, [x, y]: readonly [number, number]): [number, number] {
+  return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
+}
+
+/** True when `m` only turns, scales evenly and moves (and perhaps mirrors), so circles stay circles. */
+function isSimilarity(m: Affine): boolean {
+  const [a, b, c, d] = m
+  const eps = 1e-9 * Math.max(1, Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d))
+  return (Math.abs(a - d) < eps && Math.abs(b + c) < eps) || (Math.abs(a + d) < eps && Math.abs(b - c) < eps)
+}
+
+/** Adds a rectangle with corners rounded to `r` to the current path. */
+function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
 }
 
 /** The point of the points' bounding box that `anchor` picks, which is drawn at the entity's position. */

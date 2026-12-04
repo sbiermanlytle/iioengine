@@ -38,6 +38,7 @@ export type {
 } from './behaviors.js'
 
 export { image, animation, sheet, frameAt, rect, circle, poly, line, text } from './sprite.js'
+export { ellipse, linearGradient, radialGradient, isGradient } from './sprite.js'
 export type {
   Sprite,
   ImageSprite,
@@ -55,6 +56,16 @@ export type {
   AnimationOptions,
   SheetOptions,
   TextOptions,
+  EllipseShape,
+  ImageStyle,
+  Shadow,
+  Paint,
+  Gradient,
+  LinearGradient,
+  RadialGradient,
+  RadialGradientOptions,
+  GradientStop,
+  StopsInput,
 } from './sprite.js'
 
 export { tilemap, cellAt, type TilemapOptions, type TileDef } from './tilemap.js'
@@ -67,7 +78,7 @@ export { Input, keyName, type Pointer, type InputEvent } from './input/input.js'
 export { Assets, Sound, type AssetSource, type AssetOf, type JsonSheetSource, type GridSheetSource, type LoadOptions } from './assets/assets.js'
 
 export { CanvasRenderer, type CanvasRendererOptions } from './render/canvasRenderer.js'
-export type { Renderer, DrawParams } from './render/renderer.js'
+export type { Renderer, DrawParams, Affine, ClipRegion } from './render/renderer.js'
 
 export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XYZ } from './math/vec.js'
 export { Color, css, type ColorLike } from './math/colorMath.js'
