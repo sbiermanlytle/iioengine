@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { acceleration, bounds, Camera, Entity, fade, frameAt, linear, Loop, Scene, spin, tilemap, tween, velocity, type Frame } from '../src'
+import {
+  acceleration,
+  bounds,
+  Camera,
+  cellAt,
+  Entity,
+  fade,
+  frameAt,
+  linear,
+  Loop,
+  Scene,
+  shrink,
+  spin,
+  tilemap,
+  tween,
+  velocity,
+  type Frame,
+} from '../src'
 
 const dt = 1 / 60
 
@@ -192,6 +209,85 @@ describe('Camera', () => {
   })
 })
 
+describe('fade and shrink with onDone', () => {
+  it('hand the entity to onDone instead of removing it, and end only the behaviour', () => {
+    const scene = new Scene()
+    const done: string[] = []
+    const e = scene.add({
+      behaviors: [
+        fade(0.5, (x) => {
+          done.push('fade')
+          x.alpha = 1
+        }),
+        shrink(0.25, () => done.push('shrink')),
+      ],
+    })
+    run(scene, 1)
+    expect(done).toEqual(['shrink', 'fade'])
+    expect(e.removed).toBe(false)
+    expect(e.alpha).toBe(1)
+    expect(e.scale).toBe(0)
+    expect(e.behaviors).toEqual([])
+  })
+
+  it('can start again from onDone', () => {
+    const scene = new Scene()
+    let rounds = 0
+    const again = (x: Entity) => {
+      rounds++
+      x.scale = 1
+      x.addBehavior(shrink(0.25, again))
+    }
+    scene.add({ behaviors: [shrink(0.25, again)] })
+    run(scene, 1.1)
+    expect(rounds).toBe(4)
+  })
+})
+
+describe('timers', () => {
+  it('runs every so many seconds of game time, and stops when cancelled', () => {
+    const scene = new Scene()
+    let ticks = 0
+    const timer = scene.every(0.1, () => ticks++)
+    run(scene, 1)
+    expect(ticks).toBe(10)
+    timer.cancel()
+    run(scene, 1)
+    expect(ticks).toBe(10)
+    expect(timer.cancelled).toBe(true)
+  })
+
+  it('takes a new interval from the next run', () => {
+    const scene = new Scene()
+    const at: number[] = []
+    const timer = scene.every(0.5, () => {
+      at.push(Math.round((scene.time + dt) * 100) / 100)
+      timer.seconds = 0.25
+    })
+    run(scene, 1.05)
+    expect(at).toEqual([0.5, 0.75, 1])
+  })
+
+  it('runs as many times as fell due in one long update, in order', () => {
+    const scene = new Scene()
+    const log: string[] = []
+    scene.every(0.1, () => log.push('a'))
+    scene.after(0.25, () => log.push('b'))
+    scene.step(0.35)
+    expect(log).toEqual(['a', 'a', 'b', 'a'])
+    scene.step(1)
+    expect(log.filter((x) => x === 'b')).toHaveLength(1)
+  })
+
+  it('rejects an interval that is not more than 0', () => {
+    const scene = new Scene()
+    for (const s of [0, -1, Number.NaN, Infinity]) expect(() => scene.every(s, () => {})).toThrow(/seconds/)
+    expect(() => {
+      scene.every(1, () => {}).seconds = 0
+    }).toThrow(/seconds/)
+  })
+})
+
 describe('tilemap', () => {
   it('builds a child per tile, centred in its cell, with solid tiles collidable', () => {
     const map = tilemap({ rows: ['#.', '.#'], tiles: { '#': { solid: true }, '.': {} } })
@@ -204,6 +300,12 @@ describe('tilemap', () => {
     ])
     expect(solid[0]!.collider).toEqual({ box: [1, 1] })
     expect(scene.all()).toHaveLength(5)
+  })
+
+  it('finds the cell holding a world point', () => {
+    expect(cellAt({ x: 1.5, y: 0.2 })).toEqual([1, 0])
+    expect(cellAt({ x: -0.1, y: 2 })).toEqual([-1, 2])
+    expect(cellAt({ x: 25, y: 15 }, { x: 10, y: 10 }, 5)).toEqual([3, 1])
   })
 })
 

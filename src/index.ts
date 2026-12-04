@@ -7,7 +7,7 @@
 export const version = '2.0.0-alpha.0'
 
 export { start, Game, type GameOptions } from './core/game.js'
-export { Scene, type SceneOptions } from './core/scene.js'
+export { Scene, type SceneOptions, type Timer } from './core/scene.js'
 export { Entity, type EntityOptions, type Behavior, type BehaviorResult } from './core/entity.js'
 export { Camera, type CameraView, type CameraBounds, type FollowOptions } from './core/camera.js'
 export { Loop, type LoopOptions } from './core/loop.js'
@@ -44,7 +44,7 @@ export type {
   TextOptions,
 } from './sprite.js'
 
-export { tilemap, type TilemapOptions, type TileDef } from './tilemap.js'
+export { tilemap, cellAt, type TilemapOptions, type TileDef } from './tilemap.js'
 
 export { overlap, resolveCollider, boundsOf, type Collider, type Shape2D, type Bounds } from './collision/collider.js'
 export { SpatialHash } from './collision/spatialHash.js'

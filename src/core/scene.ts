@@ -1,6 +1,29 @@
 import { CollisionSystem, type CollideHandler, type CollideOptions } from '../collision/collisionSystem.js'
 import { Entity, type EntityOptions } from './entity.js'
 
+/** A callback that runs on game time. Returned by `every` and `after`. */
+export interface Timer {
+  /** Seconds between runs. Changing it moves the next run to that long after the last one. */
+  seconds: number
+  readonly cancelled: boolean
+  cancel(): void
+}
+
+interface TimerEntry extends Timer {
+  cancelled: boolean
+  due: number
+  readonly repeat: boolean
+  readonly fn: () => void
+}
+
+/** Allows for rounding when many small steps add up to a timer's interval. */
+const TIME_EPSILON = 1e-9
+
+function checkSeconds(seconds: number): number {
+  if (!(seconds > 0 && Number.isFinite(seconds))) throw new RangeError(`iio: seconds must be more than 0, got ${seconds}`)
+  return seconds
+}
+
 export interface SceneOptions {
   /** Size of the collision grid's cells in world units. Roughly the size of a typical entity or larger. */
   readonly cellSize?: number
@@ -17,6 +40,7 @@ export class Scene {
   time = 0
   private removals: Entity[] = []
   private readonly listeners = new Set<(dt: number) => void>()
+  private timers: TimerEntry[] = []
 
   constructor(options: SceneOptions = {}) {
     this.collisions = new CollisionSystem(options.cellSize)
@@ -71,11 +95,25 @@ export class Scene {
     return () => this.listeners.delete(fn)
   }
 
-  /** Advances the game by `dt` seconds: listeners, entity updates, collisions, then removals. */
+  /**
+   * Calls `fn` every `seconds` of game time, starting `seconds` from now. A long update runs it as
+   * many times as it fell due. Change the returned timer's `seconds` to speed it up or slow it down.
+   */
+  every(seconds: number, fn: () => void): Timer {
+    return this.addTimer(seconds, fn, true)
+  }
+
+  /** Calls `fn` once, `seconds` of game time from now. */
+  after(seconds: number, fn: () => void): Timer {
+    return this.addTimer(seconds, fn, false)
+  }
+
+  /** Advances the game by `dt` seconds: listeners, timers, entity updates, collisions, then removals. */
   step(dt: number): void {
     const list = this.all()
     for (const e of list) e.savePrev()
     for (const fn of [...this.listeners]) fn(dt)
+    this.runTimers(this.time + dt)
     for (const e of list) if (!e.removed) e.update(dt)
     this.collisions.run(this.all())
     this.flush()
@@ -86,6 +124,43 @@ export class Scene {
   clear(): void {
     for (const e of this.entities) e.remove()
     this.flush()
+  }
+
+  private addTimer(seconds: number, fn: () => void, repeat: boolean): Timer {
+    let interval = checkSeconds(seconds)
+    const scene = this
+    const timer: TimerEntry = {
+      due: this.time + interval,
+      repeat,
+      fn,
+      cancelled: false,
+      get seconds() {
+        return interval
+      },
+      set seconds(value: number) {
+        // Counted from the last run (or from when the timer was made).
+        timer.due += checkSeconds(value) - interval
+        interval = value
+      },
+      cancel() {
+        timer.cancelled = true
+        scene.timers = scene.timers.filter((t) => t !== timer)
+      },
+    }
+    this.timers.push(timer)
+    return timer
+  }
+
+  /** Runs every timer due by `now`, in the order they fall due. */
+  private runTimers(now: number): void {
+    for (;;) {
+      let next: TimerEntry | null = null
+      for (const t of this.timers) if (t.due <= now + TIME_EPSILON && (!next || t.due < next.due)) next = t
+      if (!next) return
+      if (next.repeat) next.due += next.seconds
+      else next.cancel()
+      next.fn()
+    }
   }
 
   /** @internal */

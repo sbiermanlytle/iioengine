@@ -158,8 +158,8 @@ Built in:
 | `iio.velocity(v)` | `vel` | Units per second |
 | `iio.acceleration(a)` | `acc` | |
 | `iio.spin(radiansPerSecond)` | `rVel` | |
-| `iio.fade(seconds)` | `fade` | Removes the entity at alpha 0 |
-| `iio.shrink(seconds)` | `shrink` | |
+| `iio.fade(seconds, onDone?)` | `fade` | Removes the entity at alpha 0, or calls `onDone` instead |
+| `iio.shrink(seconds, onDone?)` | `shrink` | Same, at scale 0 |
 | `iio.bounds(rect, onExit)` | `bounds` | |
 | `iio.platformer({ speed, jump })` | — | Gravity, ground check, jumping; side-scroller |
 | `iio.carHandling({ accel, grip })` | — | Speed, steering, off-road slowdown; racer |
@@ -249,11 +249,25 @@ game.input.isDown('left')
 game.input.on('press', 'jump', fn)
 game.input.map({ jump: ['space', 'w', 'pad:a'], left: ['a', 'arrowleft', 'pad:left'] })
 game.input.pointer.world        // pointer position in world coordinates, via the projection
+game.input.on('press', 'pointer:right', fn)   // also 'pointer:middle'
 ```
 
 Pointer events (mouse, touch and pen together), keyboard by `KeyboardEvent.key`, and gamepads. Input
 listeners are attached to the game's canvas, so keys reach a game while its canvas has focus, and are
-removed by `destroy()`.
+removed by `destroy()`. Once `pointer:right` is mapped or listened for, right clicks on the game do
+not open the browser's context menu.
+
+### Timers
+
+```ts
+const tick = game.every(0.2, step)   // on game time, so it pauses with the game
+tick.seconds = 0.1                   // speed up: the next run comes 0.1 s after the last
+game.after(3, () => game.add(boss))
+tick.cancel()
+```
+
+`Scene` owns timers, so they run in tests without a browser. A long update runs a timer as many times
+as it fell due, in order.
 
 ## The four views
 
