@@ -279,6 +279,19 @@ describe('timers', () => {
     expect(log.filter((x) => x === 'b')).toHaveLength(1)
   })
 
+  it('times a timer made inside another from when that one ran', () => {
+    const scene = new Scene()
+    const log: string[] = []
+    scene.after(0.5, () => {
+      log.push('first')
+      scene.after(0.75, () => log.push('second'))
+    })
+    scene.step(1)
+    expect(log).toEqual(['first'])
+    scene.step(0.25)
+    expect(log).toEqual(['first', 'second'])
+  })
+
   it('rejects an interval that is not more than 0', () => {
     const scene = new Scene()
     for (const s of [0, -1, Number.NaN, Infinity]) expect(() => scene.every(s, () => {})).toThrow(/seconds/)

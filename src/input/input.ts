@@ -80,6 +80,8 @@ export class Input {
   private readonly down = new Set<string>()
   /** The pointer holding `pointer.down`, or null. Mouse, pen and touch each have a primary pointer. */
   private pressedBy: number | null = null
+  /** The pointer whose right or middle button is down, or null. */
+  private extraBy: number | null = null
   private padDown = new Set<string>()
   private readonly pressed = new Set<string>()
   private readonly released = new Set<string>()
@@ -116,6 +118,7 @@ export class Input {
       this.keyCodes.clear()
       this.pointer.down = false
       this.pressedBy = null
+      this.extraBy = null
       for (const k of [...this.down]) this.release(k)
     }
     this.listen(element, 'blur', releaseAll)
@@ -132,6 +135,7 @@ export class Input {
     // A cancelled pointer reports no button, so cancelling the pointer that pressed ends the press.
     this.listen(element, 'pointercancel', (e) => {
       if (e.pointerId === this.pressedBy) this.pointerUp()
+      if (e.pointerId === this.extraBy) this.releaseExtraButtons()
     })
     element.style.touchAction = 'none'
   }
@@ -236,10 +240,18 @@ export class Input {
       const pressedNow = held && e.button === button && (e.type === 'pointerdown' || e.type === 'pointermove')
       if (pressedNow && !this.down.has(name)) {
         this.press(name)
+        this.extraBy = e.pointerId
         // So the release still arrives if the mouse leaves the game before the button comes up.
         this.element.setPointerCapture?.(e.pointerId)
       } else if (!held && this.down.has(name)) this.release(name)
     }
+    if (!EXTRA_BUTTONS.some(({ name }) => this.down.has(name))) this.extraBy = null
+  }
+
+  /** A cancelled pointer reports no buttons, so cancelling it releases whatever it held. */
+  private releaseExtraButtons(): void {
+    for (const { name } of EXTRA_BUTTONS) this.release(name)
+    this.extraBy = null
   }
 
   private wantsRightClick(): boolean {

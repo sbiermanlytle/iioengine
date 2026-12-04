@@ -275,6 +275,21 @@ describe('Input mouse buttons', () => {
     input.destroy()
   })
 
+  it('releases a right or middle button when its pointer is cancelled', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointermove', { button: 1, buttons: 6 }))
+    el.dispatchEvent(pointer('pointercancel', { button: -1, buttons: 0 }))
+    expect(input.isDown('pointer:right')).toBe(false)
+    expect(input.isDown('pointer:middle')).toBe(false)
+    expect(input.wasReleased('pointer:right')).toBe(true)
+    // Another pointer's cancel leaves a held right button alone.
+    el.dispatchEvent(pointer('pointerdown', { button: 2, buttons: 2 }))
+    el.dispatchEvent(pointer('pointercancel', { pointerId: 7, buttons: 0 }))
+    expect(input.isDown('pointer:right')).toBe(true)
+    input.destroy()
+  })
+
   it('keeps the context menu until right clicks are used', () => {
     const { input, el } = newInput()
     const menu = () => {

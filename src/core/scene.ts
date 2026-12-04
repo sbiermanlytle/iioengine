@@ -41,6 +41,8 @@ export class Scene {
   private removals: Entity[] = []
   private readonly listeners = new Set<(dt: number) => void>()
   private timers: TimerEntry[] = []
+  /** While a timer runs, the moment it fell due: "now" for timers it makes. */
+  private firing: number | null = null
 
   constructor(options: SceneOptions = {}) {
     this.collisions = new CollisionSystem(options.cellSize)
@@ -130,7 +132,7 @@ export class Scene {
     let interval = checkSeconds(seconds)
     const scene = this
     const timer: TimerEntry = {
-      due: this.time + interval,
+      due: (this.firing ?? this.time) + interval,
       repeat,
       fn,
       cancelled: false,
@@ -159,7 +161,12 @@ export class Scene {
       if (!next) return
       if (next.repeat) next.due += next.seconds
       else next.cancel()
-      next.fn()
+      this.firing = next.due - (next.repeat ? next.seconds : 0)
+      try {
+        next.fn()
+      } finally {
+        this.firing = null
+      }
     }
   }
 
