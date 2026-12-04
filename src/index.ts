@@ -13,6 +13,7 @@ export { Camera, type CameraView, type CameraBounds, type FollowOptions } from '
 export { Loop, type LoopOptions } from './core/loop.js'
 
 export { topDown, sideScroller, isometric, threeQuarter } from './projection/projection.js'
+export { road, roadSurface, type RoadOptions, type RoadProjection, type RoadSection, type RoadSurfaceOptions } from './projection/road.js'
 export type {
   Projection,
   TopDownOptions,
@@ -23,8 +24,18 @@ export type {
   ThreeQuarterProjection,
 } from './projection/projection.js'
 
-export { velocity, acceleration, spin, fade, shrink, bounds, tween, platformer } from './behaviors.js'
-export type { BoundsArea, TweenProps, PlatformerControls, PlatformerOptions, PlatformerBehavior } from './behaviors.js'
+export { velocity, acceleration, spin, fade, shrink, bounds, tween, platformer, carHandling } from './behaviors.js'
+export type {
+  BoundsArea,
+  TweenProps,
+  PlatformerControls,
+  PlatformerOptions,
+  PlatformerBehavior,
+  CarControls,
+  CarRoad,
+  CarHandlingOptions,
+  CarHandlingBehavior,
+} from './behaviors.js'
 
 export { image, animation, sheet, frameAt, rect, circle, poly, line, text } from './sprite.js'
 export type {

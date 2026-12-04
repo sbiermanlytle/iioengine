@@ -19,15 +19,21 @@ export interface Projection {
   toScreen(p: XYZ, view: CameraView, out?: Vec2): Vec2
   /** Screen position to the world position on the ground (z = 0). */
   toWorld(s: XY, view: CameraView, out?: Vec3): Vec3
-  /** Sort key within a layer: higher draws in front. Ties are left to the caller (Game draws lower z first). */
-  depth(p: XYZ): number
+  /**
+   * Sort key within a layer: higher draws in front. Ties are left to the caller (Game draws lower z
+   * first). `view` is for projections whose order depends on the camera, such as `road`.
+   */
+  depth(p: XYZ, view?: CameraView): number
+  /** Whether something at `p` can be seen at all. Left out, everything is drawn. */
+  visible?(p: XYZ, view: CameraView): boolean
   /**
    * Screen pixels per world unit for things drawn upright: sprites and shapes that are not `flat`.
    * In top-down and side-scroller views every world unit has this length on screen. Isometric
    * foreshortens the ground, so there it is the length of one unit of height (z); ground lengths
-   * come out longer, and `flat` shapes are projected point by point instead.
+   * come out longer, and `flat` shapes are projected point by point instead. With perspective
+   * (`road`) it depends on how far away `p` is.
    */
-  pixelsPerUnit(view: CameraView): number
+  pixelsPerUnit(view: CameraView, p?: XYZ): number
 }
 
 /** The view's zoom, checked on every call since a view can be built by hand, not only by `Camera`. */

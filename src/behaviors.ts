@@ -122,6 +122,109 @@ export function tween(to: TweenProps, seconds: number, ease: Ease = easeInOut, o
   }
 }
 
+/** What a car is asked to do this update. */
+export interface CarControls {
+  /** From 0 to 1. */
+  readonly throttle: number
+  /** From 0 to 1. */
+  readonly brake: number
+  /** From -1 (full left) to 1 (full right). */
+  readonly steer: number
+}
+
+/** The parts of a road `carHandling` reads: bends push the car outwards, and grass slows it. */
+export interface CarRoad {
+  readonly halfWidth: number
+  curveAt(distance: number): number
+}
+
+export interface CarHandlingOptions {
+  /** Read once per update. */
+  readonly controls: () => CarControls
+  /** The road the car is on, for bends and the edge of the road. Pass the `road` projection. */
+  readonly road?: CarRoad
+  /** Top speed in world units per second. Defaults to 60. */
+  readonly maxSpeed?: number
+  /** Speed gained per second at full throttle. Defaults to 20. */
+  readonly accel?: number
+  /** Speed lost per second at full brake. Defaults to 45. */
+  readonly braking?: number
+  /** Speed lost per second when coasting. Defaults to 6. */
+  readonly drag?: number
+  /** Sideways speed at full steer and top speed, in world units per second. Defaults to 12. */
+  readonly steering?: number
+  /**
+   * How well the car holds a bend. A bend pushes the car outwards at curve × speed² / grip world
+   * units per second, so higher slides out less. Defaults to 6.
+   */
+  readonly grip?: number
+  /** Top speed off the road, as a share of `maxSpeed`. Defaults to 0.4. */
+  readonly offRoad?: number
+}
+
+export interface CarHandlingBehavior extends Behavior {
+  /** Forward speed in world units per second. */
+  readonly speed: number
+  /** Whether the car's middle is past the edge of the road. */
+  readonly offRoad: boolean
+  /** Brings the car to a standstill, for a restart or a respawn. Its next update starts from zero speed. */
+  stop(): void
+}
+
+function checkGrip(grip: number): number {
+  if (!(grip > 0 && Number.isFinite(grip))) throw new RangeError(`iio: grip must be more than 0, got ${grip}`)
+  return grip
+}
+
+/**
+ * Drives a car along a `road`: x is across the road and y along it. Speed builds with throttle and
+ * falls with brake and drag; steering moves the car across the road faster the faster it goes; a bend
+ * pushes it towards the outside; off the road its top speed drops. A `block` collision that stops the
+ * car (another car ahead, say) takes its speed away too.
+ */
+export function carHandling(options: CarHandlingOptions): CarHandlingBehavior {
+  const maxSpeed = options.maxSpeed ?? 60
+  const accel = options.accel ?? 20
+  const braking = options.braking ?? 45
+  const drag = options.drag ?? 6
+  const steering = options.steering ?? 12
+  const grip = checkGrip(options.grip ?? 6)
+  const offRoadShare = options.offRoad ?? 0.4
+  let speed = 0
+  let lastVy = 0
+  let offRoad = false
+  return {
+    get speed() {
+      return speed
+    },
+    get offRoad() {
+      return offRoad
+    },
+    stop() {
+      speed = 0
+      lastVy = 0
+    },
+    update(e, dt) {
+      // Something blocked the car since its last update.
+      if (e.vel.y < lastVy - 1e-9) speed = Math.max(0, e.vel.y)
+      const c = options.controls()
+      const throttle = clamp(c.throttle, 0, 1)
+      const brake = clamp(c.brake, 0, 1)
+      speed += (throttle * accel - brake * braking - (throttle > 0 ? 0 : drag)) * dt
+      offRoad = options.road ? Math.abs(e.pos.x) > options.road.halfWidth : false
+      const top = offRoad ? maxSpeed * offRoadShare : maxSpeed
+      // Over the top speed (just left the road): slow down hard, but not instantly.
+      speed = speed > top ? Math.max(top, speed - braking * dt) : Math.max(0, speed)
+
+      const share = speed / maxSpeed
+      const outward = options.road ? (options.road.curveAt(e.pos.y) * speed * speed) / grip : 0
+      e.vel.x = clamp(c.steer, -1, 1) * steering * Math.min(1, share * 1.5) - outward
+      e.vel.y = speed
+      lastVy = speed
+    },
+  }
+}
+
 /** What a platformer character is asked to do this update. */
 export interface PlatformerControls {
   /** From -1 (full left) to 1 (full right). */
