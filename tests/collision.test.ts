@@ -151,6 +151,18 @@ describe('Scene collisions', () => {
     expect(Math.hypot(p.pos.x, p.pos.y)).toBeCloseTo(2.3, 12)
   })
 
+  it('pushes straight out near the top of a curve even with maxSlope 0', () => {
+    for (const deg of [0.001, 2, 29]) {
+      const scene = new Scene()
+      const a = (deg * Math.PI) / 180
+      const p = scene.add({ pos: [-Math.sin(a) * 2.2, Math.cos(a) * 2.2], collider: { circle: 0.3 }, tags: ['p'] })
+      scene.add({ pos: [0, 0], collider: { circle: 2 }, tags: ['wall'] })
+      scene.collide('p', 'wall', undefined, { response: 'block', ground: { up: [0, 1], maxSlope: 0 } })
+      scene.step(1 / 60)
+      expect(Math.hypot(p.pos.x, p.pos.y)).toBeCloseTo(2.3, 12)
+    }
+  })
+
   it('rejects a ground direction of zero or a slope of 90° or more', () => {
     const scene = new Scene()
     expect(() => scene.collide('a', 'b', undefined, { response: 'block', ground: { up: [0, 0] } })).toThrow(/up/)

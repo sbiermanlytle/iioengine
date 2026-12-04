@@ -180,6 +180,8 @@ game.collide('bullet', 'enemy', (b, e) => { b.remove(); e.hit() })
 - `response` is `'none'` (default: just call `fn`) or `'block'` (push out of the other collider).
   `ground: { up, maxSlope }` on a block rule makes upward-facing surfaces steeper than `maxSlope`
   push out sideways only, so a platformer slides down a steep curve instead of being lifted up it.
+  Surfaces within 30° of flat always push straight out, so the sideways push is at most twice the
+  overlap.
   Each push's surface normal is recorded in `entity.contacts` for the next update.
   `'slide'` (block, keeping the movement along the surface) is to come. Platformers and racers need
   these.

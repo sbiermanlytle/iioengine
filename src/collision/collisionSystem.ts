@@ -22,7 +22,8 @@ export interface CollideOptions {
   /**
    * With `block`, makes surfaces steeper than `maxSlope` that face upward act as walls: they push
    * the first entity straight out sideways, never up, so running into one does not climb it.
-   * Contacts still record the surface's own normal.
+   * Surfaces within 30° of flat always push straight out, whatever `maxSlope` is, so a near-flat
+   * surface cannot throw an entity far sideways. Contacts still record the surface's own normal.
    */
   readonly ground?: GroundOptions
 }
@@ -153,12 +154,14 @@ export class CollisionSystem {
     e.contacts.push(new Vec2(nx, ny))
     if (ground) {
       // A steep surface facing up is a wall: push along its sideways part only, far enough to clear
-      // the same depth, and stop only the velocity going into it sideways.
+      // the same depth, and stop only the velocity going into it sideways. That push is the depth
+      // divided by the sideways part, so surfaces nearer flat than WALL_MIN_SIDE allows keep the
+      // straight-out push rather than being thrown far sideways.
       const along = nx * ground.x + ny * ground.y
-      if (along > 0 && along < ground.minCos) {
-        const sx = nx - along * ground.x
-        const sy = ny - along * ground.y
-        const side = Math.hypot(sx, sy)
+      const sx = nx - along * ground.x
+      const sy = ny - along * ground.y
+      const side = Math.hypot(sx, sy)
+      if (along > 0 && along < ground.minCos && side >= WALL_MIN_SIDE) {
         const scale = len / side
         px = (sx / side) * scale
         py = (sy / side) * scale
@@ -180,6 +183,12 @@ export class CollisionSystem {
     return resolveCollider(e.collider as NonNullable<Entity['collider']>, e.worldPos(this.scratch))
   }
 }
+
+/**
+ * Sideways part of a surface normal below which `ground` does not treat the surface as a wall:
+ * sin 30°, so a wall push is at most twice the overlap.
+ */
+const WALL_MIN_SIDE = 0.5
 
 function groundOf(g: GroundOptions | undefined): Rule['ground'] {
   if (!g) return null
