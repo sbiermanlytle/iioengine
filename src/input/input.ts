@@ -85,6 +85,10 @@ export class Input {
   private padDown = new Set<string>()
   private readonly pressed = new Set<string>()
   private readonly released = new Set<string>()
+  /** Every press and release since the last update, in order, including repeats of one key. */
+  private readonly changes: { readonly key: string; readonly down: boolean }[] = []
+  /** Keys and buttons held when the last update's changes were replayed. */
+  private held = new Set<string>()
   private readonly bindings = new Map<string, readonly string[]>()
   /** Name each held physical key was pressed as, since `key` can change with Shift before release. */
   private readonly keyCodes = new Map<string, string>()
@@ -160,7 +164,11 @@ export class Input {
     return this.matches(name, (k) => this.released.has(k))
   }
 
-  /** Calls `fn` at the start of the update after `name` is pressed or released. Returns a function that stops it. */
+  /**
+   * Calls `fn` at the start of the update after `name` is pressed or released, once for each time
+   * it was. Inputs that change in the same update are handled in the order they changed. Returns a
+   * function that stops it.
+   */
   on(event: InputEvent, name: string, fn: () => void): () => void {
     const map = this.handlers[event]
     let set = map.get(name)
@@ -173,12 +181,36 @@ export class Input {
   update(): void {
     this.pollGamepads()
     this.toWorld(this.pointer, this.pointer.world)
-    for (const [event, map] of Object.entries(this.handlers) as [InputEvent, Map<string, Set<() => void>>][]) {
-      for (const [name, fns] of map) {
-        const hit = event === 'press' ? this.wasPressed(name) : this.wasReleased(name)
-        if (hit) for (const fn of [...fns]) fn()
-      }
+    this.replayChanges()
+  }
+
+  /**
+   * Replays the inputs that changed since the last update, in order. A name's `press` handlers run
+   * each time it goes down (none of its keys held, then one) and its `release` handlers each time it
+   * comes up. So pressing left then up runs left's first, tapping up twice runs up's twice, and
+   * pressing two keys bound to one name presses it once.
+   */
+  private replayChanges(): void {
+    const changes = this.changes.splice(0)
+    const held = new Set(this.held)
+    const names = new Set([...this.handlers.press.keys(), ...this.handlers.release.keys()])
+    for (const { key, down } of changes) {
+      const bound = [...names].filter((name) => this.keysOf(name).includes(key))
+      const before = bound.map((name) => this.keysOf(name).some((k) => held.has(k)))
+      if (down) held.add(key)
+      else held.delete(key)
+      bound.forEach((name, i) => {
+        const after = this.keysOf(name).some((k) => held.has(k))
+        if (after === before[i]) return
+        const fns = this.handlers[after ? 'press' : 'release'].get(name)
+        if (fns) for (const fn of [...fns]) fn()
+      })
     }
+    this.held = held
+  }
+
+  private keysOf(name: string): readonly string[] {
+    return this.bindings.get(name) ?? [name]
   }
 
   /** @internal Called at the end of each update. */
@@ -203,12 +235,18 @@ export class Input {
   }
 
   private press(key: string): void {
-    if (!this.down.has(key)) this.pressed.add(key)
+    if (this.down.has(key)) return
     this.down.add(key)
+    this.changed(key, true)
   }
 
   private release(key: string): void {
-    if (this.down.delete(key)) this.released.add(key)
+    if (this.down.delete(key)) this.changed(key, false)
+  }
+
+  private changed(key: string, down: boolean): void {
+    ;(down ? this.pressed : this.released).add(key)
+    this.changes.push({ key, down })
   }
 
   /**
@@ -292,8 +330,8 @@ export class Input {
       if (y < -STICK_THRESHOLD) now.add('pad:up')
       if (y > STICK_THRESHOLD) now.add('pad:down')
     }
-    for (const k of now) if (!this.padDown.has(k)) this.pressed.add(k)
-    for (const k of this.padDown) if (!now.has(k)) this.released.add(k)
+    for (const k of now) if (!this.padDown.has(k)) this.changed(k, true)
+    for (const k of this.padDown) if (!now.has(k)) this.changed(k, false)
     this.padDown = now
   }
 
