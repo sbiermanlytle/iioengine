@@ -25,6 +25,8 @@ export type {
 } from './projection/projection.js'
 
 export { velocity, acceleration, spin, fade, shrink, bounds, tween, platformer, carHandling } from './behaviors.js'
+export { spinAcceleration, drift, bezier, animator } from './behaviors.js'
+export type { DriftBehavior, BezierOptions, PlayOptions, AnimatorBehavior } from './behaviors.js'
 export type {
   BoundsArea,
   TweenProps,
@@ -38,6 +40,7 @@ export type {
 } from './behaviors.js'
 
 export { image, animation, sheet, frameAt, rect, circle, poly, line, text } from './sprite.js'
+export { frameIndexAt, frameStart, animationDuration } from './sprite.js'
 export { ellipse, linearGradient, radialGradient, isGradient } from './sprite.js'
 export type {
   Sprite,

@@ -104,6 +104,15 @@ describe('Game.onClick', () => {
 })
 
 describe('Game.entitiesAt', () => {
+  it('skips hidden entities and the children of hidden ones', () => {
+    const game = newGame()
+    const parent = game.add({ pos: [0, 0], collider: { circle: 1 }, visible: false })
+    parent.add({ pos: [0, 0], collider: { circle: 1 } })
+    const shown = game.add({ pos: [0, 0], collider: { circle: 1 }, layer: -1 })
+    expect(game.entitiesAt(screenOf(game, 0, 0))).toEqual([shown])
+    game.destroy()
+  })
+
   it('lists every entity under a point, topmost first, and skips removed ones', () => {
     const game = newGame()
     const a = game.add({ pos: [0, 0], collider: { circle: 1 } })

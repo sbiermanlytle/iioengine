@@ -130,6 +130,9 @@ game.add({
   behaviors?: Behavior[],
   layer?: number,
   anchor?: [ax, ay],        // which point of the sprite sits on `pos`; default set by the projection: centre for top-down and side-scroller, bottom-centre for isometric
+  rotation?: number, pivot?: [px, py],   // drawing turns about pos + pivot (iio 1's `origin`), in world units scaled with the entity
+  visible?: boolean,        // false skips drawing it and its children; they still update (iio 1's `hidden`)
+  animSpeed?: number,       // how fast animTime runs; 0 holds, -1 plays backwards
   children?: EntityOptions[],
   onUpdate?(e: Entity, dt: number): void,
 })
@@ -160,6 +163,10 @@ Built in:
 | `iio.velocity(v)` | `vel` | Units per second |
 | `iio.acceleration(a)` | `acc` | |
 | `iio.spin(radiansPerSecond)` | `rVel` | |
+| `iio.spinAcceleration(a)` | `rAcc` | Changes `spin` by `a` radians per second² |
+| `iio.drift(vel, acc?)` | `vels`, `accs` | A velocity of its own on top of `vel`; several `acceleration`s already add up on `vel` |
+| `iio.bezier(points, { speed \| seconds, ease, relative, face, onDone })` | — | Along a line, quadratic or cubic curve from the entity's position, at a steady speed along its length |
+| `iio.animator(animations, initial?)` | `playAnim`, `stopAnim`, `nextFrame`, `prevFrame`, `animRepeats`, `onAnimComplete` | `play(name, { repeat, speed, frame, onComplete })`, `stop`, `resume`, `next`, `prev`, `frame` |
 | `iio.fade(seconds, onDone?)` | `fade` | Removes the entity at alpha 0, or calls `onDone` instead |
 | `iio.shrink(seconds, onDone?)` | `shrink` | Same, at scale 0 |
 | `iio.bounds(rect, onExit)` | `bounds` | |
@@ -169,6 +176,22 @@ Built in:
 | `iio.tween(props, seconds, ease)` | — | Animate any number |
 
 A behaviour is a plain object, so games write their own without subclassing anything.
+
+**Animation control.** An `Animation` shows `frameAt(anim, entity.animTime)`, and `animTime`
+advances by `dt × entity.animSpeed`, so a looping animation needs nothing else. `animator` takes a
+named set of animations and runs `animTime` itself (it sets `animSpeed` to 0): it keeps time within
+one pass, counts passes for `repeat`, holds the last frame (the first when playing backwards) when
+they run out and calls `onComplete`. Calling `play` with the animation already playing the same way
+changes nothing, so it can be called every update. iio 1's negative `fps` is `speed: -1`.
+
+**Pivot.** iio 1's `origin` becomes `pivot`: an offset from `pos`, scaled with the entity, that
+drawing turns about. Upright sprites get their screen position moved by `pivot − R(pivot)` (with y
+flipped in y-up views); flat shapes turn their ground points about it before projecting, so it holds
+in every view. Colliders do not turn, so `pivot` does not move them.
+
+**Curves.** iio 1's `bezier` control points bent the edges of lines and polygons; iio 2 uses Bézier
+curves for movement instead. `bezier` measures the curve in 64 straight pieces to move along it by
+distance, so `speed` is steady and `ease` shapes distance, not the curve parameter.
 
 ### Collisions
 
@@ -298,7 +321,7 @@ nearer depth.
 
 "Under the pointer" is decided on the ground, in world units, so it works the same in every view.
 The pointer's ground point at the entity's height (`pos.z`) must be inside its collider or, without
-one, its sprite's footprint: a `flat` shape as it lies; an upright sprite's bounding box centred on
+one, its sprite's footprint (turning about its `pivot`, as drawn): a `flat` shape as it lies; an upright sprite's bounding box centred on
 its position, whatever its anchor. In isometric and three-quarter views upright art stands on that
 footprint, so pressing a tree's canopy finds the ground behind the tree. Give a tall entity a
 collider as big as its base to make that base the target. Fixed entities are tested in pixels:
@@ -401,7 +424,7 @@ src/
   render/          renderer (Renderer interface), canvasRenderer (pixi to come)
   assets/          loader, sprite sheets, audio
   input/
-  behaviors.ts     velocity, acceleration, spin, fade, shrink, bounds, tween, platformer, carHandling
+  behaviors.ts     velocity, acceleration, spin, spinAcceleration, drift, fade, shrink, bounds, tween, bezier, animator, platformer, carHandling
   sprite.ts        images, animations and shapes
   tilemap.ts       iio.tilemap()
   index.ts         the `iio` export

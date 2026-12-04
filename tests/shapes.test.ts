@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boundsOf, circle, containsPoint, Entity, overlap, poly, rect, resolveCollider, Scene, text, type Collider, type Shape2D } from '../src'
+import { boundsOf, circle, containsPoint, ellipse, Entity, overlap, poly, rect, resolveCollider, Scene, text, type Collider, type Shape2D } from '../src'
 
 const at = (x: number, y: number) => ({ x, y })
 const place = (c: Collider, x: number, y: number, rotation = 0): Shape2D => resolveCollider(c, at(x, y), rotation)
@@ -167,6 +167,24 @@ describe('Entity.contains', () => {
     expect(button.contains(at(5, 5))).toBe(false)
     const centred = new Entity({ pos: [10, 10], sprite: rect([50, 20], 'red'), fixed: true, anchor: [0.5, 0.5] })
     expect(centred.contains(at(-10, 5))).toBe(true)
+  })
+
+  it('covers an ellipse sprite, turned with the entity', () => {
+    const e = new Entity({ pos: [0, 0], sprite: ellipse([2, 0.5], 'red'), rotation: Math.PI / 2 })
+    expect(e.contains(at(0, 1.9))).toBe(true)
+    expect(e.contains(at(1.9, 0))).toBe(false)
+    const button = new Entity({ pos: [0, 0], sprite: ellipse([20, 10], 'red'), fixed: true })
+    expect(button.contains(at(20, 10))).toBe(true)
+    expect(button.contains(at(0, 0))).toBe(false)
+  })
+
+  it('turns the sprite footprint about the pivot, as drawn, but not the collider', () => {
+    // A 2 × 1 bar turned a quarter about its left end swings to stand on that end.
+    const bar = new Entity({ pos: [0, 0], sprite: rect([2, 1], 'red', { flat: true }), pivot: [-1, 0], rotation: Math.PI / 2 })
+    expect(bar.contains(at(-1, 0.9))).toBe(true)
+    expect(bar.contains(at(0, 0.9))).toBe(false)
+    bar.collider = { box: [2, 1] }
+    expect(bar.contains(at(0.9, 0))).toBe(true)
   })
 
   it('never moves a fixed entity’s collider by its anchor', () => {

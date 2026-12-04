@@ -30,8 +30,18 @@ export interface EntityOptions {
   readonly anchor?: readonly [number, number]
   /** Radians, turning from +x towards +y: clockwise on screen where y goes down, counter-clockwise where it goes up. */
   readonly rotation?: number
+  /**
+   * The point the entity turns around, as an offset from `pos` in world units (pixels on a `fixed`
+   * entity), scaled with the entity, x right and y the way the view's y goes. Defaults to [0, 0],
+   * turning about `pos`. Only drawing turns about it: `pos` and the collider stay where they are.
+   */
+  readonly pivot?: readonly [number, number]
   readonly scale?: number
   readonly alpha?: number
+  /** False skips drawing the entity and its children; they still update and collide. Defaults to true. */
+  readonly visible?: boolean
+  /** How fast `animTime` runs: 0 holds the frame, 2 plays twice as fast, -1 plays backwards. Defaults to 1. */
+  readonly animSpeed?: number
   /** Drawn in screen pixels on top of the world, ignoring the camera. For scores and other UI. */
   readonly fixed?: boolean
   /** Draws the entity's children (and theirs) only inside its sprite's outline. */
@@ -57,8 +67,12 @@ export class Entity {
   /** Radians per second. */
   spin = 0
   rotation: number
+  /** The point the entity is drawn turning around, as an offset from `pos`. See `EntityOptions.pivot`. */
+  pivot: readonly [number, number]
   scale: number
   alpha: number
+  /** False skips drawing the entity and its children; they still update and collide. */
+  visible: boolean
   sprite: Sprite | null
   collider: Collider | null
   layer: number
@@ -68,8 +82,10 @@ export class Entity {
   clip: boolean
   onUpdate: ((entity: Entity, dt: number) => void) | null
   data: Record<string, unknown>
-  /** Seconds since the entity was created; drives animations. */
+  /** Seconds of animation played since the entity was created; drives animations. */
   animTime = 0
+  /** How fast `animTime` runs: 0 holds the frame, 2 plays twice as fast, -1 plays backwards. */
+  animSpeed: number
   removed = false
   parent: Entity | null = null
   scene: Scene | null = null
@@ -81,6 +97,9 @@ export class Entity {
   constructor(options: EntityOptions = {}) {
     this.pos = options.pos ? Vec3.from(options.pos) : new Vec3()
     this.rotation = options.rotation ?? 0
+    this.pivot = options.pivot ?? [0, 0]
+    this.visible = options.visible ?? true
+    this.animSpeed = options.animSpeed ?? 1
     this.scale = options.scale ?? 1
     this.alpha = options.alpha ?? 1
     this.sprite = options.sprite ?? null
@@ -185,7 +204,7 @@ export class Entity {
   /**
    * The area `contains` tests, placed in the world: the collider (turned with `rotation` if it is
    * an ellipse, polygon or line), or without one, the sprite's footprint scaled and turned as it
-   * is drawn. A `flat` shape's footprint is the shape as it lies. An upright sprite's is its
+   * is drawn, turning about the `pivot` as the drawing does. A `flat` shape's footprint is the shape as it lies. An upright sprite's is its
    * bounding box centred on the entity's position, whatever its anchor: in isometric and
    * three-quarter views the art rises above it, so only the ground it stands on counts. A `fixed`
    * entity's sprite is placed by its anchor, in pixels, exactly as drawn. A collider is never moved
@@ -196,6 +215,12 @@ export class Entity {
     const at = this.worldPos()
     if (this.collider) return resolveCollider(this.collider, at, this.rotation)
     if (!this.sprite) return null
+    // The sprite turns about the pivot, which moves it by pivot − R(pivot), scaled.
+    const [ox, oy] = this.pivot
+    const c = Math.cos(this.rotation)
+    const s = Math.sin(this.rotation)
+    at.x += (ox - (ox * c - oy * s)) * this.scale
+    at.y += (oy - (ox * s + oy * c)) * this.scale
     const anchor = this.fixed ? (this.anchor ?? [0, 0]) : undefined
     return spriteFootprint(this.sprite, at, this.rotation, this.scale, this.animTime, anchor)
   }
@@ -238,6 +263,6 @@ export class Entity {
     this.pos.x += this.vel.x * dt
     this.pos.y += this.vel.y * dt
     this.rotation += this.spin * dt
-    this.animTime += dt
+    this.animTime += dt * this.animSpeed
   }
 }

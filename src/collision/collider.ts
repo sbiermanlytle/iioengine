@@ -139,6 +139,14 @@ export function spriteFootprint(
       const s = Math.sin(rotation)
       return { kind: 'circle', x: at.x + cx * c - cy * s, y: at.y + cx * s + cy * c, r }
     }
+    case 'ellipse': {
+      const rx = Math.abs(sprite.radius[0] * scale)
+      const ry = Math.abs(sprite.radius[1] * scale)
+      const [cx, cy] = anchor ? [(0.5 - anchor[0]) * 2 * rx, (0.5 - anchor[1]) * 2 * ry] : [0, 0]
+      const c = Math.cos(rotation)
+      const s = Math.sin(rotation)
+      return { kind: 'ellipse', x: at.x + cx * c - cy * s, y: at.y + cx * s + cy * c, rx, ry, angle: rotation }
+    }
     case 'poly':
       local = [...sprite.points]
       break
