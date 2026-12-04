@@ -342,6 +342,21 @@ describe('Input mouse buttons', () => {
     input.destroy()
   })
 
+  it('runs press handlers in the order the keys went down within one update', () => {
+    const { input, el } = newInput()
+    input.map({ up: ['arrowup', 'w'], left: ['arrowleft', 'a'] })
+    const order: string[] = []
+    input.on('press', 'up', () => order.push('up'))
+    input.on('press', 'left', () => order.push('left'))
+    input.on('press', 'arrowleft', () => order.push('arrowleft'))
+    el.dispatchEvent(key('keydown', 'ArrowLeft', 'ArrowLeft'))
+    el.dispatchEvent(key('keydown', 'KeyW', 'w'))
+    el.dispatchEvent(key('keydown', 'ArrowUp', 'ArrowUp'))
+    input.update()
+    expect(order).toEqual(['left', 'arrowleft', 'up'])
+    input.destroy()
+  })
+
   it('keeps the context menu until right clicks are used', () => {
     const { input, el } = newInput()
     const menu = () => {

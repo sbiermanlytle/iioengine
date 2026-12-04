@@ -160,7 +160,10 @@ export class Input {
     return this.matches(name, (k) => this.released.has(k))
   }
 
-  /** Calls `fn` at the start of the update after `name` is pressed or released. Returns a function that stops it. */
+  /**
+   * Calls `fn` at the start of the update after `name` is pressed or released. Inputs that change
+   * in the same update are handled in the order they changed. Returns a function that stops it.
+   */
   on(event: InputEvent, name: string, fn: () => void): () => void {
     const map = this.handlers[event]
     let set = map.get(name)
@@ -173,10 +176,23 @@ export class Input {
   update(): void {
     this.pollGamepads()
     this.toWorld(this.pointer, this.pointer.world)
-    for (const [event, map] of Object.entries(this.handlers) as [InputEvent, Map<string, Set<() => void>>][]) {
+    this.fire('press', this.pressed)
+    this.fire('release', this.released)
+  }
+
+  /**
+   * Runs the handlers for inputs that changed, in the order they changed: pressing left then up in
+   * the same update runs `left`'s handlers first. Each name's handlers run at most once per update.
+   */
+  private fire(event: InputEvent, changed: ReadonlySet<string>): void {
+    const map = this.handlers[event]
+    if (map.size === 0) return
+    const fired = new Set<string>()
+    for (const key of [...changed]) {
       for (const [name, fns] of map) {
-        const hit = event === 'press' ? this.wasPressed(name) : this.wasReleased(name)
-        if (hit) for (const fn of [...fns]) fn()
+        if (fired.has(name) || !(this.bindings.get(name) ?? [name]).includes(key)) continue
+        fired.add(name)
+        for (const fn of [...fns]) fn()
       }
     }
   }
