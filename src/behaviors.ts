@@ -1,6 +1,7 @@
 import type { Behavior, BehaviorResult, Entity } from './core/entity.js'
-import { easeInOut, type Ease } from './math/ease.js'
+import { easeInOut, linear, type Ease } from './math/ease.js'
 import { clamp, Vec2, Vec3, type Vec2Like } from './math/vec.js'
+import { animationDuration, frameIndexAt, frameStart, type Animation, type Frame } from './sprite.js'
 
 /** Sets the entity's velocity, in world units per second. */
 export function velocity(v: Vec2Like): Behavior {
@@ -27,6 +28,43 @@ export function spin(radiansPerSecond: number): Behavior {
   return {
     init(e) {
       e.spin = radiansPerSecond
+    },
+  }
+}
+
+/** Changes the entity's `spin` by `a` radians per second, every second. The turning counterpart of `acceleration`. */
+export function spinAcceleration(a: number): Behavior {
+  return {
+    update(e, dt) {
+      e.spin += a * dt
+    },
+  }
+}
+
+export interface DriftBehavior extends Behavior {
+  /** This drift's own velocity in world units per second. Change it while the game runs. */
+  readonly vel: Vec2
+  /** Changes `vel` by this much every second. */
+  readonly acc: Vec2
+}
+
+/**
+ * Moves the entity by a velocity of its own, on top of `vel` and any other drift: a conveyor belt
+ * under a walking character, or wind on a falling leaf. `acc` changes that velocity over time.
+ * Several `acceleration` behaviours already add up on `vel`; drifts are for motions that stay
+ * separate, so one can be changed or removed without touching the others.
+ */
+export function drift(vel: Vec2Like, acc: Vec2Like = [0, 0]): DriftBehavior {
+  const v = Vec2.from(vel)
+  const a = Vec2.from(acc)
+  return {
+    vel: v,
+    acc: a,
+    update(e, dt) {
+      v.x += a.x * dt
+      v.y += a.y * dt
+      e.pos.x += v.x * dt
+      e.pos.y += v.y * dt
     },
   }
 }
@@ -133,6 +171,300 @@ export function tween(to: TweenProps, seconds: number, ease: Ease = easeInOut, o
       return 'done'
     },
   }
+}
+
+export interface BezierOptions {
+  /** World units per second along the curve. Give this or `seconds`. */
+  readonly speed?: number
+  /** Seconds the whole curve takes. Give this or `speed`. */
+  readonly seconds?: number
+  /** How progress along the curve's length is eased. Defaults to `linear`, a steady speed. */
+  readonly ease?: Ease
+  /** Reads the points as offsets from where the entity starts, so one path suits many entities. */
+  readonly relative?: boolean
+  /** Turns the entity to face the way it is moving along the curve. */
+  readonly face?: boolean
+  /** Runs when the entity reaches the end. The behaviour then ends; the entity stays. */
+  readonly onDone?: (entity: Entity) => void
+}
+
+/** Straight pieces a curve is measured in, to move along it at a steady speed. */
+const BEZIER_SEGMENTS = 64
+
+/** How far apart, in curve parameter, the two points `face` aims between are. */
+const FACE_STEP = 1e-3
+
+/** The point of a Bézier curve at `t` from 0 to 1, by de Casteljau's algorithm. */
+function bezierPoint(points: readonly Vec2[], t: number, out: Vec2, work: Vec2[]): Vec2 {
+  for (const [i, p] of points.entries()) (work[i] as Vec2).copy(p)
+  for (let n = points.length - 1; n > 0; n--) {
+    for (let i = 0; i < n; i++) {
+      const a = work[i] as Vec2
+      const b = work[i + 1] as Vec2
+      a.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+    }
+  }
+  return out.copy(work[0] as Vec2)
+}
+
+/**
+ * Moves the entity along a Bézier curve that starts where the entity is. Give one point for a
+ * straight line, two (a control point and the end) for a quadratic curve, or three (two control
+ * points and the end) for a cubic one. Points are world positions on the ground plane, in the
+ * parent's frame for a child, unless `relative` is set. The entity moves at a steady speed along
+ * the curve's length, shaped by `ease`.
+ */
+export function bezier(points: readonly Vec2Like[], options: BezierOptions): Behavior {
+  if (points.length < 1 || points.length > 3) {
+    throw new RangeError(`iio: bezier takes 1 to 3 points after the start, got ${points.length}`)
+  }
+  const { speed, seconds } = options
+  if ((speed === undefined) === (seconds === undefined)) throw new Error('iio: bezier needs either speed or seconds')
+  if (speed !== undefined && !(speed > 0 && Number.isFinite(speed))) {
+    throw new RangeError(`iio: bezier speed must be more than 0, got ${speed}`)
+  }
+  if (seconds !== undefined && !(seconds >= 0 && Number.isFinite(seconds))) {
+    throw new RangeError(`iio: bezier seconds must be 0 or more, got ${seconds}`)
+  }
+  const ease = options.ease ?? linear
+  const curve: Vec2[] = []
+  const work: Vec2[] = []
+  /** Distance along the curve at the end of each segment. */
+  const lengths: number[] = []
+  let total = 0
+  let duration = 0
+  let t = 0
+  const point = new Vec2()
+  const ahead = new Vec2()
+  const behind = new Vec2()
+
+  /** The curve parameter at `distance` along it. */
+  const paramAt = (distance: number): number => {
+    if (total <= 0) return distance > 0 ? 1 : 0
+    let lo = 0
+    let hi = BEZIER_SEGMENTS
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((lengths[mid] as number) < distance) lo = mid + 1
+      else hi = mid
+    }
+    if (lo === 0) return 0
+    const before = lengths[lo - 1] as number
+    const span = (lengths[lo] as number) - before
+    return (lo - 1 + (span > 0 ? (distance - before) / span : 0)) / BEZIER_SEGMENTS
+  }
+
+  return {
+    init(e) {
+      const start = new Vec2(e.pos.x, e.pos.y)
+      curve.push(start)
+      for (const p of points) {
+        const v = Vec2.from(p)
+        curve.push(options.relative ? v.add(start) : v)
+      }
+      for (let i = 0; i < curve.length; i++) work.push(new Vec2())
+      const prev = start.clone()
+      for (let i = 0; i <= BEZIER_SEGMENTS; i++) {
+        bezierPoint(curve, i / BEZIER_SEGMENTS, point, work)
+        total += Math.hypot(point.x - prev.x, point.y - prev.y)
+        lengths.push(total)
+        prev.copy(point)
+      }
+      duration = seconds ?? total / (speed as number)
+    },
+    update(e, dt) {
+      t += dt
+      const k = duration > 0 ? Math.min(1, t / duration) : 1
+      const u = paramAt(ease(k) * total)
+      bezierPoint(curve, u, point, work)
+      e.pos.x = point.x
+      e.pos.y = point.y
+      if (options.face) {
+        // The direction between two points a little apart on the curve, ending at 1.
+        const to = Math.min(1, u + FACE_STEP)
+        bezierPoint(curve, to, ahead, work)
+        bezierPoint(curve, to - FACE_STEP, behind, work)
+        if (ahead.x !== behind.x || ahead.y !== behind.y) e.rotation = Math.atan2(ahead.y - behind.y, ahead.x - behind.x)
+      }
+      if (k < 1) return
+      options.onDone?.(e)
+      return 'done'
+    },
+  }
+}
+
+/** Share of a frame's duration a backwards play starts at, so the frame shows before the one before it. */
+const BACKWARDS_START = 1 - 1e-6
+
+export interface PlayOptions {
+  /**
+   * Times to play the animation through before stopping on its last frame (its first when playing
+   * backwards) and calling `onComplete`. Defaults to forever for a looping animation, once otherwise.
+   */
+  readonly repeat?: number
+  /** Playback rate: 2 is twice as fast, -1 plays backwards from the last frame. Defaults to 1. */
+  readonly speed?: number
+  /** Frame to start on. Defaults to the first, or the last when playing backwards. */
+  readonly frame?: number
+  /** Starts again even if this animation is already playing the same way. */
+  readonly restart?: boolean
+  /** Runs when the repeats are used up. */
+  readonly onComplete?: (entity: Entity) => void
+}
+
+export interface AnimatorBehavior<Name extends string = string> extends Behavior {
+  /** The animation being shown, or null before the first `play`. */
+  readonly current: Name | null
+  /** Whether the current animation is running. False once stopped or complete. */
+  readonly playing: boolean
+  /** Index of the frame being shown. Set it to jump to a frame. */
+  frame: number
+  /** Playback rate of the current animation; negative plays backwards. */
+  speed: number
+  /** Shows the named animation and starts it. Playing the current one again changes nothing unless `restart` is set. */
+  play(name: Name, options?: PlayOptions): this
+  /** Holds the current frame. */
+  stop(): this
+  /** Carries on from the current frame after `stop`. */
+  resume(): this
+  /** Shows the next frame, wrapping to the first. */
+  next(): this
+  /** Shows the previous frame, wrapping to the last. */
+  prev(): this
+}
+
+/**
+ * Plays animations from a named set on the entity: `animator({ idle, walk, jump }, 'idle')`.
+ * It sets the entity's sprite and runs its `animTime` itself (setting `animSpeed` to 0), so frames
+ * can be stepped, played backwards, repeated a set number of times and followed by `onComplete`.
+ */
+export function animator<Name extends string>(
+  animations: Readonly<Record<Name, Animation>>,
+  initial?: NoInfer<Name>,
+  options?: PlayOptions,
+): AnimatorBehavior<Name> {
+  let entity: Entity | null = null
+  let current: Name | null = null
+  let playing = false
+  let speed = 1
+  /** Seconds into the current pass, always within one pass. */
+  let time = 0
+  /** Passes left to play, counting the current one. */
+  let left = Infinity
+  let onComplete: ((entity: Entity) => void) | undefined
+  /** Counts animations started, so `update` can tell when an `onComplete` started another. */
+  let started = 0
+  let pending: [Name, PlayOptions | undefined] | null = initial === undefined ? null : [initial, options]
+
+  const anim = (): Animation | null => (current === null ? null : animations[current])
+  const show = (): void => {
+    const a = anim()
+    if (!entity || !a) return
+    entity.sprite = a
+    entity.animSpeed = 0
+    entity.animTime = time
+  }
+  /** Shows a frame from its start, or from just before its end when playing backwards. */
+  const goTo = (index: number): void => {
+    const a = anim()
+    if (!a) return
+    const n = a.frames.length
+    const i = ((Math.trunc(index) % n) + n) % n
+    time = frameStart(a, i) + (speed < 0 ? (a.frames[i] as Frame).duration * BACKWARDS_START : 0)
+    show()
+  }
+  const complete = (): void => {
+    const a = anim() as Animation
+    playing = false
+    goTo(speed >= 0 ? a.frames.length - 1 : 0)
+    if (entity) onComplete?.(entity)
+  }
+
+  const self: AnimatorBehavior<Name> = {
+    get current() {
+      return current
+    },
+    get playing() {
+      return playing
+    },
+    get frame() {
+      const a = anim()
+      return a ? frameIndexAt(a, time) : 0
+    },
+    set frame(index: number) {
+      goTo(index)
+    },
+    get speed() {
+      return speed
+    },
+    set speed(value: number) {
+      speed = value
+    },
+    play(name, opts = {}) {
+      if (!entity) {
+        pending = [name, opts]
+        return self
+      }
+      const a = animations[name]
+      if (!a) throw new Error(`iio: no animation named "${name}"`)
+      const nextSpeed = opts.speed ?? 1
+      if (!opts.restart && name === current && playing && Math.sign(nextSpeed) === Math.sign(speed)) {
+        speed = nextSpeed
+        return self
+      }
+      started++
+      current = name
+      speed = nextSpeed
+      left = opts.repeat ?? (a.loop ? Infinity : 1)
+      onComplete = opts.onComplete
+      playing = left > 0
+      goTo(opts.frame ?? (speed < 0 ? a.frames.length - 1 : 0))
+      if (!playing) complete()
+      return self
+    },
+    stop() {
+      playing = false
+      return self
+    },
+    resume() {
+      if (current !== null && left > 0) playing = true
+      return self
+    },
+    next() {
+      goTo(self.frame + 1)
+      return self
+    },
+    prev() {
+      goTo(self.frame - 1)
+      return self
+    },
+    init(e) {
+      entity = e
+      if (pending) {
+        const [name, opts] = pending
+        pending = null
+        self.play(name, opts)
+      }
+    },
+    update(e, dt) {
+      const a = anim()
+      if (!playing || !a || entity !== e) return
+      const total = animationDuration(a)
+      if (total <= 0) return
+      time += dt * speed
+      const run = started
+      // Stops once an `onComplete` plays another animation: `total` and `time` were this one's.
+      while (playing && run === started && (time >= total || time < 0)) {
+        left--
+        if (left <= 0) complete()
+        else time += time >= total ? -total : total
+      }
+      // An `onComplete` that played another animation has already shown its first frame, and the
+      // rest of this update's time belongs to the animation that finished.
+      if (playing && run === started) show()
+    },
+  }
+  return self
 }
 
 /** What a car is asked to do this update. */

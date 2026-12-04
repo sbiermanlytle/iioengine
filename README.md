@@ -44,6 +44,12 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   `init` and `update`, so writing your own is easy. `fade` and `shrink` remove the entity when they
   finish, or hand it to an `onDone` callback instead. Entities also have `vel` and `spin` fields and
   an `onUpdate` callback.
+- **Motion.** `spinAcceleration(a)` speeds up `spin` as `acceleration` does `vel`. `bezier(points,
+  { speed | seconds, ease, face, onDone })` moves along a straight line, quadratic or cubic curve from
+  where the entity is. Several `acceleration` behaviours add up; `drift(vel, acc?)` adds a separate
+  velocity of its own (a conveyor belt, wind) that can be changed or removed on its own.
+- **Pivot and visibility.** `pivot: [x, y]` turns an entity's drawing about a point other than `pos`.
+  `visible: false` skips drawing an entity and its children while they keep updating.
 - **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
   through a spatial hash. `response: 'block'` pushes the first entity out of the second; add
   `ground: { up, maxSlope }` so surfaces steeper than `maxSlope` push sideways, as walls.
@@ -56,6 +62,10 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   `lineJoin`. Images and animations take `flipX`, `flipY`, `cornerRadius`, `shadow` and `smooth`
   (per-sprite image smoothing). An entity with `clip: true` draws its children only inside its
   sprite.
+- **Animation control.** `const anim = iio.animator({ idle, walk, jump }, 'idle')` as a behaviour,
+  then `anim.play('jump', { repeat: 1, speed: -1, onComplete })`, `stop()`, `resume()`, `next()`,
+  `prev()` and `anim.frame = 2`. Without it, an entity's `animSpeed` slows, holds or reverses its
+  animation.
 - **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`. Add
   `yUp: true` in a side-scroller so the first row is still the top.
   `iio.cellAt(game.input.pointer.world)` gives the [column, row] under the pointer.

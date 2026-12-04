@@ -228,13 +228,25 @@ export function sheet(source: ImageSource, options: SheetOptions): Animation {
   return animation(frames, options)
 }
 
+/** Seconds one pass through an animation's frames takes. */
+export function animationDuration(anim: Animation): number {
+  return anim.frames.reduce((sum, f) => sum + f.duration, 0)
+}
+
 /** The frame an animation shows after `time` seconds. */
 export function frameAt(anim: Animation, time: number): Frame {
+  return anim.frames[frameIndexAt(anim, time)] as Frame
+}
+
+/** The index of the frame an animation shows after `time` seconds. */
+export function frameIndexAt(anim: Animation, time: number): number {
   const frames = anim.frames
-  const total = frames.reduce((sum, f) => sum + f.duration, 0)
-  const last = frames[frames.length - 1] as Frame
+  const total = animationDuration(anim)
+  const last = frames.length - 1
   if (total <= 0) return last
   if (!anim.loop && time >= total) return last
+  // Played backwards past its start, an animation that does not loop holds its first frame.
+  if (!anim.loop && time < 0) return 0
   let t = time % total
   if (t < 0) t += total
   // Compare against each frame's end time rather than subtracting durations one by one. Adding
@@ -245,9 +257,16 @@ export function frameAt(anim: Animation, time: number): Frame {
   for (const [i, f] of frames.entries()) {
     end += f.duration
     const rounding = Math.min((i + 1) * end * Number.EPSILON, f.duration / 2)
-    if (t < end - rounding) return f
+    if (t < end - rounding) return i
   }
-  return anim.loop ? (frames[0] as Frame) : last
+  return anim.loop ? 0 : last
+}
+
+/** Seconds into an animation at which frame `index` starts. */
+export function frameStart(anim: Animation, index: number): number {
+  let start = 0
+  for (let i = 0; i < index && i < anim.frames.length; i++) start += (anim.frames[i] as Frame).duration
+  return start
 }
 
 function size2(size: number | readonly [number, number]): readonly [number, number] {
