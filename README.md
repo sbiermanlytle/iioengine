@@ -34,8 +34,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
 
 - **World coordinates.** Every position is in world units. `pos: [x, y]` is on the ground and
   `pos: [x, y, z]` adds height. The projection turns world units into pixels.
-- **Projections.** `iio.topDown({ unit })`, `iio.sideScroller({ unit, gravity })`,
-  `iio.isometric({ tile })` and `iio.road({ track })` decide where things are drawn, what is in front, and which world
+- **Projections.** `iio.topDown({ unit })`, `iio.threeQuarter({ unit, tilt })`,
+  `iio.sideScroller({ unit, gravity })`, `iio.isometric({ tile })` and `iio.road({ track })` decide where things are drawn, what is in front, and which world
   point is under the pointer. `game.projection` can be swapped while the game runs.
 - **Entities.** `game.add({...})` takes a sprite, a collider, tags, behaviours, a layer and
   children, and returns the `Entity`. Sprite and collider are separate.
@@ -44,14 +44,18 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   `init` and `update`, so writing your own is easy. Entities also have `vel` and `spin` fields and
   an `onUpdate` callback.
 - **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks box and circle colliders
-  through a spatial hash. `response: 'block'` pushes the first entity out of the second.
+  through a spatial hash. `response: 'block'` pushes the first entity out of the second; add
+  `ground: { up, maxSlope }` so surfaces steeper than `maxSlope` push sideways, as walls.
 - **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
   `rect`, `circle`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a square
   becomes a diamond in isometric.
+- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`. Add
+  `yUp: true` in a side-scroller so the first row is still the top.
+- **Platformer.** `iio.platformer({ controls, speed, jump, gravity })` runs, jumps (with coyote time,
+  a jump buffer and shorter jumps when the button is let go early) and lands on `solid` tiles.
 - **Racing.** `iio.road({ track: [{ length, curve, hill }] })` draws a pseudo-3D track from behind
   the car, `iio.roadSurface(road)` lays the road, and `iio.carHandling({ controls, road })` drives
   on it. Give image sprites a `size` in world units so they shrink with distance.
-- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`.
 - **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
 - **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
   then `isDown`, `wasPressed` or `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground
@@ -66,12 +70,13 @@ The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 
 ## Status
 
-Done in this alpha: the core, top-down, isometric (basic depth sorting), side-scroller and road
-projections, `carHandling`, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
-camera.
+Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting),
+side-scroller and road projections, box and circle collisions with `block`, the `platformer` and
+`carHandling` behaviours, the Canvas 2D renderer, input, assets and the camera. Demos: `explore`
+(top-down and isometric), `platformer`, `garden` (three-quarter) and `racer`.
 
-Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer,
-`platformer` and parallax for side-scrollers.
+Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer and
+parallax layers for side-scrollers.
 
 ## Developing
 
