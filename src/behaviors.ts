@@ -1,6 +1,6 @@
 import type { Behavior, Entity } from './core/entity.js'
 import { easeInOut, type Ease } from './math/ease.js'
-import { Vec2, Vec3, type Vec2Like } from './math/vec.js'
+import { clamp, Vec2, Vec3, type Vec2Like } from './math/vec.js'
 
 /** Sets the entity's velocity, in world units per second. */
 export function velocity(v: Vec2Like): Behavior {
@@ -118,6 +118,87 @@ export function tween(to: TweenProps, seconds: number, ease: Ease = easeInOut, o
       if (k < 1) return
       onDone?.(e)
       return 'done'
+    },
+  }
+}
+
+/** What a platformer character is asked to do this update. */
+export interface PlatformerControls {
+  /** From -1 (full left) to 1 (full right). */
+  readonly move: number
+  /** Whether the jump button is held. Pressing it jumps; letting go early cuts the jump short. */
+  readonly jump: boolean
+}
+
+export interface PlatformerOptions {
+  /** Read once per update. */
+  readonly controls: () => PlatformerControls
+  /** Running speed in world units per second. Defaults to 6. */
+  readonly speed?: number
+  /** Height of a full jump in world units. Defaults to 3. */
+  readonly jump?: number
+  /** Downward acceleration in world units per second². Pass the side-scroller projection's `gravity`. Defaults to 30. */
+  readonly gravity?: number
+  /** Fastest fall in world units per second. Defaults to 20. */
+  readonly maxFall?: number
+  /** Seconds after running off a ledge during which a jump still works. Defaults to 0.1. */
+  readonly coyoteTime?: number
+  /** Seconds a jump pressed just before landing is remembered. Defaults to 0.1. */
+  readonly jumpBuffer?: number
+}
+
+export interface PlatformerBehavior extends Behavior {
+  /** Whether the entity was standing on something at its last update. */
+  readonly grounded: boolean
+}
+
+/**
+ * Running, jumping and falling for a side-scroller, where y goes up. The entity needs a collider
+ * and a `block` collision rule against the ground (`game.collide('player', 'solid', undefined,
+ * { response: 'block' })`). It counts as standing when a block response stopped the fall it was
+ * given in the previous update.
+ */
+export function platformer(options: PlatformerOptions): PlatformerBehavior {
+  const speed = options.speed ?? 6
+  const gravity = options.gravity ?? 30
+  const maxFall = options.maxFall ?? 20
+  const coyoteTime = options.coyoteTime ?? 0.1
+  const jumpBuffer = options.jumpBuffer ?? 0.1
+  const jumpSpeed = Math.sqrt(2 * gravity * (options.jump ?? 3))
+  let grounded = false
+  let lastVy = 0
+  let sinceGround = Infinity
+  let buffered = 0
+  let held = false
+  let rising = false
+  return {
+    get grounded() {
+      return grounded
+    },
+    update(e, dt) {
+      const c = options.controls()
+      grounded = lastVy < 0 && e.vel.y >= 0
+      sinceGround = grounded ? 0 : sinceGround + dt
+
+      buffered = c.jump && !held ? jumpBuffer : Math.max(0, buffered - dt)
+      held = c.jump
+      if (buffered > 0 && sinceGround <= coyoteTime) {
+        e.vel.y = jumpSpeed
+        buffered = 0
+        sinceGround = Infinity
+        grounded = false
+        rising = true
+      }
+      // Letting go while still going up halves what is left of the jump.
+      if (rising && e.vel.y <= 0) rising = false
+      if (rising && !c.jump) {
+        e.vel.y *= 0.5
+        rising = false
+      }
+
+      e.vel.x = clamp(c.move, -1, 1) * speed
+      e.vel.y = Math.max(e.vel.y - gravity * dt, -maxFall)
+      lastVy = e.vel.y
     },
   }
 }

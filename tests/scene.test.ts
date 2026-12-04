@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { acceleration, bounds, Camera, Entity, fade, frameAt, linear, Loop, Scene, spin, tilemap, tween, velocity, type Frame } from '../src'
+import {
+  acceleration,
+  bounds,
+  Camera,
+  Entity,
+  fade,
+  frameAt,
+  linear,
+  Loop,
+  platformer,
+  Scene,
+  spin,
+  tilemap,
+  tween,
+  velocity,
+  type Frame,
+  type PlatformerBehavior,
+} from '../src'
 
 const dt = 1 / 60
 
@@ -204,6 +221,87 @@ describe('tilemap', () => {
     ])
     expect(solid[0]!.collider).toEqual({ box: [1, 1] })
     expect(scene.all()).toHaveLength(5)
+  })
+
+  it('puts the first row at the top when y goes up', () => {
+    const map = tilemap({ rows: ['#.', '..', '.#'], tiles: { '#': { solid: true } }, yUp: true })
+    const scene = new Scene()
+    scene.add(map)
+    expect(scene.find('solid').map((e) => [e.pos.x, e.pos.y])).toEqual([
+      [0.5, 2.5],
+      [1.5, 0.5],
+    ])
+  })
+})
+
+describe('platformer', () => {
+  // A floor along y = 0 to 1, with a wall at x = 9 to 10 rising to y = 4.
+  const LEVEL = ['.........#', '.........#', '.........#', '##########']
+
+  function level(controls: { move: number; jump: boolean }, options: { jump?: number } = {}) {
+    const scene = new Scene()
+    scene.add(tilemap({ rows: LEVEL, tiles: { '#': { solid: true } }, yUp: true }))
+    const walk = platformer({ controls: () => controls, gravity: 30, speed: 5, ...options })
+    const player = scene.add({ pos: [2, 3], collider: { box: [0.8, 1] }, tags: ['player'], behaviors: [walk] })
+    scene.collide('player', 'solid', undefined, { response: 'block' })
+    return { scene, player, walk: walk as PlatformerBehavior }
+  }
+
+  /** Runs until `done` or a time limit, and returns the highest y reached. */
+  function peak(scene: Scene, player: Entity, seconds: number): number {
+    let top = player.pos.y
+    for (let i = 0; i < Math.round(seconds / dt); i++) {
+      scene.step(dt)
+      top = Math.max(top, player.pos.y)
+    }
+    return top
+  }
+
+  it('falls onto the floor and stands on it', () => {
+    const { scene, player, walk } = level({ move: 0, jump: false })
+    expect(walk.grounded).toBe(false)
+    run(scene, 1)
+    expect(player.pos.y).toBeCloseTo(1.5, 2)
+    expect(walk.grounded).toBe(true)
+  })
+
+  it('runs at its speed and stops at a wall', () => {
+    const controls = { move: 1, jump: false }
+    const { scene, player } = level(controls)
+    run(scene, 0.5)
+    const x = player.pos.x
+    run(scene, 0.2)
+    expect(player.pos.x - x).toBeCloseTo(1, 1)
+    run(scene, 2)
+    expect(player.pos.x).toBeCloseTo(9 - 0.4, 2)
+  })
+
+  it('jumps to its jump height, or lower when the button is let go early', () => {
+    const held = { move: 0, jump: false }
+    const full = level(held, { jump: 3 })
+    run(full.scene, 0.5)
+    held.jump = true
+    expect(peak(full.scene, full.player, 1) - 1.5).toBeCloseTo(3, 0)
+
+    const tapped = { move: 0, jump: false }
+    const short = level(tapped, { jump: 3 })
+    run(short.scene, 0.5)
+    tapped.jump = true
+    short.scene.step(dt)
+    tapped.jump = false
+    expect(peak(short.scene, short.player, 1) - 1.5).toBeLessThan(2)
+  })
+
+  it('only jumps again after the button is let go and pressed again', () => {
+    const controls = { move: 0, jump: true }
+    const { scene, player, walk } = level(controls)
+    run(scene, 0.5)
+    // Held since the start, so it never jumped.
+    expect(walk.grounded).toBe(true)
+    controls.jump = false
+    scene.step(dt)
+    controls.jump = true
+    expect(peak(scene, player, 0.3)).toBeGreaterThan(2)
   })
 })
 

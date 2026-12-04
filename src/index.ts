@@ -21,8 +21,8 @@ export type {
   IsometricOptions,
 } from './projection/projection.js'
 
-export { velocity, acceleration, spin, fade, shrink, bounds, tween } from './behaviors.js'
-export type { BoundsArea, TweenProps } from './behaviors.js'
+export { velocity, acceleration, spin, fade, shrink, bounds, tween, platformer } from './behaviors.js'
+export type { BoundsArea, TweenProps, PlatformerControls, PlatformerOptions, PlatformerBehavior } from './behaviors.js'
 
 export { image, animation, sheet, frameAt, rect, circle, poly, line, text } from './sprite.js'
 export type {
