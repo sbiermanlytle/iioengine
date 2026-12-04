@@ -12,13 +12,15 @@ export { Entity, type EntityOptions, type Behavior, type BehaviorResult } from '
 export { Camera, type CameraView, type CameraBounds, type FollowOptions } from './core/camera.js'
 export { Loop, type LoopOptions } from './core/loop.js'
 
-export { topDown, sideScroller, isometric } from './projection/projection.js'
+export { topDown, sideScroller, isometric, threeQuarter } from './projection/projection.js'
 export type {
   Projection,
   TopDownOptions,
   SideScrollerOptions,
   SideScrollerProjection,
   IsometricOptions,
+  ThreeQuarterOptions,
+  ThreeQuarterProjection,
 } from './projection/projection.js'
 
 export { velocity, acceleration, spin, fade, shrink, bounds, tween } from './behaviors.js'

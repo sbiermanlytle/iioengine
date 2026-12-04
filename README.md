@@ -34,8 +34,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
 
 - **World coordinates.** Every position is in world units. `pos: [x, y]` is on the ground and
   `pos: [x, y, z]` adds height. The projection turns world units into pixels.
-- **Projections.** `iio.topDown({ unit })`, `iio.sideScroller({ unit, gravity })` and
-  `iio.isometric({ tile })` decide where things are drawn, what is in front, and which world
+- **Projections.** `iio.topDown({ unit })`, `iio.threeQuarter({ unit, tilt })`,
+  `iio.sideScroller({ unit, gravity })` and `iio.isometric({ tile })` decide where things are drawn, what is in front, and which world
   point is under the pointer. `game.projection` can be swapped while the game runs.
 - **Entities.** `game.add({...})` takes a sprite, a collider, tags, behaviours, a layer and
   children, and returns the `Entity`. Sprite and collider are separate.
@@ -63,8 +63,8 @@ The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 
 ## Status
 
-Done in this alpha: the core, top-down, isometric (basic depth sorting) and side-scroller
-projections, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
+Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting) and
+side-scroller projections, box and circle collisions with `block`, the Canvas 2D renderer, input, assets and the
 camera.
 
 Still to come: polygon colliders and `slide`, isometric footprint sorting, a WebGL renderer,

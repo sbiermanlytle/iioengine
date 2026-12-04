@@ -85,6 +85,47 @@ export function sideScroller(options: SideScrollerOptions = {}): SideScrollerPro
   }
 }
 
+export interface ThreeQuarterOptions {
+  /** Screen pixels per world unit at zoom 1, across and upwards, from 1e-6 to 1e6. */
+  readonly unit?: number
+  /**
+   * How much of a unit of ground depth (y) shows on screen, from 0.05 to 1. Lower looks more side-on;
+   * 1 is top-down with heights drawn on top. Defaults to 0.75.
+   */
+  readonly tilt?: number
+}
+
+export interface ThreeQuarterProjection extends Projection {
+  readonly tilt: number
+}
+
+/**
+ * Three-quarter top-down, as in many top-down RPGs: looking down at an angle, so the ground is
+ * squashed by `tilt` and things with height show their fronts. x goes right, y goes down the
+ * screen, and z lifts things up by one unit per unit. Sprites stand on their footprint, and things
+ * lower on screen draw in front, so a character can walk behind a tree or a wall.
+ */
+export function threeQuarter(options: ThreeQuarterOptions = {}): ThreeQuarterProjection {
+  const unit = checkScale('unit', options.unit ?? 32)
+  const tilt = options.tilt ?? 0.75
+  if (!(tilt >= 0.05 && tilt <= 1)) throw new RangeError(`iio: tilt must be from 0.05 to 1, got ${tilt}`)
+  return {
+    name: 'threeQuarter',
+    anchor: [0.5, 1],
+    tilt,
+    toScreen(p, v, out = new Vec2()) {
+      const s = unit * zoomOf(v)
+      return out.set((p.x - v.x) * s + v.width / 2, ((p.y - v.y) * tilt - p.z) * s + v.height / 2)
+    },
+    toWorld(p, v, out = new Vec3()) {
+      const s = unit * zoomOf(v)
+      return out.set((p.x - v.width / 2) / s + v.x, (p.y - v.height / 2) / (s * tilt) + v.y, 0)
+    },
+    depth: (p) => p.y,
+    pixelsPerUnit: (v) => unit * zoomOf(v),
+  }
+}
+
 export interface IsometricOptions {
   /** Width and height in pixels of one ground tile's diamond at zoom 1, each from 1e-6 to 1e6. */
   readonly tile?: readonly [number, number]
