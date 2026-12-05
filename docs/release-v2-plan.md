@@ -1,6 +1,6 @@
 # Releasing iio Engine 2.0.0: plan (2026-12-05)
 
-Planned 2026-12-05, assuming the Box2D work (`docs/box2d-plan.md`) is finished. The goal is
+Planned 2026-12-05, updated once the Box2D work (`docs/box2d-plan.md`) had merged. The goal is
 `iioengine@2.0.0` on npm as the `latest` version, built and published by GitHub Actions from a
 `v2.0.0` tag and GitHub Release, with CI on every pull request, a README fit for the first stable
 release, the usual badges, and two sets of instructions for coding agents: one for agents
@@ -9,17 +9,23 @@ games with it.
 
 ## Where things stand
 
-- **Tests:** Vitest, about 300 tests in `tests/`, run in Node with happy-dom for browser APIs, plus
-  `npm run test:package` (packs and installs the package in an empty project). No coverage report.
-- **CI:** none. No `.github/` folder, so nothing checks pull requests; `main` is protected only by
-  the "Protect main" ruleset (one approval, no force pushes or deletion).
-- **Versions:** `package.json` and `iio.version` in `src/index.ts` both say `2.0.0-alpha.0`, kept
-  in step by hand. npm has only iio 1 (`1.0.0` to `1.0.2`, `latest` → `1.0.2`). The repository has
-  no git tags or GitHub Releases at all (the design doc mentions a `v1.4.0` tag that does not exist).
-- **README:** says the alpha is published under `next`; it never was. The GitHub repo's description
-  and homepage still point at iio 1 (`iio.js.org`).
-- **Package metadata:** `exports`, `files`, `sideEffects`, `repository`, `homepage`, `bugs` and
-  `keywords` are set. No `engines` field.
+- **Box2D physics** is merged: the `iioengine/box2d` entry point (#65), bodies and syncing (#66),
+  contacts, joints, drag, queries and debug draw (#69). Its demos, rain-and-throw and billiards, are
+  in #70. `box2d3-wasm` is an optional peer dependency (`^6.0.0`) and a dev dependency. The Box2D
+  plan's last step ("publish `2.0.0-alpha.0` under `next`") is replaced by this plan: the first
+  release is `2.0.0`.
+- **Tests:** done in PR 1 (#68). About 366 Vitest tests in Node with happy-dom, including the Box2D
+  ones against the real `box2d3-wasm`; `npm run coverage` with a floor; `npm run lint:package`
+  (`publint`, `arethetypeswrong`) for both entry points; `npm run test:package`; `engines.node`
+  `^22.12.0 || ^24.0.0 || >=26.0.0`; a test keeping `iio.version` equal to `package.json`.
+- **CI:** PR 2 (#71) runs all of that on Node 22 and 24, and `Test (Node 22)` and `Test (Node 24)`
+  are already required checks in the "Protect main" ruleset. Waiting for review.
+- **Versions:** `package.json` and `iio.version` say `2.0.0-alpha.0`. npm has only iio 1 (`1.0.0` to
+  `1.0.2`, `latest` → `1.0.2`). No git tags or GitHub Releases yet.
+- **Still saying "alpha" or `@next`:** the README (its banner, `npm install iioengine@next`, and the
+  physics install line `npm install iioengine@next box2d3-wasm`), `docs/iio2-design.md` (iio 2
+  "published as `2.0.0-alpha.*` under the `next` tag") and `docs/box2d-plan.md` (its opening and last
+  step). The GitHub repo's description and homepage still point at iio 1 (`iio.js.org`).
 
 ## Decisions
 
@@ -42,7 +48,7 @@ games with it.
 
 PRs 1, 2, 3, 5 and 6 can run in parallel; 4 needs 1 to 3; then the release itself.
 
-### 1. Test suite and package checks
+### 1. Test suite and package checks (done: #68)
 
 - `@vitest/coverage-v8`; scripts `test` (run once), `test:watch`, `coverage` (text summary plus an
   `lcov` report for CI). Record the starting coverage; add a floor in `vite.config.ts` a little
@@ -58,7 +64,7 @@ PRs 1, 2, 3, 5 and 6 can run in parallel; 4 needs 1 to 3; then the release itsel
   run one file or one test (`npx vitest run tests/scene.test.ts -t "timers"`), and how to read
   coverage.
 
-### 2. GitHub CI
+### 2. GitHub CI (in review: #71)
 
 - `.github/workflows/ci.yml`, named **CI**, on pull requests and pushes to `main`:
   `npm ci`, `npm run typecheck`, `npm run coverage`, `npm run build`, `npm run test:package`,
@@ -92,13 +98,22 @@ PRs 1, 2, 3, 5 and 6 can run in parallel; 4 needs 1 to 3; then the release itsel
   | License | `img.shields.io/npm/l/iioengine` (MIT) |
   | Coverage | Codecov, only if we sign up for it; otherwise leave it out rather than show a static number |
 
-- `CHANGELOG.md` with the `2.0.0` entry.
+- `CHANGELOG.md` with the `2.0.0` entry, including optional Box2D physics (`iioengine/box2d`,
+  needs `box2d3-wasm`).
+- Every install line becomes plain `npm install iioengine` (and `npm install iioengine box2d3-wasm`
+  for physics); remove the alpha banner; fix the "alpha under `next`" lines in
+  `docs/iio2-design.md` and `docs/box2d-plan.md`.
+- Keep the README's physics section, saying plainly that physics is optional, needs `box2d3-wasm`,
+  and adds about 700 KB of wasm only to games that use it. The bundle-size badge measures the core
+  entry, which is right: physics is not in it.
 - Repository settings (via `gh`): description "A 2D game engine for the browser: top-down,
   isometric, side-scrolling and racing views, with optional Box2D physics", homepage (the demos
   site, below, or the npm page), and topics (`game-engine`, `canvas`, `typescript`, `2d`,
   `isometric`, `box2d`, `gamedev`).
 - Optional but cheap: deploy `demos/` to GitHub Pages from CI (Pages is already enabled on the
-  repo), so the README links to demos people can play without cloning.
+  repo), so the README links to demos people can play without cloning. The Box2D demos need the
+  `box2d3-wasm` files in that build, and must use its `compat` build there: GitHub Pages can't send
+  the cross-origin isolation headers the threaded `deluxe` build needs.
 - Fix the design doc's mention of a `v1.4.0` tag.
 
 ### 4. Release workflow and version bump
@@ -205,9 +220,10 @@ project on request.
    then `gh release create v2.0.0 --title "iio Engine 2.0.0" --notes-file <changelog entry>`.
    Publishing the release starts the release workflow. (I can run these with your go-ahead; they
    publish to npm.)
-4. Check: the workflow is green; `npm view iioengine` shows `latest: 2.0.0` with provenance;
-   `npm install iioengine` in an empty project works, without Box2D; installing `box2d3-wasm` too
-   makes `iioengine/box2d` work; the README badges all render.
+4. Check: the workflow is green; `npm view iioengine` shows `latest: 2.0.0` with provenance and
+   `box2d3-wasm` as an optional peer; `npm install iioengine` in an empty project installs no
+   Box2D, and `import('iioengine/box2d')` there fails with the install message; adding
+   `npm install box2d3-wasm` makes the README's physics example run; the README badges all render.
 5. Housekeeping: `npm dist-tag add iioengine@1.0.2 v1`; tag the last iio 1 commit `v1.4.1` with a
    GitHub Release marked as the old line; close the loop on anything the release turned up.
 
