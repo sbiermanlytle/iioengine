@@ -155,6 +155,24 @@ describe('scene.onRemove listeners that remove or throw', () => {
     expect(companion.scene).toBeNull()
   })
 
+  it('still reports entities a throwing listener removed, in the same update', () => {
+    const scene = new Scene()
+    const gone: string[] = []
+    const first = scene.add({ data: { name: 'first' } })
+    const companion = scene.add({ data: { name: 'companion' } })
+    scene.onRemove((e) => {
+      gone.push(e.data.name as string)
+      if (e === first) {
+        companion.remove()
+        throw new Error('listener failed')
+      }
+    })
+    first.remove()
+    expect(() => scene.step(1 / 60)).toThrow('listener failed')
+    expect(gone).toEqual(['first', 'companion'])
+    expect(scene.entities).toEqual([])
+  })
+
   it('finishes moving an entity to another scene when a listener throws, then rethrows', () => {
     const a = new Scene()
     const b = new Scene()

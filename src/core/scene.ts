@@ -240,7 +240,9 @@ export class Scene {
         if (i >= 0) list.splice(i, 1)
         this.detach(e, out)
       }
-      failure ??= this.report(out)
+      // Report every batch, even after an earlier one failed; keep only the first error.
+      const batchFailure = this.report(out)
+      failure ??= batchFailure
     }
     return failure
   }
