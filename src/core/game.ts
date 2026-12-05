@@ -137,6 +137,7 @@ export class Game {
   private readonly renderer: Renderer
   private readonly loop: Loop
   private readonly resizeObserver: ResizeObserver | null
+  private readonly destroyListeners = new Set<() => void>()
   private readonly resizeListeners = new Set<(width: number, height: number) => void>()
   private readonly ownsCanvas: boolean
   /** A caller's canvas's attributes before iio changed them, restored by `destroy()`. */
@@ -224,6 +225,26 @@ export class Game {
 
   onUpdate(fn: (dt: number) => void): () => void {
     return this.scene.onUpdate(fn)
+  }
+
+  /** Calls `fn` after entity updates and before collision rules. See `Scene.onAfterUpdate`. */
+  onAfterUpdate(fn: (dt: number) => void): () => void {
+    return this.scene.onAfterUpdate(fn)
+  }
+
+  /** Calls `fn` for each entity as it leaves the scene. See `Scene.onRemove`. */
+  onRemove(fn: (entity: Entity) => void): () => void {
+    return this.scene.onRemove(fn)
+  }
+
+  /**
+   * Calls `fn` once when the game is destroyed, before its canvas and listeners go. If one throws,
+   * the rest still run and the game is still torn down; `destroy()` then rethrows the first error.
+   * Returns a function that stops it.
+   */
+  onDestroy(fn: () => void): () => void {
+    this.destroyListeners.add(fn)
+    return () => this.destroyListeners.delete(fn)
   }
 
   /** Calls `fn` every `seconds` of game time. See `Scene.every`. */
@@ -372,6 +393,15 @@ export class Game {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    // A listener that throws does not stop the others or the teardown; its error is rethrown after.
+    let failure: { error: unknown } | null = null
+    for (const fn of [...this.destroyListeners]) {
+      try {
+        fn()
+      } catch (error) {
+        failure ??= { error }
+      }
+    }
     this.loop.stop()
     this.input.destroy()
     this.resizeObserver?.disconnect()
@@ -382,6 +412,7 @@ export class Game {
       if (value === null) this.canvas.removeAttribute(name)
       else this.canvas.setAttribute(name, value)
     }
+    if (failure) throw failure.error
   }
 
   /** Runs one fixed update. The loop calls this; call it yourself only on a paused game. */

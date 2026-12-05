@@ -347,6 +347,15 @@ tick.cancel()
 `Scene` owns timers, so they run in tests without a browser. A long update runs a timer as many times
 as it fell due, in order.
 
+### Update order and hooks
+
+Each fixed update runs: `savePrev` on every entity, `onUpdate` listeners, timers, entity updates
+(behaviours, `onUpdate`, then `vel` and `spin` unless `integrate` is false), `onAfterUpdate`
+listeners, collision rules, then removals, when `onRemove` listeners hear about each entity leaving.
+`game.onDestroy` runs once as the game is destroyed. These are what an optional system such as
+physics (`docs/box2d-plan.md`) plugs into: it steps after entity updates, owns the positions of
+entities with `integrate: false`, and frees its own objects on removal and destroy.
+
 ## The four views
 
 ### Top-down
