@@ -67,7 +67,8 @@ is the other strong wasm physics engine. The request was Box2D, and v3 matches i
   for pages loading from a CDN or serving the wasm from somewhere unusual.
 - **Checked by a test.** CI-style script: build, `npm pack`, install the tarball in an empty
   project, and assert that `box2d3-wasm` was not installed, that `dist/iio.js` contains no reference
-  to it, and that importing `iioengine/box2d` without it gives the install message.
+  to it, that importing `iioengine/box2d` without it still succeeds (Box2D is loaded lazily), and
+  that calling `box2d()` then rejects with the install message.
 
 ## The API
 
@@ -136,9 +137,12 @@ game.input.on('press', 'pointer', () => physics.drag(game.input.pointer.world)) 
 - **Rotation direction.** Box2D angles turn counter-clockwise in its own axes. In y-up views
   (side-scroller) that is anticlockwise on screen, so `rotation = -angle`; in y-down views it
   already matches iio's clockwise `rotation`. Covered by tests in both views.
-- iio's `block` response should not be used on physics bodies (two systems pushing the same thing);
-  `game.collide` with no response still works for plain overlap checks. Using `block` on a body
-  logs a warning.
+- **Two separate collision systems, by design.** An entity with a physics body is Box2D's alone:
+  its contacts come from `onContact`, `onContactEnd` and `onSensor`, never from `game.collide`. iio's
+  tag rules are for entities without bodies, and the two never act on the same object. They would
+  disagree anyway: an iio `box` collider stays axis-aligned whatever the entity's rotation, while the
+  Box2D box made from it turns with the body. `box2d()` warns once if a body's tags match a
+  `game.collide` rule.
 - Removing an entity destroys its body and joints.
 
 ### Small core changes it needs
