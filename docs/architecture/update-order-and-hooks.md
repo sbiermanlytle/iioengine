@@ -68,11 +68,13 @@ if (this.refileIfMoved(pass, e, at) || !e.has(rule.a)) return
 Iterate copies of listener sets (`for (const fn of [...this.listeners])`) so a listener can remove
 itself, and drain queues until empty rather than from a snapshot (`Scene.flush`, #64).
 
-## A throwing listener leaves nothing half done
+## Hooks that promise it leave nothing half done when a listener throws
 
-When a listener throws, finish the work in hand (the move, the removal batch, the teardown), still
-run every other listener, then rethrow the first error (#64, four findings). `Scene.report`,
-`Scene.flush` and `Game.destroy` are the pattern.
+Some hooks run listeners in the middle of work that must not stop halfway: `onRemove` (removals and
+moves between scenes), `game.onDestroy` (teardown) and Box2D's contact and sensor handlers. There,
+a throwing listener does not stop the work or the other listeners; the first error is rethrown once
+everything has finished (#64, four findings). `Scene.report`, `Scene.flush`, `Game.destroy` and the
+contact dispatch in `src/box2d/physics.ts` are the pattern, and a new hook of that kind follows it.
 
 ```ts
 // Don't (#64): once one batch failed, later batches were never reported.
@@ -81,6 +83,11 @@ failure ??= this.report(out)
 const batchFailure = this.report(out)
 failure ??= batchFailure
 ```
+
+The rest of `Scene.step` does not promise this. An error from an `onUpdate` or `onAfterUpdate`
+listener, a timer, a behaviour or a collision handler propagates at once: the listeners after it,
+collisions, removals and `scene.time` for that step do not run. Don't write docs or code that
+assume otherwise. Making the whole step finish would change behaviour, so it needs its own PR.
 
 ## Timers run on game time
 

@@ -57,7 +57,7 @@ The reasons and examples are in the files below.
 11. Validate every scale (unit, tile size, zoom, lengths divided by) with `checkScale`; reject bad numbers with a `RangeError` saying `iio: …`.
 12. A feature works in every projection, including y-up `sideScroller` and perspective `road`, and has a test there.
 13. Callbacks (handlers, listeners, `onComplete`) may move, remove, untag or reshape anything: re-read state after each one.
-14. A listener that throws never leaves state half-changed: finish the work, run the other listeners, then rethrow the first error.
+14. Where a hook promises it (`onRemove`, moves, `onDestroy`, Box2D contact handlers), a throwing listener leaves nothing half done: finish, run the rest, rethrow the first error.
 15. A game leaves the page as it found it: listeners on its canvas, nothing left after `destroy()`, the host's attributes restored.
 16. Public API changes go through `src/index.ts` with typed options objects, and are listed in `CHANGELOG.md`.
 
@@ -91,6 +91,7 @@ Read [`docs/architecture.md`](docs/architecture.md), then the files for what you
 ## Skill
 
 The `iio-dev` skill (`/iio-dev` in Claude Code) checks a change against these rules before a PR.
-It lives in `.claude/skills/iio-dev/SKILL.md` (Claude Code, Copilot, Cursor); `.agents/skills/iio-dev`
-links to it for Codex, Gemini CLI and others that read `.agents/skills`. It holds no rules of its
+It lives in `.claude/skills/iio-dev/SKILL.md` (Claude Code, Copilot, Cursor) and, as an identical
+copy, in `.agents/skills/iio-dev/SKILL.md` (Codex, Gemini CLI and others that read `.agents/skills`);
+edit both, and `tests/agentSkills.test.ts` checks they match. It holds no rules of its
 own: this file and `docs/architecture/` are the source.
