@@ -253,6 +253,9 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 Each version is an annotated `vX.Y.Z` tag on `main` and a GitHub Release from that tag; publishing
 the release is what publishes to npm.
 
+> The release workflow, `.github/workflows/release.yml`, is not in the repository yet; it comes
+> with the 2.0.0 version bump. Until then, publishing a GitHub Release publishes nothing.
+
 1. Open a pull request that sets the version in `package.json`, `package-lock.json` and
    `iio.version`, and moves the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under the new
    version. Merge it once CI is green.
@@ -260,7 +263,7 @@ the release is what publishes to npm.
    `git tag -a v2.0.0 -m "iio Engine 2.0.0" && git push origin v2.0.0`.
 3. Create the GitHub Release from the tag, with the changelog entry as its notes:
    `gh release create v2.0.0 --title "iio Engine 2.0.0" --notes-file notes.md`.
-4. The release workflow checks the tag matches `package.json`, runs the same checks as CI, and runs
+4. The release workflow (`.github/workflows/release.yml`) checks the tag matches `package.json`, runs the same checks as CI, and runs
    `npm publish --provenance` through npm's trusted publishing (no npm token in the repository).
    Prereleases such as `2.1.0-rc.1` go out under the `next` tag; other versions become `latest`.
 

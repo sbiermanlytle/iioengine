@@ -41,7 +41,8 @@ is not compatible with iio 1, which stays in `archived-v1/` and on npm as `iioen
   joints, dragging, raycasts and area queries, and debug drawing. Games that don't import it don't
   install or bundle Box2D.
 - **Packaging:** an ES module and a UMD build with type declarations, no runtime dependencies,
-  and `engines.node` set to Node 22.12 or later.
+  and `engines.node` set to Node 22.12 or later on 22, Node 24, or Node 26 and
+  later (`^22.12.0 || ^24.0.0 || >=26.0.0`).
 - **Demos** for every view, Box2D rain-and-throw and billiards, and iio 1's demos rebuilt.
 
 ### Changed
