@@ -101,6 +101,30 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
 
 The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 
+## Physics (optional)
+
+Rigid-body physics comes from Box2D v3 through a separate entry point, `iioengine/box2d`. Box2D is
+not installed with iio and is not in games that never import it; install it alongside iio:
+
+```bash
+npm install iioengine@next box2d3-wasm
+```
+
+```ts
+import { box2d } from 'iioengine/box2d'
+
+const physics = await box2d(game)  // gravity from a side-scroller's projection, none in other views
+// ...
+physics.destroy()                  // frees the Box2D world when the game ends
+```
+
+`box2d()` loads Box2D's `compat` build when called (about 240 KB gzipped: 212 KB of wasm and 27 KB
+of JavaScript). `box2d(game, { threads: true })` uses the faster `deluxe` build on cross-origin
+isolated pages, and `box2d(game, { factory })` takes a Box2D factory loaded some other way, such as
+from a CDN. Without `box2d3-wasm` installed, `box2d()` rejects with a message saying to install it.
+Bodies, contacts and joints are still being built; the plan is in
+[docs/box2d-plan.md](docs/box2d-plan.md).
+
 ## Status
 
 Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting),
@@ -120,6 +144,7 @@ npm run dev        # demos at http://localhost:5173/demos/
 npm test
 npm run typecheck
 npm run build
+npm run test:package   # packs and installs the package in an empty project
 ```
 
 ## License

@@ -13,6 +13,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/iio.js",
       "require": "./dist/iio.umd.cjs"
+    },
+    "./box2d": {
+      "types": "./dist/box2d/index.d.ts",
+      "import": "./dist/box2d.js"
     }
   },
   "files": [
@@ -37,12 +41,22 @@
   ],
   "scripts": {
     "dev": "vite --open /demos/",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "test:package": "node scripts/test-package.mjs"
+  },
+  "peerDependencies": {
+    "box2d3-wasm": "^6.0.0"
+  },
+  "peerDependenciesMeta": {
+    "box2d3-wasm": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "box2d3-wasm": "^6.0.0",
     "happy-dom": "^21.0.4",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",

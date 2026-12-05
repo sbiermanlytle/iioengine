@@ -1,0 +1,82 @@
+// Checks the published package the way a game installs it: builds, packs the tarball, installs it
+// into an empty project without box2d3-wasm, and checks that Box2D is neither installed nor
+// referenced by the core entry, and that `iioengine/box2d` explains how to install it. Then it
+// installs box2d3-wasm and checks that `box2d()` loads it.
+//
+//   npm run test:package               build, pack, install, check
+//   npm run test:package -- --no-build reuse the current dist/
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = resolve(fileURLToPath(import.meta.url), '../..')
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+const run = (args, cwd) => execFileSync(npm, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+
+let failures = 0
+function check(ok, message) {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${message}`)
+  if (!ok) failures++
+}
+
+if (!process.argv.includes('--no-build')) run(['run', 'build'], root)
+
+const work = mkdtempSync(join(tmpdir(), 'iioengine-package-'))
+try {
+  const packed = JSON.parse(run(['pack', '--json', '--pack-destination', work], root))
+  const tarball = join(work, packed[0].filename)
+
+  const app = join(work, 'app')
+  mkdirSync(app)
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'app', private: true, type: 'module' }))
+  run(['install', '--no-audit', '--no-fund', tarball], app)
+
+  const pkg = join(app, 'node_modules', 'iioengine')
+  check(existsSync(pkg), 'iioengine is installed')
+  check(!existsSync(join(app, 'node_modules', 'box2d3-wasm')), 'box2d3-wasm is not installed')
+
+  // Every built file except the box2d entry: the core entry, the UMD build and any shared chunk.
+  const dist = join(pkg, 'dist')
+  const scripts = readdirSync(dist).filter((f) => /\.(m?js|cjs)$/.test(f) && f !== 'box2d.js')
+  check(scripts.includes('iio.js') && scripts.includes('iio.umd.cjs'), `core builds are present (${scripts.join(', ')})`)
+  for (const file of scripts) {
+    check(!readFileSync(join(dist, file), 'utf8').includes('box2d3-wasm'), `dist/${file} does not reference box2d3-wasm`)
+  }
+  check(existsSync(join(dist, 'box2d.js')), 'dist/box2d.js is present')
+  check(existsSync(join(dist, 'box2d', 'index.d.ts')), 'dist/box2d/index.d.ts is present')
+
+  // Node resolves the package from the app, as a game would.
+  writeFileSync(
+    join(app, 'check.mjs'),
+    `
+import * as iio from 'iioengine'
+import { box2d } from 'iioengine/box2d'
+if (typeof iio.sideScroller !== 'function') throw new Error('core entry did not load')
+const game = { projection: iio.sideScroller() }
+try {
+  await box2d(game)
+  console.log('RESOLVED')
+} catch (e) {
+  console.log(String(e && e.message))
+}
+`,
+  )
+  const box2dResult = () => execFileSync(process.execPath, ['check.mjs'], { cwd: app, encoding: 'utf8' }).trim()
+  const missing = box2dResult()
+  check(missing.includes('npm install box2d3-wasm'), `box2d() without box2d3-wasm rejects with the install message (got: ${missing})`)
+
+  const peer = JSON.parse(readFileSync(join(root, 'node_modules', 'box2d3-wasm', 'package.json'), 'utf8')).version
+  run(['install', '--no-audit', '--no-fund', `box2d3-wasm@${peer}`], app)
+  const installed = box2dResult()
+  check(installed === 'RESOLVED', `box2d() loads box2d3-wasm once it is installed (got: ${installed})`)
+} finally {
+  rmSync(work, { recursive: true, force: true })
+}
+
+if (failures) {
+  console.error(`\n${failures} packaging check(s) failed`)
+  process.exit(1)
+}
+console.log('\npackaging checks passed')

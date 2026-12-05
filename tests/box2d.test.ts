@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import { box2d, CREATE_FAILED_MESSAGE, INSTALL_MESSAGE, type Box2DFactory, type Box2DWorld } from '../src/box2d'
+import { isometric, sideScroller, topDown, type Game, type Projection } from '../src'
+
+/** `box2d()` reads only the game's projection, so these tests run in Node without a canvas. */
+function gameWith(projection: Projection): Game {
+  return { projection } as unknown as Game
+}
+
+describe('box2d()', () => {
+  it('loads box2d3-wasm, creates a world and destroys it', async () => {
+    const physics = await box2d(gameWith(topDown()))
+    const { module, worldId } = physics
+    expect(module.b2World_IsValid(worldId)).toBe(true)
+    expect(physics.destroyed).toBe(false)
+
+    physics.destroy()
+    expect(physics.destroyed).toBe(true)
+    expect(module.b2World_IsValid(worldId)).toBe(false)
+    physics.destroy()
+  })
+
+  it("takes gravity from a side-scroller's projection, pointing down", async () => {
+    const physics = await box2d(gameWith(sideScroller({ gravity: 25 })))
+    expect(physics.gravity).toEqual({ x: 0, y: -25 })
+    const g = physics.module.b2World_GetGravity(physics.worldId)
+    expect([g.x, g.y]).toEqual([0, -25])
+    physics.destroy()
+  })
+
+  it('has no gravity in other views, and takes gravity from options', async () => {
+    const flat = await box2d(gameWith(isometric({ tile: [64, 32] })))
+    expect(flat.gravity).toEqual({ x: 0, y: 0 })
+    flat.destroy()
+
+    const custom = await box2d(gameWith(sideScroller()), { gravity: { x: 1, y: 2 } })
+    expect(custom.module.b2World_GetGravity(custom.worldId).y).toBe(2)
+    custom.destroy()
+  })
+
+  it('rejects gravity that is not finite', async () => {
+    await expect(box2d(gameWith(topDown()), { gravity: [0, Number.NaN] })).rejects.toThrow(RangeError)
+  })
+
+  it("rejects gravity too large for Box2D's 32-bit floats, before loading Box2D", async () => {
+    let calls = 0
+    const factory: Box2DFactory = async () => {
+      calls++
+      throw new Error('should not load')
+    }
+    await expect(box2d(gameWith(topDown()), { gravity: [0, 1e40], factory })).rejects.toThrow(/32-bit/)
+    expect(calls).toBe(0)
+  })
+
+  it('rejects when Box2D has no world to give, and works again once one is destroyed', async () => {
+    // One module for every world, so they share its world slots.
+    const { default: real } = await import('box2d3-wasm/compat')
+    const module = await real()
+    const factory: Box2DFactory = async () => module
+    const worlds: Box2DWorld[] = []
+    let failure: unknown = null
+    for (let i = 0; i < 4096 && !failure; i++) {
+      try {
+        worlds.push(await box2d(gameWith(topDown()), { factory }))
+      } catch (error) {
+        failure = error
+      }
+    }
+    expect((failure as Error | null)?.message).toBe(CREATE_FAILED_MESSAGE)
+    expect(worlds.every((w) => module.b2World_IsValid(w.worldId))).toBe(true)
+
+    worlds.pop()!.destroy()
+    const again = await box2d(gameWith(topDown()), { factory })
+    expect(module.b2World_IsValid(again.worldId)).toBe(true)
+    for (const w of [...worlds, again]) w.destroy()
+  })
+
+  it('uses a factory it is given instead of importing one', async () => {
+    const { default: real } = await import('box2d3-wasm/compat')
+    let calls = 0
+    const factory: Box2DFactory = (options) => {
+      calls++
+      return real(options)
+    }
+    const physics = await box2d(gameWith(topDown()), { factory })
+    expect(calls).toBe(1)
+    physics.destroy()
+  })
+
+  it('falls back to compat when threads are asked for on a page that is not cross-origin isolated', async () => {
+    const physics = await box2d(gameWith(topDown()), { threads: true })
+    expect(physics.module.b2World_IsValid(physics.worldId)).toBe(true)
+    physics.destroy()
+  })
+
+  it('names the package to install in its error', () => {
+    expect(INSTALL_MESSAGE).toContain('npm install box2d3-wasm')
+  })
+})

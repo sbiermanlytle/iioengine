@@ -437,10 +437,21 @@ src/
   sprite.ts        images, animations and shapes
   tilemap.ts       iio.tilemap()
   index.ts         the `iio` export
+  box2d/           the optional `iioengine/box2d` entry point (Box2D physics)
 demos/             one demo per view, plus ports of iio 1 demos
 tests/             Vitest unit tests (math, collision, projections, loop)
 docs/
 ```
+
+### Physics (optional)
+
+Box2D v3 physics lives in a second entry point of the same package, `iioengine/box2d`, built from
+`src/box2d/`. Its Box2D, the `box2d3-wasm` package, is an optional peer dependency: `npm install
+iioengine` does not install it, and a game that wants physics runs `npm install box2d3-wasm` too.
+`box2d(game)` imports it only when called, so the core entry never references it, and the ES build
+shares common code between the two entries in one chunk. The UMD build is the core only.
+`npm run test:package` packs the package, installs it into an empty project and checks all of this.
+The plan is in [box2d-plan.md](box2d-plan.md).
 
 The npm package is `iioengine` (iio 1 is `iioengine@1`). iio 2 is published as `2.0.0-alpha.*` under the `next` tag until it is stable.
 
