@@ -117,24 +117,35 @@ game.input.on('press', 'pointer', () => physics.drag(game.input.pointer.world)) 
 
 | iio collider | Box2D shape |
 |---|---|
-| `box` | offset box polygon; on a body that can rotate, the entity's collider also becomes the same rectangle as a four-point `poly` (see below) |
-| `circle` | circle |
+| `box` | offset box polygon (the entity's collider becomes a four-point `poly`; see below) |
+| `circle` | circle (an offset one makes the entity's collider an equal-radii `ellipse`; see below) |
 | convex `poly` | polygon (Box2D allows 8 points; more is an error saying so) |
 | `line` | segment |
 | `ellipse` | 8-point polygon fitted to it (Box2D has no ellipses; documented as approximate) |
 | `offset` | the shape's local offset |
 | solid tiles via `solids()` | chain shapes along their outer edges |
 
-**Keeping iio's hit tests in step with the body.** iio's `box` collider stays upright whatever the
-entity's rotation (tiles and platformer hitboxes rely on that), but a Box2D box turns with its body.
-Clicking still uses iio's collider: `entity.contains`, `game.onClick` and `game.entitiesAt` test
-against it, so a tipped-over crate would be grabbed from empty space beside it. So when
-`physics.body()` attaches to an entity with a `box` collider and the body can rotate (no
-`fixedRotation`), it replaces the collider with the same rectangle (and offset) as a four-point
-`poly`, which iio turns with `rotation`. The two then agree exactly. Bodies with `fixedRotation`,
-and entities without bodies, keep the upright `box`. Circles already agree; an `ellipse` agrees
-only as closely as its 8-point Box2D polygon does. Tested by clicking near the corners of a box at
-45°.
+**Keeping iio's hit tests in step with the body.** Clicking uses iio's collider:
+`entity.contains`, `game.onClick` and `game.entitiesAt` test against it. Box2D turns every shape
+with its body, offsets included, but two iio colliders ignore the entity's rotation: a `box` stays
+upright, and a `circle`'s `offset` stays put. A body's angle is not always zero even when it cannot
+turn, since `fixedRotation` keeps whatever angle the body started at. So whenever `physics.body()`
+attaches, it rewrites those two into the iio forms that do turn with `rotation` (offsets included):
+
+- a `box` becomes the same rectangle as a four-point `poly`, with the same `offset`;
+- a `circle` with an `offset` becomes an `ellipse` with both radii equal to the circle's, with the
+  same `offset`. A circle with no offset is unchanged, since turning cannot move it.
+
+The Box2D shape is built from the collider as written, before this rewrite, so an offset circle
+stays a true Box2D circle.
+
+`poly`, `line` and `ellipse` already turn with `rotation`. Since iio's `rotation` equals the body's
+angle (see below), the iio collider and the Box2D shape then cover the same area for every body,
+whatever its angle and whether or not it can turn. The one inexact case is an `ellipse`, which
+Box2D only has as an 8-point polygon. Entities without bodies keep their colliders as written.
+Tested at 45° and 90°, with and without `fixedRotation`: points near a rotated box's corners and
+on either side of an offset circle give the same answer from `entity.contains` and from a Box2D
+point query.
 
 ### Sync with the entity
 
