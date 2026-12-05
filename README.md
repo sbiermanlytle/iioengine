@@ -248,6 +248,10 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 
 `test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
+On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `coverage`, the build,
+`test:package` and `lint:package` on Node 22 and 24 for every pull request and push to `main`;
+pull requests need it green to merge.
+
 ## Releasing
 
 Each version is an annotated `vX.Y.Z` tag on `main` and a GitHub Release from that tag; publishing
@@ -263,8 +267,9 @@ the release is what publishes to npm.
    `git tag -a v2.0.0 -m "iio Engine 2.0.0" && git push origin v2.0.0`.
 3. Create the GitHub Release from the tag, with the changelog entry as its notes:
    `gh release create v2.0.0 --title "iio Engine 2.0.0" --notes-file notes.md`.
-4. The release workflow (`.github/workflows/release.yml`) checks the tag matches `package.json`, runs the same checks as CI, and runs
-   `npm publish --provenance` through npm's trusted publishing (no npm token in the repository).
+4. The release workflow (`.github/workflows/release.yml`) checks the tag matches `package.json`,
+   runs the same checks as CI, and runs `npm publish --provenance` through npm's trusted publishing
+   (no npm token in the repository).
    Prereleases such as `2.1.0-rc.1` go out under the `next` tag; other versions become `latest`.
 
 ## License
