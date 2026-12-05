@@ -105,7 +105,7 @@ game.input.on('press', 'pointer', () => physics.drag(game.input.pointer.world)) 
 | `box2d(game, options)` | Starts Box2D and returns the physics world. Options: `gravity` (defaults to `[0, -projection.gravity]` in a side-scroller, `[0, 0]` otherwise), `subSteps` (default 4), `threads`, `factory`. |
 | `physics.body(options)` | Behaviour making the entity a body: `type` (`dynamic`, `kinematic`, `static`), `density`, `friction`, `restitution`, `linearDamping`, `angularDamping`, `gravityScale`, `fixedRotation`, `bullet` (continuous collision for fast things), `sensor`, `enabled`. |
 | `physics.bodyOf(entity)` | The body handle: `velocity`, `angularVelocity`, `applyForce`, `applyImpulse`, `applyTorque`, `setTransform`, `awake`, `type`. |
-| `physics.solids(tag)` | Static ground from tagged entities (tilemaps), merged into chain shapes. |
+| `physics.solids(tag)` | Static ground from tagged entities (tilemaps), at their world positions, merged into chain shapes. |
 | `physics.onContact(a, b, fn)` / `onContactEnd` / `onSensor` | Contact and sensor events by tag, with the contact point and normal. |
 | `physics.joint.*` | `revolute`, `prismatic`, `distance`, `weld`, `wheel`, `motor`. |
 | `physics.drag(point)` | Grabs the dynamic body under a point and pulls it with a motor joint's spring target. Box2D v3.2 removed the mouse joint; the motor joint now does this job. |
@@ -150,9 +150,15 @@ point query.
 ### Sync with the entity
 
 - After entity updates and before iio's own collision rules, the world steps once per fixed update
-  with iio's `dt`. Dynamic bodies write back `pos` (x, y), `rotation` and `vel`; kinematic bodies
-  read `vel` and `spin` from the entity; static bodies read `pos` when moved. Interpolated drawing
-  keeps working because positions change after the step's `savePrev`.
+  with iio's `dt`. Dynamic bodies write back their position, `rotation` and `vel`; kinematic bodies
+  read `vel` and `spin` from the entity; static bodies read the entity's position when it moves.
+  Interpolated drawing keeps working because positions change after the step's `savePrev`.
+- **World positions, parents included.** Box2D works in world coordinates, but an entity's `pos` is
+  relative to its parent (tilemap tiles are children of the map, offset by its `origin`). Bodies and
+  `solids()` read `entity.worldPos()`, and a body's position is written back as its world position
+  minus its parent's, so `pos` stays parent-relative. iio parents move their children but do not
+  turn them, so only the parents' positions are involved. Tested with a tilemap at a non-zero
+  `origin` and a body under a moved parent.
 - `z` is untouched, so physics works on the ground plane in every view: falling and stacking in the
   side-scroller, billiards or pinball top-down, pushing crates in isometric or three-quarter. The
   road view is not a target.
@@ -163,10 +169,16 @@ point query.
   `rotation = angle` in every view, with no sign change. Tested in a y-up and a y-down view: a body
   given positive angular velocity, its collider points (`resolveCollider`) and its drawn rotation all
   turn the same way.
-- **Two separate collision systems, by design.** An entity with a physics body is Box2D's alone:
-  its contacts come from `onContact`, `onContactEnd` and `onSensor`, never from `game.collide`. iio's
-  tag rules are for entities without bodies, and the two never act on the same object. `box2d()`
-  warns once if a body's tags match a `game.collide` rule.
+- **Two separate collision systems, by design, and enforced.** An entity with a physics body is
+  Box2D's alone: its contacts come from `onContact`, `onContactEnd` and `onSensor`, never from
+  `game.collide`. A warning would not be enough, since a matching rule would still call its handler
+  and its `block` response would still move the body. So entities get a `collides` field (default
+  `true`; a fifth core change, made in PR 2b), and iio's collision system skips any entity with
+  `collides: false`, as either side of every rule. `physics.body()` sets it to `false` on attach (and
+  back to `true` if the body is removed while the entity stays), so tag rules never touch a body.
+  The collider itself stays in use for clicking. `box2d()` still warns once if a rule's tags match
+  a body, since that rule will never fire for it. Tested: a body tagged to match a `block` rule
+  against a wall is neither moved nor reported.
 - Removing an entity destroys its body and joints.
 
 ### Small core changes it needs
@@ -182,21 +194,24 @@ Physics-agnostic, so a future backend or other systems can use them too:
    entities one by one, so `onRemove` alone would never free the Box2D world; physics frees the whole
    world here instead.
 
-All four are in #64.
+All four are in #64. A fifth, `entity.collides` (default `true`; `false` makes iio's collision
+rules skip the entity), comes with PR 2b, since only physics needs it so far.
 
 ## Work, as PRs
 
 1. **Core hooks**: the four changes above, with tests. Small (#64).
-2. **`iioengine/box2d` package and bodies**: the entry point, optional peer dependency, build
-   changes, the packaging test, `box2d()`, `body()`, shapes from colliders, stepping and sync,
-   `bodyOf()`, removal, `solids()`, and tests in Node against the real `box2d3-wasm`.
+2a. **`iioengine/box2d` package**: the entry point, optional peer dependency, build changes, the
+   packaging test, and `box2d()` loading Box2D and creating the world (#65).
+2b. **Bodies**: `body()`, shapes from colliders and the collider rewrite, `entity.collides`,
+   stepping and sync with world positions, `bodyOf()`, removal, freeing on `game.onDestroy`,
+   `solids()`, and tests in Node against the real `box2d3-wasm`.
 3. **Contacts, joints and queries**: `onContact`, `onContactEnd`, `onSensor`, the joints, `drag()`,
    raycasts and point and box queries, `debugDraw`, with tests.
 4. **Demos and docs**: rebuild iio 1's Box2D demo (shapes raining onto the ground, grab and throw
    them) and add a top-down one (billiards or pinball); README and design doc sections. Then
    publish `2.0.0-alpha.0` with the `next` tag.
 
-PRs 1 and 2 must go in order; 3 and 4 can go side by side after 2.
+1 and 2a went side by side; 2b needs both; 3 and 4 can go side by side after 2b.
 
 ## Risks and open questions
 
