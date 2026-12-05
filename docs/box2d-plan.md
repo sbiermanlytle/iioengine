@@ -117,13 +117,24 @@ game.input.on('press', 'pointer', () => physics.drag(game.input.pointer.world)) 
 
 | iio collider | Box2D shape |
 |---|---|
-| `box` | offset box polygon |
+| `box` | offset box polygon; on a body that can rotate, the entity's collider also becomes the same rectangle as a four-point `poly` (see below) |
 | `circle` | circle |
 | convex `poly` | polygon (Box2D allows 8 points; more is an error saying so) |
 | `line` | segment |
 | `ellipse` | 8-point polygon fitted to it (Box2D has no ellipses; documented as approximate) |
 | `offset` | the shape's local offset |
 | solid tiles via `solids()` | chain shapes along their outer edges |
+
+**Keeping iio's hit tests in step with the body.** iio's `box` collider stays upright whatever the
+entity's rotation (tiles and platformer hitboxes rely on that), but a Box2D box turns with its body.
+Clicking still uses iio's collider: `entity.contains`, `game.onClick` and `game.entitiesAt` test
+against it, so a tipped-over crate would be grabbed from empty space beside it. So when
+`physics.body()` attaches to an entity with a `box` collider and the body can rotate (no
+`fixedRotation`), it replaces the collider with the same rectangle (and offset) as a four-point
+`poly`, which iio turns with `rotation`. The two then agree exactly. Bodies with `fixedRotation`,
+and entities without bodies, keep the upright `box`. Circles already agree; an `ellipse` agrees
+only as closely as its 8-point Box2D polygon does. Tested by clicking near the corners of a box at
+45°.
 
 ### Sync with the entity
 
@@ -139,10 +150,8 @@ game.input.on('press', 'pointer', () => physics.drag(game.input.pointer.world)) 
   already matches iio's clockwise `rotation`. Covered by tests in both views.
 - **Two separate collision systems, by design.** An entity with a physics body is Box2D's alone:
   its contacts come from `onContact`, `onContactEnd` and `onSensor`, never from `game.collide`. iio's
-  tag rules are for entities without bodies, and the two never act on the same object. They would
-  disagree anyway: an iio `box` collider stays axis-aligned whatever the entity's rotation, while the
-  Box2D box made from it turns with the body. `box2d()` warns once if a body's tags match a
-  `game.collide` rule.
+  tag rules are for entities without bodies, and the two never act on the same object. `box2d()`
+  warns once if a body's tags match a `game.collide` rule.
 - Removing an entity destroys its body and joints.
 
 ### Small core changes it needs
