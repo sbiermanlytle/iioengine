@@ -156,8 +156,11 @@ it. So the rules are plain Markdown, loaded every session, with one source of tr
 - **A thin `iio-dev` skill** (`.claude/skills/iio-dev/SKILL.md`): a few lines saying to follow
   `AGENTS.md` and read the `docs/architecture/` files for what is being changed. It exists so people
   can run `/iio-dev`, for example to check a change before opening a PR; it holds no rules itself.
-- **Momus**: a small Leviathan PR pointing Momus's review of this repository at `AGENTS.md` and
-  `docs/architecture/` in the repo itself, not a copy, so reviews check the same rules.
+- **Momus**: nothing goes into Leviathan for this repository. Once Momus has repository profiles
+  (Leviathan's `docs/features/momus-repo-profiles.md`, sbiermanlytle/leviathan#539), run
+  `momus init sbiermanlytle/iioengine`; its profile points Momus at `AGENTS.md` and
+  `docs/architecture/` in this repository, read from each PR's checkout, and its TypeScript and
+  `library_api` specialties review the engine's code.
 - Before relying on folder names, check where Codex and other agents look for instructions and
   skills today, and note it in `AGENTS.md`.
 
