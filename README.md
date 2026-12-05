@@ -95,7 +95,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   size changes.
 - **Hooks.** Each update runs `onUpdate` listeners, timers, entity updates, `onAfterUpdate`
   listeners, collision rules, then removals. `game.onRemove(fn)` hears once about every entity leaving (removed, or moved out of the scene),
-  and `game.onDestroy(fn)` about the game ending. An entity with `integrate: false` keeps its
+  and `game.onDestroy(fn)` about the game ending. `game.onDraw((overlay) => overlay.path(points, style))`
+  draws world-space lines over the entities each frame. An entity with `integrate: false` keeps its
   `vel` and `spin` but leaves moving to something else, such as a physics engine.
 - **Scene.** `iio.Scene` is the simulation without the browser, for tests and servers.
 
@@ -111,41 +112,139 @@ npm install iioengine@next box2d3-wasm
 ```
 
 ```ts
-import { box2d } from 'iioengine/box2d'
+import * as iio from 'iioengine'
+import { box2d, type Drag } from 'iioengine/box2d'
 
+const game = iio.start('#game', { projection: iio.sideScroller({ unit: 32 }) })
 const physics = await box2d(game)  // gravity from a side-scroller's projection, none in other views
-// ...
-physics.destroy()                  // frees the Box2D world when the game ends
+
+// A falling crate: physics is a behaviour, and the body's shape is the entity's collider.
+const crate = game.add({
+  pos: [4, 10],
+  sprite: iio.rect(1, '#d08770'),
+  collider: { box: [1, 1] },
+  behaviors: [physics.body({ density: 1, friction: 0.5, restitution: 0.2 })],
+})
+
+// Solid tiles become static ground, merged into chains so bodies slide along them smoothly.
+game.add(iio.tilemap({ rows, tiles: { '#': { sprite, solid: true } }, yUp: true }))
+physics.solids('solid')
+
+physics.bodyOf(crate)!.applyImpulse([0, 5])
+physics.onContact('crate', 'spikes', (crate, spikes, contact) => crate.remove())
+physics.joint.revolute(wheel, car, { motor: { speed: -10, maxTorque: 50 } })
+
+// Grab and throw things.
+let grab: Drag | null = null
+game.input.on('press', 'pointer', () => (grab = physics.drag(game.input.pointer.world)))
+game.onUpdate(() => grab?.moveTo(game.input.pointer.world))
+game.input.on('release', 'pointer', () => grab?.release())
 ```
+
+- **Bodies.** `physics.body(options)` takes `type` (`dynamic`, the default, `kinematic` or `static`),
+  `density`, `friction`, `restitution`, `linearDamping`, `angularDamping`, `gravityScale`,
+  `fixedRotation`, `bullet`, `sensor` and `enabled`. Give each entity its own.
+- **Shapes from colliders.** `box`, `circle`, convex `poly` (Box2D allows up to 8 points; more throws),
+  `line` (a segment) and `ellipse` (an 8-point polygon of the same area, so approximate), each with
+  its `offset`. While an entity has a body its `box` collider is swapped for the same rectangle as a
+  `poly`, and an offset `circle` for an equal-radii `ellipse`, so clicking turns with the body as
+  Box2D does. Assigning a new `collider` rebuilds the shape at the next step.
+- **Syncing.** The world steps once per fixed update, after entity updates and before collision
+  rules. Dynamic and kinematic bodies write `pos` (relative to the parent, parents first), `rotation`,
+  `vel` and `spin` back to the entity; kinematic bodies move by `vel` and `spin`; static bodies follow
+  their entity when it moves. Setting `pos`, `rotation`, `vel` or `spin` from game code passes the
+  change on to the body. `rotation` turns the same way as Box2D's angle in every view. `z` is left
+  alone, so physics works on the ground plane of any view.
+- **The body handle.** `physics.bodyOf(entity)` has `velocity`, `angularVelocity`, `applyForce`,
+  `applyImpulse`, `applyTorque`, `setTransform`, `awake`, `enabled` and `type`.
+- **Contacts.** `physics.onContact(a, b, fn)` calls `fn(a, b, { point, points, normal })` when bodies
+  tagged `a` and `b` start touching (the normal points from the first to the second);
+  `onContactEnd`, `onSensor(sensor, visitor, fn)` and `onSensorEnd` work the same way. On ground from
+  `solids()` each tile counts on its own, with its own tags: sliding from one tile onto the next
+  begins a contact with the new tile and ends the one with the old. Collision rules
+  (`game.collide`) skip entities with bodies, and iio warns once if a rule names one.
+- **Joints.** `physics.joint.revolute`, `prismatic`, `wheel`, `distance`, `weld` and `motor` join two
+  entities' bodies, or one and the world (`null`), at world anchors, with limits, motors and
+  springs. Revolute, prismatic and wheel joints have a settable `motorSpeed`; distance joints a
+  settable `length`, and with `limits` they go slack between them, like a rope. A joint goes when either body does.
+- **Dragging.** `physics.drag(point)` grabs the dynamic body under a point and pulls it with a spring
+  towards wherever `moveTo` says until `release()`.
+- **Queries.** `physics.raycast(from, to)` gives the closest hit's entity, point and normal;
+  `physics.at(point)` and `physics.inBox(min, max)` give entities, tiles from `solids()` included.
+- **Debug drawing.** `physics.debugDraw = true` draws Box2D's shapes and joints over the game,
+  through its projection, so it lines up in every view; pass `{ contacts: true, bounds: true }` for
+  more.
+- **Freeing.** Removing an entity destroys its body, removing the behaviour takes the body off and
+  gives the entity its own collider back, and destroying the game frees the whole world
+  (`physics.destroy()` does that sooner). iio deletes every Box2D value it makes.
+- **Without a canvas.** `box2d()` needs only a game's `projection`, `scene`, `onAfterUpdate`,
+  `onRemove` and `onDestroy`, so a server can run physics on an `iio.Scene`.
 
 `box2d()` loads Box2D's `compat` build when called (about 240 KB gzipped: 212 KB of wasm and 27 KB
 of JavaScript). `box2d(game, { threads: true })` uses the faster `deluxe` build on cross-origin
-isolated pages, and `box2d(game, { factory })` takes a Box2D factory loaded some other way, such as
-from a CDN. Without `box2d3-wasm` installed, `box2d()` rejects with a message saying to install it.
-Bodies, contacts and joints are still being built; the plan is in
+isolated pages, `box2d(game, { subSteps })` sets Box2D's sub-steps per update (4 by default), and
+`box2d(game, { factory })` takes a Box2D factory loaded some other way, such as from a CDN. Without
+`box2d3-wasm` installed, `box2d()` rejects with a message saying to install it. Vite serves and
+bundles the wasm file with no extra configuration. The design is in
 [docs/box2d-plan.md](docs/box2d-plan.md).
+
+Two demos use it: `box2d` (iio 1's Box2D demo rebuilt: shapes rain into a box in the side-scroller,
+and you grab and throw them with `drag()`) and `billiards` (top-down, no gravity, pockets are
+sensors).
 
 ## Status
 
 Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting),
 side-scroller and road projections, box, circle, ellipse, polygon and line collisions with
 `block`, clicking on entities, the `platformer` and
-`carHandling` behaviours, the Canvas 2D renderer, input, assets and the camera. Demos: `explore`
-(top-down and isometric), `platformer`, `garden` (three-quarter), `racer`, `shapes` and `drawing`.
+`carHandling` behaviours, the Canvas 2D renderer, input, assets, the camera and optional Box2D
+physics (`iioengine/box2d`). Demos: `explore` (top-down and isometric), `platformer`, `garden`
+(three-quarter), `racer`, `shapes`, `drawing`, `box2d` and `billiards`.
 
 Still to come: `slide`, isometric footprint sorting, a WebGL renderer and
 parallax layers for side-scrollers.
 
 ## Developing
 
+Node 22.12 or later (22, 24 or 26+, the versions Vitest 5 supports).
+
 ```bash
 npm install
-npm run dev        # demos at http://localhost:5173/demos/
-npm test
-npm run typecheck
-npm run build
-npm run test:package   # packs and installs the package in an empty project
+npm run dev         # demos at http://localhost:5173/demos/
+npm run typecheck   # tsc over src, tests and demos
+npm run build       # dist/: ES build, UMD build and type declarations
 ```
+
+## Running the tests
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs every test in `tests/` once with Vitest. |
+| `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
+| `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
+| `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks both entries load, and that Box2D stays optional. |
+| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
+
+The tests run in Node; no browser is needed. Tests that touch the DOM (canvas, input, clicks)
+start with `// @vitest-environment happy-dom`, which runs them under
+[happy-dom](https://github.com/capricorn86/happy-dom); since happy-dom does not draw, they give
+the canvas a stand-in 2D context. The Box2D tests
+(`tests/box2d.test.ts`) run real physics with `box2d3-wasm`, which `npm install` adds as a dev
+dependency.
+
+Run one file, or the tests whose name matches a pattern:
+
+```bash
+npx vitest run tests/scene.test.ts
+npx vitest run tests/scene.test.ts -t "timers"
+```
+
+`npm run coverage` prints a summary (statements, branches, functions, lines) and writes an HTML
+and `lcov` report to `coverage/` (not committed): open `coverage/lcov-report/index.html` to see
+each file with its uncovered lines highlighted. For a per-file table in the terminal, run
+`npx vitest run --coverage --coverage.reporter=text`.
+
+`test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
 ## License
 

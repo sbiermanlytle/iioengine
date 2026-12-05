@@ -5,9 +5,59 @@
  * (`npm install box2d3-wasm`). It is loaded with a dynamic `import()` inside `box2d()`, so importing
  * this entry point costs nothing until physics starts, and the core `iioengine` entry never loads it.
  */
-import type { Box2DModule, b2WorldId } from 'box2d3-wasm'
-import type { Game } from '../core/game.js'
+import type { Box2DModule, b2BodyId, b2WorldId } from 'box2d3-wasm'
+import type { Behavior, Entity } from '../core/entity.js'
 import type { XY } from '../math/vec.js'
+import type { DebugDrawOptions } from './debugDraw.js'
+import type { JointMaker } from './joints.js'
+import {
+  Physics,
+  type Body,
+  type BodyOptions,
+  type ContactHandler,
+  type Drag,
+  type DragOptions,
+  type PairHandler,
+  type PhysicsGame,
+  type RayHit,
+  type SolidsOptions,
+  type VecInput,
+} from './physics.js'
+
+export type {
+  Body,
+  BodyOptions,
+  BodyType,
+  Contact,
+  ContactHandler,
+  Drag,
+  DragOptions,
+  PairHandler,
+  PhysicsGame,
+  RayHit,
+  SolidsOptions,
+  VecInput,
+} from './physics.js'
+export type { DebugDrawOptions } from './debugDraw.js'
+export type {
+  DistanceJoint,
+  DistanceOptions,
+  Joint,
+  JointKind,
+  JointMaker,
+  MotorJoint,
+  MotorOptions,
+  PrismaticJoint,
+  PrismaticOptions,
+  RevoluteJoint,
+  RevoluteOptions,
+  Spring,
+  WeldJoint,
+  WeldOptions,
+  WheelJoint,
+  WheelOptions,
+} from './joints.js'
+export { MAX_POLYGON_POINTS } from './shapes.js'
 
 /** Box2D's factory: the default export of `box2d3-wasm`, `box2d3-wasm/compat` or `box2d3-wasm/deluxe`. */
 export type Box2DFactory = (options?: Record<string, unknown>) => Promise<Box2DModule>
@@ -18,6 +68,10 @@ export interface Box2DOptions {
    * `gravity`, and `[0, 0]` in every other view.
    */
   readonly gravity?: XY | readonly [number, number]
+  /**
+   * Box2D sub-steps per fixed update: more is stiffer and more accurate, and slower. Defaults to 4.
+   */
+  readonly subSteps?: number
   /**
    * Use the `deluxe` build (SIMD and threads). It needs a cross-origin-isolated page; elsewhere the
    * `compat` build is used.
@@ -31,9 +85,17 @@ export interface Box2DOptions {
 }
 
 /**
- * The physics world `box2d()` returns. It holds the loaded Box2D module and one Box2D world.
+ * The physics world `box2d()` returns: one Box2D world stepping with the game.
  *
- * Bodies, stepping and syncing with entities are not part of this type yet; they extend it.
+ * After each update's entity updates (and before iio's collision rules), the world steps once with
+ * the game's fixed `dt`. Dynamic and kinematic bodies then write their world position back to the
+ * entity's `pos` (relative to its parent), their angle to `rotation` and their velocities to `vel`
+ * and `spin`; parents are written before their children. Kinematic bodies move by the entity's
+ * `vel` and `spin`; static bodies follow the entity when game code moves it. Moving a dynamic or
+ * kinematic entity's `pos` or `rotation`, or changing its `vel` or `spin`, passes the change on to
+ * its body before the next step.
+ *
+ * Game code never sees Box2D values: iio creates and deletes them all.
  */
 export interface Box2DWorld {
   /** The loaded Box2D module, for calls iio does not wrap. */
@@ -42,11 +104,77 @@ export interface Box2DWorld {
   readonly worldId: b2WorldId
   /** World gravity in world units per second². */
   readonly gravity: { readonly x: number; readonly y: number }
+  /** Box2D sub-steps per fixed update. */
+  readonly subSteps: number
   /** Whether `destroy()` has run. */
   readonly destroyed: boolean
   /**
-   * Frees the Box2D world. `game.destroy()` does not call this; call it yourself when the game ends.
-   * Calling it again does nothing.
+   * A behaviour making its entity a Box2D body, shaped by the entity's collider (an entity without
+   * one is a body with no shape until it gets one). Give each entity its own.
+   *
+   * While the body exists the entity's `integrate` is false (physics moves it), iio's collision
+   * rules skip it, and a `box` collider, or a `circle` with an `offset`, is swapped for the same
+   * shape as a `poly` or `ellipse`, which turns with `rotation` as the body does, so clicking and
+   * `entity.contains` match the body. Assigning a new collider rebuilds the body's shape at the next
+   * step; `null` leaves the body shapeless. Taking the body off (removing the behaviour, or
+   * `destroy()`) gives all of that back.
+   *
+   * The body is created as soon as the entity is in the game's scene; until then it waits.
+   */
+  body(options?: BodyOptions): Behavior
+  /** The entity's body, or null if it has none (or is not in the game's scene yet). */
+  bodyOf(entity: Entity): Body | null
+  /**
+   * Makes static ground from every entity tagged `tag` (tilemap tiles with `solid: true` are tagged
+   * `solid`), at their world positions now. Box colliders are merged into chain shapes along the
+   * outline of the area they cover, so bodies slide along rows of tiles without catching on the
+   * seams; other colliders become shapes of their own. Entities that have bodies are left out.
+   * Returns a function that removes this ground again; call `solids()` again after changing tiles.
+   */
+  solids(tag: string, options?: SolidsOptions): () => void
+  /** The entity whose Box2D body this is, or null (ground from `solids()`, or a body iio did not make). */
+  entityOf(bodyId: b2BodyId): Entity | null
+  /** Every entity with a Box2D body. */
+  entities(): Entity[]
+  /**
+   * Calls `fn` when a body tagged `a` starts touching one tagged `b`, with the contact point and the
+   * normal from the first entity to the second. On ground from `solids()` each tile counts on its
+   * own, with its own tags: sliding onto the next tile begins a contact with it and ends the one with
+   * the tile left. Handlers run after the step, once positions are written
+   * back. Returns a function that removes the rule.
+   */
+  onContact(a: string, b: string, fn: ContactHandler): () => void
+  /** Calls `fn` when bodies tagged `a` and `b` stop touching. Not called for bodies that were removed. */
+  onContactEnd(a: string, b: string, fn: PairHandler): () => void
+  /** Calls `fn(sensor, visitor)` when a body tagged `visitor` starts overlapping a `sensor` body tagged `sensor`. */
+  onSensor(sensor: string, visitor: string, fn: PairHandler): () => void
+  /** Calls `fn(sensor, visitor)` when a body tagged `visitor` stops overlapping a sensor tagged `sensor`. */
+  onSensorEnd(sensor: string, visitor: string, fn: PairHandler): () => void
+  /**
+   * Joints between entities with bodies, or between one and the world (`null`), with anchors in world
+   * coordinates: `revolute`, `prismatic`, `wheel`, `distance`, `weld` and `motor`. A joint goes when
+   * either body does.
+   */
+  readonly joint: JointMaker
+  /**
+   * Grabs the dynamic body under `point` and pulls it towards where `moveTo` says, with a spring.
+   * Returns null if there is no dynamic body there.
+   */
+  drag(point: VecInput, options?: DragOptions): Drag | null
+  /** The closest entity a ray from `from` to `to` hits, with where and the surface normal; null for none. */
+  raycast(from: VecInput, to: VecInput): RayHit | null
+  /** Entities whose bodies, or ground tiles, cover the point. */
+  at(point: VecInput): Entity[]
+  /** Entities whose bodies, or ground tiles, overlap the box from `min` to `max`. */
+  inBox(min: VecInput, max: VecInput): Entity[]
+  /**
+   * Draws Box2D's shapes and joints over the game (`true`), or what the options pick; `false` stops.
+   * Drawn through the game's projection, so it lines up in every view.
+   */
+  debugDraw: boolean | DebugDrawOptions
+  /**
+   * Frees every body and the world, and gives each entity back its own collider. The game calls this
+   * when it is destroyed. Calling it again does nothing.
    */
   destroy(): void
 }
@@ -65,16 +193,20 @@ export const CREATE_FAILED_MESSAGE =
 const FLOAT32_MAX = 3.4028234663852886e38
 
 /**
- * Loads Box2D and creates a world for `game`. Rejects if Box2D cannot be imported, if `gravity` is
- * not finite in Box2D's 32-bit floats, or if Box2D refuses to create the world.
+ * Loads Box2D and creates a world for `game`, stepping with it and freed when it is destroyed. Rejects if Box2D cannot be imported, if `gravity` is
+ * not finite in Box2D's 32-bit floats, `subSteps` is not a whole number of at least 1, or if Box2D refuses to create the world.
  *
  * ```ts
  * import { box2d } from 'iioengine/box2d'
  * const physics = await box2d(game)
  * ```
  */
-export async function box2d(game: Game, options: Box2DOptions = {}): Promise<Box2DWorld> {
+export async function box2d(game: PhysicsGame, options: Box2DOptions = {}): Promise<Box2DWorld> {
   const gravity = toXY(options.gravity ?? defaultGravity(game))
+  const subSteps = options.subSteps ?? 4
+  if (!Number.isInteger(subSteps) || subSteps < 1) {
+    throw new RangeError(`box2d subSteps must be a whole number of at least 1, got ${subSteps}`)
+  }
   const factory = options.factory ?? (await importFactory(options.threads === true))
   const module = await factory()
 
@@ -88,24 +220,11 @@ export async function box2d(game: Game, options: Box2DOptions = {}): Promise<Box
   // or every world slot in use.
   if (!module.b2World_IsValid(worldId)) throw new Error(CREATE_FAILED_MESSAGE)
 
-  let destroyed = false
-  return {
-    module,
-    worldId,
-    gravity,
-    get destroyed() {
-      return destroyed
-    },
-    destroy() {
-      if (destroyed) return
-      destroyed = true
-      if (module.b2World_IsValid(worldId)) module.b2DestroyWorld(worldId)
-    },
-  }
+  return new Physics(game, module, worldId, gravity, subSteps)
 }
 
 /** Gravity from the game's projection: down the screen in a side-scroller, none elsewhere. */
-function defaultGravity(game: Game): readonly [number, number] {
+function defaultGravity(game: PhysicsGame): readonly [number, number] {
   const projection = game.projection as { readonly name: string; readonly gravity?: unknown }
   if (projection.name === 'sideScroller' && typeof projection.gravity === 'number') {
     return [0, -projection.gravity]

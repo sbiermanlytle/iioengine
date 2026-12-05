@@ -158,3 +158,25 @@ describe('Game.entitiesAt', () => {
     game.destroy()
   })
 })
+
+describe('Game.onDraw', () => {
+  it('draws overlay paths after the entities, in world units projected to the screen', async () => {
+    const { CanvasRenderer } = await import('../src')
+    const game = newGame(topDown())
+    game.add({ pos: [0, 0], sprite: rect([1, 1], 'red') })
+    const order: string[] = []
+    vi.spyOn(CanvasRenderer.prototype, 'drawShape').mockImplementation(() => void order.push('entity'))
+    const drawPath = vi.spyOn(CanvasRenderer.prototype, 'drawPath').mockImplementation(() => void order.push('overlay'))
+    const stop = game.onDraw((o) => o.path([{ x: 1, y: 2 }, { x: 3, y: 2 }], { closed: true, outline: 'lime' }))
+    game.render()
+    expect(order).toEqual(['entity', 'overlay'])
+    const [points, closed, style] = drawPath.mock.calls[0]!
+    expect(points).toEqual([screenOf(game, 1, 2), screenOf(game, 3, 2)])
+    expect(closed).toBe(true)
+    expect(style.outline).toBe('lime')
+    stop()
+    game.render()
+    expect(drawPath).toHaveBeenCalledTimes(1)
+    game.destroy()
+  })
+})

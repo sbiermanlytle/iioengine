@@ -19,5 +19,13 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      reporter: ['text-summary', 'lcov'],
+      reportsDirectory: 'coverage',
+      // A floor a little under the current coverage: `npm run coverage` fails if it drops.
+      thresholds: { lines: 93, functions: 87, branches: 85, statements: 90 },
+    },
   },
 })
