@@ -14,10 +14,11 @@
 // - .claude/skills/iioengine/SKILL.md: a thin skill pointing at the same guide.
 //
 // Text outside the markers is never changed. Running it again updates the marked sections and
-// changes nothing if they are current. Files whose markers are broken, and links leading outside the
-// project, are left alone with a warning.
+// changes nothing if they are current. Files whose markers are broken, symbolic links that lead
+// outside the project or nowhere, and files with hard links (another name for the same file, maybe
+// outside the project) are left alone with a warning.
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const START = '<!-- iioengine:start -->'
@@ -57,13 +58,39 @@ adds a marked section to AGENTS.md (creating it, and CLAUDE.md with @AGENTS.md, 
   --version   print the installed iioengine version`
 
 /** Whether `path` (resolved through any links) is inside `root`, which is already a real path. */
-function inside(root, path) {
-  let existing = path
-  while (!existsSync(existing)) existing = dirname(existing)
-  const real = realpathSync(existing)
-  const rest = relative(existing, path)
-  const full = rest ? join(real, rest) : real
-  return full === root || full.startsWith(root + sep)
+const inside = (root, path) => path === root || path.startsWith(root + sep)
+
+/**
+ * Why `file` (relative to `root`, a real path) must be left alone, or null if it is safe to read and
+ * write. Follows the path one name at a time, so a symbolic link anywhere along it (a linked
+ * `.claude` folder, say) is caught, whether it leads outside the project or nowhere. An existing file
+ * with more than one hard link is refused too: writing it would change the other names as well.
+ */
+function hazard(root, file) {
+  const parts = file.split('/')
+  let at = root
+  for (const [i, part] of parts.entries()) {
+    at = join(at, part)
+    let stat
+    try {
+      stat = lstatSync(at)
+    } catch {
+      return null // Nothing here, so nothing below it either: it will be created inside the project.
+    }
+    if (stat.isSymbolicLink()) {
+      try {
+        at = realpathSync(at)
+      } catch {
+        return 'it is a broken link'
+      }
+      if (!inside(root, at)) return 'it leads outside this project'
+      stat = lstatSync(at)
+    }
+    if (i === parts.length - 1 && stat.isFile() && stat.nlink > 1) {
+      return 'it has other hard links, which would change too'
+    }
+  }
+  return null
 }
 
 /** The text with the marked section put in, or null when its markers are broken. */
@@ -75,9 +102,11 @@ function withSection(text, section) {
   if (starts === 0 && ends === 0) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n'
     const body = section.replaceAll('\n', eol)
-    if (text.trim() === '') return `${body}${eol}`
-    const trimmed = text.replace(/(\r?\n)*$/, '')
-    return `${trimmed}${eol}${eol}${body}${eol}`
+    if (text === '') return `${body}${eol}`
+    // Existing text stays exactly as it is: only line breaks are added, for a blank line before the section.
+    let gap = text.endsWith('\n') ? '' : eol
+    if (!/\n\s*\n$/.test(text + gap) && text.trim() !== '') gap += eol
+    return `${text}${gap}${body}${eol}`
   }
   if (starts !== 1 || ends !== 1 || end < start) return null
   const eol = text.slice(start, end).includes('\r\n') ? '\r\n' : '\n'
@@ -97,36 +126,34 @@ function agents(cwd, dryRun) {
   let problems = 0
   const report = (file, message) => console.log(`${file}: ${message}`)
 
-  /** Writes `text` to `file` (relative to the project), creating folders, unless this is a dry run. */
+  /**
+   * Writes `text` to `file` (relative to the project), creating folders, unless this is a dry run.
+   * Returns false, after reporting why, if it could not.
+   */
   function write(file, text) {
-    if (dryRun) return
+    if (dryRun) return true
     const path = join(root, file)
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, text)
+    try {
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, text)
+      return true
+    } catch (e) {
+      report(file, `not written: ${e instanceof Error ? e.message : String(e)}`)
+      problems++
+      return false
+    }
   }
 
   /** Reads `file`, or returns null if it is missing; undefined (after a warning) if it must be left alone. */
   function read(file) {
-    const path = join(root, file)
-    if (!inside(root, path)) {
-      report(file, 'left alone: it leads outside this project')
+    const why = hazard(root, file)
+    if (why) {
+      report(file, `left alone: ${why}`)
       problems++
       return undefined
     }
-    if (!existsSync(path)) {
-      // A link to nowhere is still something the user made: don't write through it.
-      try {
-        if (lstatSync(path).isSymbolicLink()) {
-          report(file, 'left alone: it is a broken link')
-          problems++
-          return undefined
-        }
-      } catch {
-        // Nothing there at all.
-      }
-      return null
-    }
-    return readFileSync(path, 'utf8')
+    const path = join(root, file)
+    return existsSync(path) ? readFileSync(path, 'utf8') : null
   }
 
   /** Puts the section into an existing file, or creates the file with `fresh` if it is missing. */
@@ -134,8 +161,7 @@ function agents(cwd, dryRun) {
     const text = read(file)
     if (text === undefined) return
     if (text === null) {
-      write(file, fresh)
-      report(file, verb('created', 'would create'))
+      if (write(file, fresh)) report(file, verb('created', 'would create'))
       return
     }
     const next = withSection(text, section)
@@ -144,8 +170,7 @@ function agents(cwd, dryRun) {
       problems++
     } else if (next === text) {
       report(file, 'up to date')
-    } else {
-      write(file, next)
+    } else if (write(file, next)) {
       report(file, text.includes(START) ? verb('updated the iioengine section', 'would update the iioengine section') : verb('added the iioengine section', 'would add the iioengine section'))
     }
   }
@@ -154,8 +179,7 @@ function agents(cwd, dryRun) {
 
   const claude = read('CLAUDE.md')
   if (claude === null) {
-    write('CLAUDE.md', '@AGENTS.md\n')
-    report('CLAUDE.md', verb('created, importing AGENTS.md', 'would create, importing AGENTS.md'))
+    if (write('CLAUDE.md', '@AGENTS.md\n')) report('CLAUDE.md', verb('created, importing AGENTS.md', 'would create, importing AGENTS.md'))
   } else if (claude !== undefined) {
     if (importsAgents(claude) && !claude.includes(START)) report('CLAUDE.md', 'up to date (imports AGENTS.md)')
     else ensure('CLAUDE.md', SECTION, '')

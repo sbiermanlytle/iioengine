@@ -1,6 +1,6 @@
 // `npx iioengine agents` (bin/iioengine.mjs), run as a game project would, in temporary folders.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -61,15 +61,21 @@ describe('npx iioengine agents', () => {
     expect(readdirSync(join(project, '.claude'))).toEqual(['skills'])
   })
 
-  it('appends to an existing AGENTS.md without changing its text', () => {
-    const before = '# Rules\n\nUse tabs.\n\n\n'
-    write('AGENTS.md', before)
-    const { code, out } = run(['agents'])
-    expect(code).toBe(0)
-    expect(out).toContain('AGENTS.md: added the iioengine section')
-    const after = read('AGENTS.md')
-    expect(after.startsWith('# Rules\n\nUse tabs.\n\n<!-- iioengine:start -->')).toBe(true)
-    expect(after.endsWith(`${END}\n`)).toBe(true)
+  it('appends to an existing AGENTS.md, keeping its text byte for byte', () => {
+    // Trailing blank lines, a missing final newline, and a single one.
+    for (const [before, gap] of [
+      ['# Rules\n\nUse tabs.\n\n\n', ''],
+      ['# Rules\n\nUse tabs.', '\n\n'],
+      ['# Rules\n\nUse tabs.\n', '\n'],
+    ] as const) {
+      write('AGENTS.md', before)
+      const { code, out } = run(['agents'])
+      expect(code).toBe(0)
+      expect(out).toContain('AGENTS.md: added the iioengine section')
+      const after = read('AGENTS.md')
+      expect(after.startsWith(`${before}${gap}${START}\n`)).toBe(true)
+      expect(after.endsWith(`${END}\n`)).toBe(true)
+    }
   })
 
   it('keeps Windows line endings in a file that has them', () => {
@@ -166,6 +172,37 @@ describe('npx iioengine agents', () => {
     expect(out).toContain(`${SKILL}: left alone: it leads outside this project`)
     expect(readFileSync(join(outside, 'AGENTS.md'), 'utf8')).toBe('shared\n')
     expect(readdirSync(outside)).toEqual(['AGENTS.md'])
+  })
+
+  it('leaves a broken link alone, including a linked folder on the way, and writes the rest', () => {
+    symlinkSync(join(work, 'missing'), join(project, '.claude'))
+    symlinkSync(join(work, 'missing.md'), join(project, 'CLAUDE.md'))
+    const { code, out } = run(['agents'])
+    expect(code).toBe(1)
+    expect(out).not.toContain('Error')
+    expect(out).toContain('AGENTS.md: created')
+    expect(out).toContain('CLAUDE.md: left alone: it is a broken link')
+    expect(out).toContain(`${SKILL}: left alone: it is a broken link`)
+    expect(existsSync(join(work, 'missing'))).toBe(false)
+    expect(existsSync(join(work, 'missing.md'))).toBe(false)
+  })
+
+  it('leaves a file with other hard links alone', () => {
+    const outside = join(work, 'shared.md')
+    writeFileSync(outside, 'shared\n')
+    linkSync(outside, join(project, 'AGENTS.md'))
+    const { code, out } = run(['agents'])
+    expect(code).toBe(1)
+    expect(out).toContain('AGENTS.md: left alone: it has other hard links')
+    expect(readFileSync(outside, 'utf8')).toBe('shared\n')
+  })
+
+  it('follows links that stay inside the project', () => {
+    write('docs/agents.md', '# Rules\n')
+    symlinkSync(join(project, 'docs/agents.md'), join(project, 'AGENTS.md'))
+    const { code } = run(['agents'])
+    expect(code).toBe(0)
+    expect(read('docs/agents.md')).toContain(GUIDE)
   })
 
   it('prints usage, the version, and rejects unknown commands', () => {
