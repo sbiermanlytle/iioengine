@@ -6,7 +6,7 @@ import { Vec2, Vec3, type XY } from '../math/vec.js'
 import type { Projection } from '../projection/projection.js'
 import { CanvasRenderer } from '../render/canvasRenderer.js'
 import type { ClipRegion, DrawParams, Renderer } from '../render/renderer.js'
-import { frameAt, isGradient, type Gradient, type ImageStyle, type Paint, type Shape } from '../sprite.js'
+import { frameAt, isGradient, type Gradient, type ImageStyle, type Paint, type Shape, type ShapeStyle } from '../sprite.js'
 import { Camera, type CameraView } from './camera.js'
 import type { Entity, EntityOptions } from './entity.js'
 import { Loop } from './loop.js'
@@ -119,6 +119,18 @@ function shown(entity: Entity): boolean {
   return true
 }
 
+/**
+ * Draws over a game's entities, in world units on the ground (z = 0), projected like everything else.
+ * `onDraw` listeners get one each frame. For overlays such as physics debug drawing.
+ */
+export interface Overlay {
+  /**
+   * A line through the points, closed into an outline (filled with `color`, if given) when
+   * `closed` is set. `outline` is the line's paint; `lineWidth` is in screen pixels.
+   */
+  path(points: readonly XY[], style: ShapeStyle & { readonly closed?: boolean }): void
+}
+
 const CANVAS_ATTRIBUTES = ['width', 'height', 'style', 'tabindex', 'role', 'aria-label'] as const
 
 /**
@@ -139,6 +151,7 @@ export class Game {
   private readonly resizeObserver: ResizeObserver | null
   private readonly destroyListeners = new Set<() => void>()
   private readonly resizeListeners = new Set<(width: number, height: number) => void>()
+  private readonly drawListeners = new Set<(overlay: Overlay) => void>()
   private readonly ownsCanvas: boolean
   /** A caller's canvas's attributes before iio changed them, restored by `destroy()`. */
   private readonly savedAttributes = new Map<string, string | null>()
@@ -372,6 +385,15 @@ export class Game {
     }
   }
 
+  /**
+   * Calls `fn` each frame after the entities are drawn, with an overlay that draws in world units on
+   * top of them. Returns a function that stops it.
+   */
+  onDraw(fn: (overlay: Overlay) => void): () => void {
+    this.drawListeners.add(fn)
+    return () => this.drawListeners.delete(fn)
+  }
+
   /** Calls `fn` with the new size in CSS pixels whenever the canvas changes size. Returns a function that stops it. */
   onResize(fn: (width: number, height: number) => void): () => void {
     this.resizeListeners.add(fn)
@@ -452,6 +474,16 @@ export class Game {
       for (let i = clips.length - 1; i >= 0; i--) this.renderer.pushClip(clips[i]!)
       this.draw(item, view, alpha)
       for (let i = 0; i < clips.length; i++) this.renderer.popClip()
+    }
+    if (this.drawListeners.size) {
+      const probe = new Vec3()
+      const overlay: Overlay = {
+        path: (points, style) => {
+          const screen = points.map((p) => this.projection.toScreen(probe.set(p.x, p.y, 0), view))
+          this.renderer.drawPath(screen, style.closed ?? false, style, 1)
+        },
+      }
+      for (const fn of [...this.drawListeners]) fn(overlay)
     }
     this.renderer.end()
   }

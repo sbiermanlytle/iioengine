@@ -458,11 +458,18 @@ const physics = await box2d(game, { gravity, subSteps, threads, factory })
 game.add({ collider: { box: [1, 1] }, behaviors: [physics.body({ type: 'dynamic', density: 1 })] })
 physics.solids('solid')            // static chain ground from tagged tiles
 physics.bodyOf(entity)             // the body handle, or null
+physics.onContact('a', 'b', fn)    // and onContactEnd, onSensor, onSensorEnd
+physics.joint.revolute(a, b, { at }) // prismatic, wheel, distance, weld, motor
+physics.drag(point)                // grab and pull with a spring
+physics.raycast(from, to); physics.at(point); physics.inBox(min, max)
+physics.debugDraw = true
 physics.destroy()                  // also run by game.destroy()
 ```
 
-- `src/box2d/index.ts` loads Box2D and creates the world; `physics.ts` holds bodies, stepping and
-  syncing; `shapes.ts` turns colliders into Box2D shapes; `solids.ts` outlines merged tiles.
+- `src/box2d/index.ts` loads Box2D and creates the world; `physics.ts` holds bodies, stepping,
+  syncing, contacts, joints, dragging and queries; `joints.ts` joint options and frames; `shapes.ts`
+  turns colliders into Box2D shapes; `solids.ts` outlines merged tiles; `debugDraw.ts` decodes
+  Box2D's draw commands.
 - **Bodies are behaviours.** `physics.body()` records the entity, turns off `integrate`, puts the
   entity on the collision system's ignore list, and swaps a `box` collider for the same rectangle as
   a `poly` (and an offset `circle` for an equal-radii `ellipse`), which turn with `rotation`, so
@@ -486,6 +493,20 @@ physics.destroy()                  // also run by game.destroy()
   and traces the outline with the solid side on the left (anticlockwise, holes clockwise), which
   is the side Box2D's one-sided chains collide on. Each loop is one chain, so there are no inner
   corners to snag on. Other colliders become static shapes of their own.
+- **Contacts and sensors.** After the step and write-back, physics reads Box2D's contact and sensor
+  events (only for kinds with a rule), names each shape's entity (for `solids()` ground, the tile
+  nearest the contact), and then runs the matching handlers, so handlers can change the world. A
+  handler that throws does not stop the others; its error is rethrown after.
+- **Joints and dragging.** Anchors and axes are given in world coordinates and turned into each
+  body's local frame. The world end of a joint (`null`) is a shapeless static body at the origin.
+  `drag()` is a Box2D motor joint from that body whose target frame moves; Box2D v3.2 has no mouse
+  joint. Box2D destroys a body's joints with it, and the handles notice.
+- **Queries** read Box2D's broadphase (`b2World_CastRayClosest`, `OverlapAABB` and a point test,
+  `OverlapShape` with a box), and test `solids()` tiles with iio's own shapes. A body whose entity
+  has just been added is created first, since behaviours start before `game.add` puts the entity in
+  the scene.
+- **Debug drawing** has Box2D write draw commands into a buffer in wasm memory, decodes them, and
+  draws each as world points through `game.onDraw`, so it follows the projection.
 - **Memory.** Every Box2D value iio creates is deleted straight after use, or reused (one scratch
   vector and rotation per world). A test creates and removes thousands of bodies and checks the
   wasm heap does not grow.

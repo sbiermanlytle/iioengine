@@ -8,9 +8,55 @@
 import type { Box2DModule, b2BodyId, b2WorldId } from 'box2d3-wasm'
 import type { Behavior, Entity } from '../core/entity.js'
 import type { XY } from '../math/vec.js'
-import { Physics, type Body, type BodyOptions, type PhysicsGame, type SolidsOptions } from './physics.js'
+import type { DebugDrawOptions } from './debugDraw.js'
+import type { JointMaker } from './joints.js'
+import {
+  Physics,
+  type Body,
+  type BodyOptions,
+  type ContactHandler,
+  type Drag,
+  type DragOptions,
+  type PairHandler,
+  type PhysicsGame,
+  type RayHit,
+  type SolidsOptions,
+  type VecInput,
+} from './physics.js'
 
-export type { Body, BodyOptions, BodyType, PhysicsGame, SolidsOptions } from './physics.js'
+export type {
+  Body,
+  BodyOptions,
+  BodyType,
+  Contact,
+  ContactHandler,
+  Drag,
+  DragOptions,
+  PairHandler,
+  PhysicsGame,
+  RayHit,
+  SolidsOptions,
+  VecInput,
+} from './physics.js'
+export type { DebugDrawOptions } from './debugDraw.js'
+export type {
+  DistanceJoint,
+  DistanceOptions,
+  Joint,
+  JointKind,
+  JointMaker,
+  MotorJoint,
+  MotorOptions,
+  PrismaticJoint,
+  PrismaticOptions,
+  RevoluteJoint,
+  RevoluteOptions,
+  Spring,
+  WeldJoint,
+  WeldOptions,
+  WheelJoint,
+  WheelOptions,
+} from './joints.js'
 export { MAX_POLYGON_POINTS } from './shapes.js'
 
 /** Box2D's factory: the default export of `box2d3-wasm`, `box2d3-wasm/compat` or `box2d3-wasm/deluxe`. */
@@ -90,6 +136,41 @@ export interface Box2DWorld {
   entityOf(bodyId: b2BodyId): Entity | null
   /** Every entity with a Box2D body. */
   entities(): Entity[]
+  /**
+   * Calls `fn` when a body tagged `a` starts touching one tagged `b`, with the contact point and the
+   * normal from the first entity to the second. Ground from `solids()` counts as the tile nearest
+   * the contact, with that tile's tags. Handlers run after the step, once positions are written
+   * back. Returns a function that removes the rule.
+   */
+  onContact(a: string, b: string, fn: ContactHandler): () => void
+  /** Calls `fn` when bodies tagged `a` and `b` stop touching. Not called for bodies that were removed. */
+  onContactEnd(a: string, b: string, fn: PairHandler): () => void
+  /** Calls `fn(sensor, visitor)` when a body tagged `visitor` starts overlapping a `sensor` body tagged `sensor`. */
+  onSensor(sensor: string, visitor: string, fn: PairHandler): () => void
+  /** Calls `fn(sensor, visitor)` when a body tagged `visitor` stops overlapping a sensor tagged `sensor`. */
+  onSensorEnd(sensor: string, visitor: string, fn: PairHandler): () => void
+  /**
+   * Joints between entities with bodies, or between one and the world (`null`), with anchors in world
+   * coordinates: `revolute`, `prismatic`, `wheel`, `distance`, `weld` and `motor`. A joint goes when
+   * either body does.
+   */
+  readonly joint: JointMaker
+  /**
+   * Grabs the dynamic body under `point` and pulls it towards where `moveTo` says, with a spring.
+   * Returns null if there is no dynamic body there.
+   */
+  drag(point: VecInput, options?: DragOptions): Drag | null
+  /** The closest entity a ray from `from` to `to` hits, with where and the surface normal; null for none. */
+  raycast(from: VecInput, to: VecInput): RayHit | null
+  /** Entities whose bodies, or ground tiles, cover the point. */
+  at(point: VecInput): Entity[]
+  /** Entities whose bodies, or ground tiles, overlap the box from `min` to `max`. */
+  inBox(min: VecInput, max: VecInput): Entity[]
+  /**
+   * Draws Box2D's shapes and joints over the game (`true`), or what the options pick; `false` stops.
+   * Drawn through the game's projection, so it lines up in every view.
+   */
+  debugDraw: boolean | DebugDrawOptions
   /**
    * Frees every body and the world, and gives each entity back its own collider. The game calls this
    * when it is destroyed. Calling it again does nothing.

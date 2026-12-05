@@ -95,7 +95,8 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   size changes.
 - **Hooks.** Each update runs `onUpdate` listeners, timers, entity updates, `onAfterUpdate`
   listeners, collision rules, then removals. `game.onRemove(fn)` hears once about every entity leaving (removed, or moved out of the scene),
-  and `game.onDestroy(fn)` about the game ending. An entity with `integrate: false` keeps its
+  and `game.onDestroy(fn)` about the game ending. `game.onDraw((overlay) => overlay.path(points, style))`
+  draws world-space lines over the entities each frame. An entity with `integrate: false` keeps its
   `vel` and `spin` but leaves moving to something else, such as a physics engine.
 - **Scene.** `iio.Scene` is the simulation without the browser, for tests and servers.
 
@@ -112,7 +113,7 @@ npm install iioengine@next box2d3-wasm
 
 ```ts
 import * as iio from 'iioengine'
-import { box2d } from 'iioengine/box2d'
+import { box2d, type Drag } from 'iioengine/box2d'
 
 const game = iio.start('#game', { projection: iio.sideScroller({ unit: 32 }) })
 const physics = await box2d(game)  // gravity from a side-scroller's projection, none in other views
@@ -130,6 +131,14 @@ game.add(iio.tilemap({ rows, tiles: { '#': { sprite, solid: true } }, yUp: true 
 physics.solids('solid')
 
 physics.bodyOf(crate)!.applyImpulse([0, 5])
+physics.onContact('crate', 'spikes', (crate, spikes, contact) => crate.remove())
+physics.joint.revolute(wheel, car, { motor: { speed: -10, maxTorque: 50 } })
+
+// Grab and throw things.
+let grab: Drag | null = null
+game.input.on('press', 'pointer', () => (grab = physics.drag(game.input.pointer.world)))
+game.onUpdate(() => grab?.moveTo(game.input.pointer.world))
+game.input.on('release', 'pointer', () => grab?.release())
 ```
 
 - **Bodies.** `physics.body(options)` takes `type` (`dynamic`, the default, `kinematic` or `static`),
@@ -148,8 +157,22 @@ physics.bodyOf(crate)!.applyImpulse([0, 5])
   alone, so physics works on the ground plane of any view.
 - **The body handle.** `physics.bodyOf(entity)` has `velocity`, `angularVelocity`, `applyForce`,
   `applyImpulse`, `applyTorque`, `setTransform`, `awake`, `enabled` and `type`.
-- **Separate from `game.collide`.** Collision rules skip entities with bodies (iio warns once if a rule
-  names one); their contacts come from Box2D.
+- **Contacts.** `physics.onContact(a, b, fn)` calls `fn(a, b, { point, points, normal })` when bodies
+  tagged `a` and `b` start touching (the normal points from the first to the second);
+  `onContactEnd`, `onSensor(sensor, visitor, fn)` and `onSensorEnd` work the same way. Ground from
+  `solids()` counts as the tile nearest the contact, with that tile's tags. Collision rules
+  (`game.collide`) skip entities with bodies, and iio warns once if a rule names one.
+- **Joints.** `physics.joint.revolute`, `prismatic`, `wheel`, `distance`, `weld` and `motor` join two
+  entities' bodies, or one and the world (`null`), at world anchors, with limits, motors and
+  springs. Revolute, prismatic and wheel joints have a settable `motorSpeed`; distance joints a
+  settable `length`. A joint goes when either body does.
+- **Dragging.** `physics.drag(point)` grabs the dynamic body under a point and pulls it with a spring
+  towards wherever `moveTo` says until `release()`.
+- **Queries.** `physics.raycast(from, to)` gives the closest hit's entity, point and normal;
+  `physics.at(point)` and `physics.inBox(min, max)` give entities, tiles from `solids()` included.
+- **Debug drawing.** `physics.debugDraw = true` draws Box2D's shapes and joints over the game,
+  through its projection, so it lines up in every view; pass `{ contacts: true, bounds: true }` for
+  more.
 - **Freeing.** Removing an entity destroys its body, removing the behaviour takes the body off and
   gives the entity its own collider back, and destroying the game frees the whole world
   (`physics.destroy()` does that sooner). iio deletes every Box2D value it makes.
@@ -160,8 +183,7 @@ physics.bodyOf(crate)!.applyImpulse([0, 5])
 of JavaScript). `box2d(game, { threads: true })` uses the faster `deluxe` build on cross-origin
 isolated pages, `box2d(game, { subSteps })` sets Box2D's sub-steps per update (4 by default), and
 `box2d(game, { factory })` takes a Box2D factory loaded some other way, such as from a CDN. Without
-`box2d3-wasm` installed, `box2d()` rejects with a message saying to install it. Contacts, joints,
-dragging, queries and debug drawing are still being built; the plan is in
+`box2d3-wasm` installed, `box2d()` rejects with a message saying to install it. The design is in
 [docs/box2d-plan.md](docs/box2d-plan.md).
 
 ## Status
