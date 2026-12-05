@@ -34,12 +34,13 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
 
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run coverage
-      - run: npm run build
-      - run: npm run test:package -- --no-build
-      - run: npm run lint:package -- --no-build
+      # The checks, shared with the release workflow.
+      - uses: ./.github/actions/check
+
+      # The release workflow's publish command, without publishing (and without an npm login:
+      # this job has no id-token permission). See scripts/release.mjs.
+      - name: Publish dry run
+        run: node scripts/release.mjs --dry-run
 
       - name: Upload coverage report
         if: ${{ matrix.node == 24 && !cancelled() }}

@@ -1,0 +1,82 @@
+# Publishes iioengine to npm when a GitHub Release is published. The release's tag must be
+# `v` + the version in package.json; versions with a prerelease part (2.1.0-rc.1) go to the `next`
+# dist-tag, others to `latest`. README.md, "Releasing", has the steps.
+#
+# Authentication is npm trusted publishing: npm trades this workflow's GitHub OIDC token for a
+# one-time publish token, and publishes with provenance. It needs a trusted publisher set up for
+# `iioengine` on npmjs.com (repository sbiermanlytle/iioengine, workflow release.yml), npm 11.5.1 or
+# later, and `id-token: write`. If trusted publishing is not set up, npm falls back to the token in
+# the NPM_TOKEN repository secret, if there is one (a granular access token with publish rights).
+#
+# Run it by hand (Actions > Release > Run workflow) for a dry run: the same checks and the same
+# `npm publish`, with --dry-run. On a tag, with "dry-run" unticked, it publishes that tag.
+name: Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Run every step, but pass --dry-run to npm publish
+        type: boolean
+        default: true
+
+# One release at a time, and never cancel one that has started publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # npm trusted publishing (OIDC) and provenance
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest # trusted publishing needs a GitHub-hosted runner
+    timeout-minutes: 20
+    env:
+      # The release's tag, or the tag a manual run was started on; empty on a branch.
+      TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+          fetch-depth: 0 # to check the tag is on main
+          persist-credentials: false
+
+      - name: Check the tag
+        run: |
+          if [ -z "$TAG" ]; then
+            if [ "$DRY_RUN" = true ]; then echo "No tag: dry run of $(git rev-parse --short HEAD)"; exit 0; fi
+            echo "::error::Publishing needs a tag; run this on a vX.Y.Z tag or publish a GitHub Release"; exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$TAG is not on main; tag a commit on main"; exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          # An LTS line that CI tests; Node 22.14 or later is needed for trusted publishing.
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: npm 11.5.1 or later, for trusted publishing
+        run: |
+          if ! node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$(npm --version)"; then
+            npm install --global npm@11
+          fi
+          npm --version
+
+      # The same checks as CI.
+      - uses: ./.github/actions/check
+
+      - name: Publish
+        env:
+          # Only the fallback: unused when trusted publishing works. Set on this step alone so no
+          # install script sees it.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/release.mjs ${TAG:+--tag "$TAG"} $( [ "$DRY_RUN" = true ] && echo --dry-run )
