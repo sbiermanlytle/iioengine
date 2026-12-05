@@ -206,6 +206,8 @@ parallax layers for side-scrollers.
 
 ## Developing
 
+Coding agents (and people) working on the engine: start with [AGENTS.md](AGENTS.md).
+
 Node 22.12 or later (22, 24 or 26+, the versions Vitest 5 supports).
 
 ```bash
