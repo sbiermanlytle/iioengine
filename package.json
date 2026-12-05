@@ -19,10 +19,20 @@
       "import": "./dist/box2d.js"
     }
   },
+  "typesVersions": {
+    "*": {
+      "box2d": [
+        "./dist/box2d/index.d.ts"
+      ]
+    }
+  },
   "files": [
     "dist"
   ],
   "sideEffects": false,
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sbiermanlytle/iioengine.git"
@@ -43,9 +53,12 @@
     "dev": "vite --open /demos/",
     "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json",
     "test": "vitest run",
+    "test:watch": "vitest",
+    "coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prepublishOnly": "npm run typecheck && npm test && npm run build",
-    "test:package": "node scripts/test-package.mjs"
+    "test:package": "node scripts/test-package.mjs",
+    "lint:package": "node scripts/lint-package.mjs"
   },
   "peerDependencies": {
     "box2d3-wasm": "^6.0.0"
@@ -56,8 +69,11 @@
     }
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "box2d3-wasm": "^6.0.0",
     "happy-dom": "^21.0.4",
+    "publint": "^0.3.25",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
