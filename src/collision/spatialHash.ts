@@ -24,17 +24,26 @@ export class SpatialHash<T> {
   private readonly items = new Set<T>()
   private readonly large = new Set<T>()
 
+  /**
+   * Creates an empty hash with square cells `cellSize` wide (in the same units as the bounds; defaults
+   * to 4). Throws if it is not a positive number.
+   */
   constructor(readonly cellSize = 4) {
     // NaN would match no cells and silently turn collisions off.
     if (!(cellSize > 0) || !Number.isFinite(cellSize)) throw new RangeError(`iio: cellSize must be a positive number, got ${cellSize}`)
   }
 
+  /** Removes every item. */
   clear(): void {
     this.cells.clear()
     this.items.clear()
     this.large.clear()
   }
 
+  /**
+   * Files `item` under every cell `b` covers. Inserting an item again adds it to the new cells too; the
+   * old entries stay until `clear()`.
+   */
   insert(item: T, b: Bounds): void {
     this.items.add(item)
     const range = this.rangeOf(b)
@@ -52,6 +61,7 @@ export class SpatialHash<T> {
     }
   }
 
+  /** Items filed in any cell `b` covers: every item that may overlap `b`, and perhaps some that do not. */
   query(b: Bounds): Set<T> {
     const range = this.rangeOf(b)
     if (!range) return new Set(this.items)

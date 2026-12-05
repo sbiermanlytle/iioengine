@@ -12,15 +12,17 @@ import type { Entity, EntityOptions } from './entity.js'
 import { Loop } from './loop.js'
 import { Scene, type Timer } from './scene.js'
 
+/** Options for `start()` and `new Game()`. Only `projection` is required. */
 export interface GameOptions {
   /** Which view: `iio.topDown()`, `iio.sideScroller()` or `iio.isometric()`. */
   readonly projection: Projection
+  /** Colour the canvas is filled with before each frame. Without one the canvas is cleared to transparent. */
   readonly background?: ColorLike
   /** Canvas pixels per CSS pixel. Defaults to the screen's. */
   readonly pixelRatio?: number
   /** Seconds per update. Defaults to 1/60. */
   readonly fixedStep?: number
-  /** Collision grid cell size in world units. */
+  /** Collision grid cell size in world units. Defaults to 4. */
   readonly cellSize?: number
   /** Keeps pixel art sharp when scaled. */
   readonly pixelArt?: boolean
@@ -51,6 +53,7 @@ function drawOrder(a: DrawItem, b: DrawItem): number {
 /** Called with the entity clicked. */
 export type ClickHandler = (entity: Entity) => void
 
+/** Options for `Game.onClick`. */
 export interface ClickOptions {
   /** The input that clicks: `pointer` (the default), `pointer:right`, `pointer:middle`, or an action name. */
   readonly button?: string
@@ -138,13 +141,19 @@ const CANVAS_ATTRIBUTES = ['width', 'height', 'style', 'tabindex', 'role', 'aria
  * Several games can share a page; `destroy()` removes everything a game added.
  */
 export class Game {
+  /** The canvas the game draws on: the one passed in, or one iio created inside the given element. */
   readonly canvas: HTMLCanvasElement
+  /** The game's entities, collision rules and timers. */
   readonly scene: Scene
+  /** The game's camera. Its width and height follow the canvas's CSS size. */
   readonly camera = new Camera()
+  /** Keyboard, pointer and action input on the canvas. */
   readonly input: Input
+  /** Loads and holds images, sounds and other files. Audio unlocks on the first gesture on the canvas. */
   readonly assets = new Assets()
   /** Can be swapped while the game runs to change the view. */
   projection: Projection
+  /** Colour the canvas is filled with before each frame; `undefined` clears it to transparent. */
   background: ColorLike | undefined
   private readonly renderer: Renderer
   private readonly loop: Loop
@@ -160,6 +169,10 @@ export class Game {
   private readonly clicks = new Map<string, { readonly entries: Set<ClickEntry>; readonly stop: () => void }>()
   private destroyed = false
 
+  /**
+   * Creates a game on a canvas, a container element (iio adds a canvas filling it) or a CSS selector,
+   * and starts its loop unless `options.paused`. Throws if a selector matches no element. Same as `start()`.
+   */
   constructor(target: HTMLCanvasElement | HTMLElement | string, options: GameOptions) {
     const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target
     if (!el) throw new Error(`iio: no element matches ${String(target)}`)
@@ -212,30 +225,41 @@ export class Game {
     return this.camera.width
   }
 
+  /** Height of the drawing area in CSS pixels. */
   get height(): number {
     return this.camera.height
   }
 
+  /** Whether the loop is stopped: by `pause()`, `options.paused`, or `destroy()`. */
   get paused(): boolean {
     return !this.loop.running
   }
 
+  /** Adds an entity (or creates one from options) to the scene and returns it. See `Scene.add`. */
   add(entity: EntityOptions | Entity): Entity {
     return this.scene.add(entity)
   }
 
+  /** Removes the entity and its descendants at the end of the update. Same as `entity.remove()`. */
   remove(entity: Entity): void {
     entity.remove()
   }
 
+  /** Entities in the scene with the tag, children included, that are not removed. */
   find(tag: string): Entity[] {
     return this.scene.find(tag)
   }
 
+  /**
+   * Calls `fn(a, b)` each update an entity tagged `a` overlaps one tagged `b`; with `response: 'block'`
+   * the first is also pushed out of the second. See `CollisionSystem.add`. Returns a function that
+   * removes the rule.
+   */
   collide(a: string, b: string, fn?: CollideHandler, options?: CollideOptions): () => void {
     return this.scene.collide(a, b, fn, options)
   }
 
+  /** Calls `fn` with `dt` in seconds at the start of every update. Returns a function that stops it. */
   onUpdate(fn: (dt: number) => void): () => void {
     return this.scene.onUpdate(fn)
   }
@@ -400,10 +424,12 @@ export class Game {
     return () => this.resizeListeners.delete(fn)
   }
 
+  /** Stops the loop: no updates run and game time stands still until `resume()`. */
   pause(): void {
     this.loop.stop()
   }
 
+  /** Starts the loop again. Does nothing after `destroy()`. */
   resume(): void {
     if (!this.destroyed) this.loop.start()
   }

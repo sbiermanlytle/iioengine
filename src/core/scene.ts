@@ -5,7 +5,9 @@ import { Entity, type EntityOptions } from './entity.js'
 export interface Timer {
   /** Seconds between runs. Changing it moves the next run to that long after the last one. */
   seconds: number
+  /** Whether the timer has stopped: cancelled, or an `after` timer that has run. */
   readonly cancelled: boolean
+  /** Stops the timer. Calling it again does nothing. */
   cancel(): void
 }
 
@@ -27,8 +29,12 @@ function checkSeconds(seconds: number): number {
   return seconds
 }
 
+/** Options for `new Scene()`. */
 export interface SceneOptions {
-  /** Size of the collision grid's cells in world units. Roughly the size of a typical entity or larger. */
+  /**
+   * Size of the collision grid's cells in world units. Roughly the size of a typical entity or larger.
+   * Defaults to 4.
+   */
   readonly cellSize?: number
 }
 
@@ -37,7 +43,9 @@ export interface SceneOptions {
  * tests and servers can step one directly.
  */
 export class Scene {
+  /** Top-level entities, in the order they were added. Children are in their parents' `children`. */
   readonly entities: Entity[] = []
+  /** The collision rules `collide()` adds, run once per update. */
   readonly collisions: CollisionSystem
   /** Seconds of game time stepped so far. */
   time = 0
@@ -49,10 +57,15 @@ export class Scene {
   /** While a timer runs, the moment it fell due: "now" for timers it makes. */
   private firing: number | null = null
 
+  /** Creates an empty scene. `cellSize` defaults to 4 world units. */
   constructor(options: SceneOptions = {}) {
     this.collisions = new CollisionSystem(options.cellSize)
   }
 
+  /**
+   * Adds an entity at the top level (or creates one from options), taking it from any parent or other
+   * scene it was in, and returns it.
+   */
   add(entity: EntityOptions | Entity): Entity {
     const e = entity instanceof Entity ? entity : new Entity(entity)
     e.unlink()
@@ -61,6 +74,7 @@ export class Scene {
     return e
   }
 
+  /** Removes the entity and its descendants at the end of the update. Same as `entity.remove()`. */
   remove(entity: Entity): void {
     entity.remove()
   }
@@ -81,6 +95,7 @@ export class Scene {
     return out
   }
 
+  /** Calls `fn` for every entity, removed ones included, parents before their children. */
   forEach(fn: (entity: Entity) => void): void {
     const visit = (list: readonly Entity[]) => {
       for (const e of list) {

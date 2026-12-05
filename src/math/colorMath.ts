@@ -20,6 +20,7 @@ const NAMED: Record<string, readonly [number, number, number, number]> = {
 
 /** An RGBA colour with channels 0–255 and alpha 0–1. */
 export class Color {
+  /** Creates a colour; defaults to opaque black. */
   constructor(
     public r = 0,
     public g = 0,
@@ -59,15 +60,18 @@ export class Color {
     throw new Error(`iio: cannot parse colour "${value}"`)
   }
 
+  /** A colour with random red, green and blue, and the given alpha (defaults to 1). */
   static random(alpha = 1): Color {
     const c = () => Math.floor(Math.random() * 256)
     return new Color(c(), c(), c(), alpha)
   }
 
+  /** A new colour with the same channels. */
   clone(): Color {
     return new Color(this.r, this.g, this.b, this.a)
   }
 
+  /** Inverts red, green and blue in place; alpha is unchanged. */
   invert(): this {
     this.r = 255 - this.r
     this.g = 255 - this.g
@@ -75,6 +79,7 @@ export class Color {
     return this
   }
 
+  /** Moves every channel, alpha included, `t` of the way to `to`, in place. */
   lerp(to: Color, t: number): this {
     this.r += (to.r - this.r) * t
     this.g += (to.g - this.g) * t
@@ -83,12 +88,14 @@ export class Color {
     return this
   }
 
+  /** An `rgba()` string, with channels rounded and clamped to their ranges. */
   toCss(): string {
     const ch = (v: number) => Math.round(Math.min(255, Math.max(0, v)))
     return `rgba(${ch(this.r)},${ch(this.g)},${ch(this.b)},${Math.min(1, Math.max(0, this.a))})`
   }
 }
 
+/** A CSS colour string for a `ColorLike`: a string is returned as is. */
 export function css(color: ColorLike): string {
   return typeof color === 'string' ? color : color.toCss()
 }

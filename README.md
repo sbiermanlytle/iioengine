@@ -204,6 +204,26 @@ physics (`iioengine/box2d`). Demos: `explore` (top-down and isometric), `platfor
 Still to come: `slide`, isometric footprint sorting, a WebGL renderer and
 parallax layers for side-scrollers.
 
+## Using iio with coding agents
+
+The package ships a guide for coding agents building games with iio: [`GUIDE.md`](GUIDE.md), at
+`node_modules/iioengine/GUIDE.md` once installed, so it always matches your version. It covers the
+mental model, a recipe for each kind of game and the mistakes to avoid. To point your project's
+agents at it, run this in your game's folder:
+
+```bash
+npx iioengine agents
+```
+
+It adds a short marked section to your `AGENTS.md` (creating it, and a `CLAUDE.md` containing
+`@AGENTS.md`, if they are missing) and a `.claude/skills/iioengine/SKILL.md`. It never changes your
+own text, running it again only updates its section, and `--dry-run` shows what it would do. Or add
+this line to your `AGENTS.md` (or `CLAUDE.md`) by hand:
+
+```md
+This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing game code.
+```
+
 ## Developing
 
 Node 22.12 or later (22, 24 or 26+, the versions Vitest 5 supports).

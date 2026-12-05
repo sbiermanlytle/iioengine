@@ -17,7 +17,9 @@ export interface GroundOptions {
   readonly maxSlope?: number
 }
 
+/** Options for a collision rule (`game.collide`). */
 export interface CollideOptions {
+  /** What happens beyond calling the handler. Defaults to `none`. */
   readonly response?: CollisionResponse
   /**
    * With `block`, makes surfaces steeper than `maxSlope` that face upward act as walls: they push
@@ -28,6 +30,7 @@ export interface CollideOptions {
   readonly ground?: GroundOptions
 }
 
+/** Called with the entity tagged with the rule's first tag and the one tagged with its second. */
 export type CollideHandler = (a: Entity, b: Entity) => void
 
 interface Rule {
@@ -63,11 +66,20 @@ export class CollisionSystem {
   private readonly hash: SpatialHash<Entity>
   private readonly scratch = new Vec3()
 
+  /**
+   * Creates a system with no rules. `cellSize` is the spatial grid's cell size in world units; throws
+   * if it is not a positive number.
+   */
   constructor(cellSize = 4) {
     this.hash = new SpatialHash<Entity>(cellSize)
   }
 
-  /** Returns a function that removes the rule. */
+  /**
+   * Adds a rule: each update, every entity tagged `a` that overlaps one tagged `b` (both with colliders,
+   * not removed or ignored) meets it once, with `block` pushing first and then `fn(a, b)` called. Rules
+   * run in the order added. Throws if `options.ground` has a zero `up` or a `maxSlope` outside 0 to
+   * below π/2. Returns a function that removes the rule.
+   */
   add(a: string, b: string, fn?: CollideHandler, options: CollideOptions = {}): () => void {
     const rule: Rule = { a, b, fn, response: options.response ?? 'none', ground: groundOf(options.ground) }
     this.rules.add(rule)
@@ -103,6 +115,10 @@ export class CollisionSystem {
     return false
   }
 
+  /**
+   * Clears every entity's `contacts`, then runs every rule over `entities`. `Scene.step` calls this once
+   * per update; pass every entity, children included.
+   */
   run(entities: readonly Entity[]): void {
     for (const e of entities) e.contacts.length = 0
     if (this.rules.size === 0) return

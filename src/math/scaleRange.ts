@@ -5,6 +5,7 @@
  * any reasonable position. Zero, negatives, NaN and Infinity fall outside it too.
  */
 export const MIN_SCALE = 1e-6
+/** The largest scale allowed. See `MIN_SCALE`. */
 export const MAX_SCALE = 1e6
 
 /** Returns `value`, or throws a RangeError naming `what` when it is outside the scale range. */

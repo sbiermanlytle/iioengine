@@ -1,11 +1,14 @@
+/** Options for `new Loop()`. Defaults suit the browser; tests pass their own clock and scheduler. */
 export interface LoopOptions {
   /** Seconds per update. */
   readonly step: number
-  /** Most updates to run for one frame, so a long pause does not freeze the page catching up. */
+  /** Most updates to run for one frame, so a long pause does not freeze the page catching up. Defaults to 8. */
   readonly maxSteps?: number
   /** Milliseconds; defaults to `performance.now`. */
   readonly now?: () => number
+  /** Schedules the next frame; defaults to `requestAnimationFrame`. */
   readonly request?: (cb: (time: number) => void) => number
+  /** Cancels a scheduled frame; defaults to `cancelAnimationFrame`. */
   readonly cancel?: (id: number) => void
 }
 
@@ -23,6 +26,10 @@ export class Loop {
   private readonly request: (cb: (time: number) => void) => number
   private readonly cancel: (id: number) => void
 
+  /**
+   * Creates a stopped loop calling `update(dt)` with `options.step` seconds and `render(alpha)`.
+   * Throws if `step` is not positive.
+   */
   constructor(
     private readonly update: (dt: number) => void,
     private readonly render: (alpha: number) => void,
@@ -35,10 +42,15 @@ export class Loop {
     this.cancel = options.cancel ?? ((id) => cancelAnimationFrame(id))
   }
 
+  /** Whether the loop is started and scheduling frames. */
   get running(): boolean {
     return this.active
   }
 
+  /**
+   * Starts scheduling frames. The first frame only renders; time spent stopped is not caught up.
+   * Does nothing if already running.
+   */
   start(): void {
     if (this.active) return
     this.active = true
@@ -47,6 +59,7 @@ export class Loop {
     this.id = this.request(this.frame)
   }
 
+  /** Stops scheduling frames and cancels the pending one. */
   stop(): void {
     this.active = false
     if (this.id !== null) this.cancel(this.id)
