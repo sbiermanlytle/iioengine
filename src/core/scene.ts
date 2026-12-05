@@ -109,8 +109,10 @@ export class Scene {
   }
 
   /**
-   * Calls `fn` for each entity as it leaves the scene, descendants included, at the end of the
-   * update it was removed in (or straight away from `clear()`). Returns a function that stops it.
+   * Calls `fn` once for each entity as it leaves the scene, descendants included: at the end of the
+   * update it was removed in, straight away from `clear()`, or straight away when it moves to another
+   * scene or under a parent in none. Moves within the scene are not reported. Returns a function
+   * that stops it.
    */
   onRemove(fn: (entity: Entity) => void): () => void {
     this.removeListeners.add(fn)
@@ -196,6 +198,8 @@ export class Scene {
 
   /** @internal */
   attach(e: Entity): void {
+    // Moving in from another scene counts as leaving that one.
+    if (e.scene && e.scene !== this) e.scene.leave(e)
     e.scene = this
     if (e.removed) this.removals.push(e)
     for (const c of e.children) this.attach(c)
@@ -217,11 +221,30 @@ export class Scene {
     }
   }
 
-  /** Takes a removed entity and its descendants out of the scene; the descendants count as removed too. */
+  /**
+   * @internal An entity and its descendants leaving this scene without being removed: put under a
+   * parent in no scene, or added to another scene. `onRemove` listeners hear about each.
+   */
+  leave(e: Entity): void {
+    if (e.scene !== this) return
+    e.scene = null
+    this.reportRemoved(e)
+    for (const c of e.children) this.leave(c)
+  }
+
+  /**
+   * Takes a removed entity and its descendants out of the scene; the descendants count as removed
+   * too. One already out (a child removed with its parent in the same update) is not reported again.
+   */
   private detach(e: Entity): void {
+    if (e.scene !== this) return
     e.removed = true
     e.scene = null
-    for (const fn of [...this.removeListeners]) fn(e)
+    this.reportRemoved(e)
     for (const c of e.children) this.detach(c)
+  }
+
+  private reportRemoved(e: Entity): void {
+    for (const fn of [...this.removeListeners]) fn(e)
   }
 }

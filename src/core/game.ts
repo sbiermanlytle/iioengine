@@ -237,7 +237,11 @@ export class Game {
     return this.scene.onRemove(fn)
   }
 
-  /** Calls `fn` once when the game is destroyed, before its canvas and listeners go. Returns a function that stops it. */
+  /**
+   * Calls `fn` once when the game is destroyed, before its canvas and listeners go. If one throws,
+   * the rest still run and the game is still torn down; `destroy()` then rethrows the first error.
+   * Returns a function that stops it.
+   */
   onDestroy(fn: () => void): () => void {
     this.destroyListeners.add(fn)
     return () => this.destroyListeners.delete(fn)
@@ -389,7 +393,15 @@ export class Game {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
-    for (const fn of [...this.destroyListeners]) fn()
+    // A listener that throws does not stop the others or the teardown; its error is rethrown after.
+    let failure: { error: unknown } | null = null
+    for (const fn of [...this.destroyListeners]) {
+      try {
+        fn()
+      } catch (error) {
+        failure ??= { error }
+      }
+    }
     this.loop.stop()
     this.input.destroy()
     this.resizeObserver?.disconnect()
@@ -400,6 +412,7 @@ export class Game {
       if (value === null) this.canvas.removeAttribute(name)
       else this.canvas.setAttribute(name, value)
     }
+    if (failure) throw failure.error
   }
 
   /** Runs one fixed update. The loop calls this; call it yourself only on a paused game. */

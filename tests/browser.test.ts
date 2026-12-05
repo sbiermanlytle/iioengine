@@ -148,6 +148,19 @@ describe('Game', () => {
     expect(seen).toEqual([true])
   })
 
+  it('still tears down when a destroy listener throws, then rethrows its error', () => {
+    stubCanvasContext()
+    const game = new Game(document.body, { projection: topDown(), paused: true })
+    const ran: string[] = []
+    game.onDestroy(() => {
+      throw new Error('hook failed')
+    })
+    game.onDestroy(() => ran.push('second'))
+    expect(() => game.destroy()).toThrow('hook failed')
+    expect(ran).toEqual(['second'])
+    expect(game.canvas.isConnected).toBe(false)
+  })
+
   it('removes a canvas it created', () => {
     stubCanvasContext()
     const box = document.createElement('div')

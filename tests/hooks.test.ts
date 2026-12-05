@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Scene, velocity, type Entity } from '../src'
+import { Entity, Scene, velocity } from '../src'
 
 const dt = 1 / 60
 
@@ -75,5 +75,65 @@ describe('scene.onRemove', () => {
     scene.onRemove((e) => gone.push(e))
     scene.clear()
     expect(gone).toHaveLength(2)
+  })
+})
+
+describe('scene.onRemove edge cases', () => {
+  it('reports a child once when it and its parent are both removed in one update', () => {
+    const scene = new Scene()
+    const gone: string[] = []
+    const parent = scene.add({ data: { name: 'parent' }, children: [{ data: { name: 'child' } }] })
+    scene.onRemove((e) => gone.push(e.data.name as string))
+    parent.remove()
+    parent.children[0]!.remove()
+    scene.step(1 / 60)
+    expect(gone).toEqual(['parent', 'child'])
+  })
+
+  it('reports a child removed before its parent once', () => {
+    const scene = new Scene()
+    const gone: string[] = []
+    const parent = scene.add({ data: { name: 'parent' }, children: [{ data: { name: 'child' } }] })
+    scene.onRemove((e) => gone.push(e.data.name as string))
+    parent.children[0]!.remove()
+    parent.remove()
+    scene.step(1 / 60)
+    expect(gone.sort()).toEqual(['child', 'parent'])
+  })
+
+  it('reports entities moved out of the scene under a parent that is in none', () => {
+    const scene = new Scene()
+    const gone: string[] = []
+    const child = scene.add({ data: { name: 'child' }, children: [{ data: { name: 'grandchild' } }] })
+    scene.onRemove((e) => gone.push(e.data.name as string))
+    const outside = new Entity()
+    outside.add(child)
+    expect(gone).toEqual(['child', 'grandchild'])
+    expect(scene.entities).toEqual([])
+    expect(child.scene).toBeNull()
+    expect(child.removed).toBe(false)
+  })
+
+  it('reports entities moved to another scene to the scene they left', () => {
+    const a = new Scene()
+    const b = new Scene()
+    const gone: Entity[] = []
+    a.onRemove((e) => gone.push(e))
+    const e = a.add({ children: [{}] })
+    b.add(e)
+    expect(gone).toEqual([e, e.children[0]])
+    expect(e.scene).toBe(b)
+    expect(e.children[0]!.scene).toBe(b)
+  })
+
+  it('does not report entities moved within the scene', () => {
+    const scene = new Scene()
+    const gone: Entity[] = []
+    scene.onRemove((e) => gone.push(e))
+    const parent = scene.add({})
+    const child = scene.add({})
+    parent.add(child)
+    scene.add(child)
+    expect(gone).toEqual([])
   })
 })

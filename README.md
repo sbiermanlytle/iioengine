@@ -94,7 +94,7 @@ Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from
   with the game. Set a timer's `seconds` to speed it up. `game.onResize((w, h) => ...)` hears about
   size changes.
 - **Hooks.** Each update runs `onUpdate` listeners, timers, entity updates, `onAfterUpdate`
-  listeners, collision rules, then removals. `game.onRemove(fn)` hears about every entity leaving,
+  listeners, collision rules, then removals. `game.onRemove(fn)` hears once about every entity leaving (removed, or moved out of the scene),
   and `game.onDestroy(fn)` about the game ending. An entity with `integrate: false` keeps its
   `vel` and `spin` but leaves moving to something else, such as a physics engine.
 - **Scene.** `iio.Scene` is the simulation without the browser, for tests and servers.
