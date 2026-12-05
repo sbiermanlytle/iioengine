@@ -6,7 +6,7 @@
  */
 export const version = '2.0.0-alpha.0'
 
-export { start, Game, type GameOptions, type ClickHandler, type ClickOptions } from './core/game.js'
+export { start, Game, type GameOptions, type ClickHandler, type ClickOptions, type Overlay } from './core/game.js'
 export { Scene, type SceneOptions, type Timer } from './core/scene.js'
 export { Entity, type EntityOptions, type Behavior, type BehaviorResult } from './core/entity.js'
 export { Camera, type CameraView, type CameraBounds, type FollowOptions } from './core/camera.js'

@@ -220,7 +220,9 @@ Physics-agnostic, so a future backend or other systems can use them too:
    world here instead.
 
 All four are in #64. A fifth, `scene.collisions.ignore(entity)` (collision rules skip the entity
-until the returned function is called), comes with PR 2b, since only physics needs it so far.
+until the returned function is called), comes with PR 2b, since only physics needs it so far. A
+sixth, `game.onDraw(fn)` (draws world-space paths over the entities each frame, through the
+projection), comes with PR 3 for `debugDraw`.
 
 ## Work, as PRs
 
