@@ -82,6 +82,18 @@ describe('release workflow', () => {
     const next = workflow.slice(start + 1).search(/\n {2}[a-z-]+:\n/)
     return next < 0 ? workflow.slice(start) : workflow.slice(start, start + 1 + next)
   }
+  // The shell script of the step with this name in a job's text.
+  const stepScript = (jobText: string, name: string) => {
+    const step = jobText.slice(jobText.indexOf(`name: ${name}\n`))
+    const end = step.indexOf('\n      - ')
+    return (end < 0 ? step : step.slice(0, end))
+      .slice(step.indexOf('run: |') + 'run: |'.length)
+      .split('\n')
+      .map((line) => line.slice(10))
+      .join('\n')
+  }
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim()
 
   it('checks out the release as refs/tags/<tag>, which no branch can shadow', () => {
     expect(workflow).toContain("format('refs/tags/{0}', github.event.release.tag_name)")
@@ -97,15 +109,8 @@ describe('release workflow', () => {
     expect(publish).not.toContain('env.REF')
 
     // Run the publish job's tag check in a clone whose tag moved after the check job packed.
-    const step = publish.slice(publish.indexOf('name: Check the tag still points at the packed commit'))
-    const script = step
-      .slice(step.indexOf('run: |') + 'run: |'.length, step.indexOf('\n      - '))
-      .split('\n')
-      .map((line) => line.slice(10))
-      .join('\n')
+    const script = stepScript(publish, 'Check the tag still points at the packed commit')
     const work = mkdtempSync(join(tmpdir(), 'iioengine-moved-tag-'))
-    const git = (cwd: string, ...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim()
     const check = (sha: string) => {
       try {
         execFileSync('bash', ['-c', script], { cwd: join(work, 'clone'), env: { ...process.env, TAG: 'v2.0.0', SHA: sha }, stdio: 'pipe' })
@@ -117,7 +122,7 @@ describe('release workflow', () => {
     try {
       const origin = join(work, 'origin')
       mkdirSync(origin)
-      git(origin, 'init', '-q')
+      git(origin, 'init', '-q', '-b', 'main')
       git(origin, 'commit', '-q', '--allow-empty', '-m', 'A')
       const a = git(origin, 'rev-parse', 'HEAD')
       git(origin, 'tag', '-a', 'v2.0.0', '-m', 'v2.0.0')
@@ -142,5 +147,48 @@ describe('release workflow', () => {
     expect(publish).not.toMatch(/npm (ci|install|run)\b(?! --global --ignore-scripts npm@)/)
     expect(publish).not.toContain('./.github/actions/check')
     expect(publish).toContain('--tarball')
+  })
+
+  it('builds only the commit the run was started for, on a release or a manual run on a tag', () => {
+    const script = stepScript(job('check'), 'Check the tag')
+    const work = mkdtempSync(join(tmpdir(), 'iioengine-run-sha-'))
+    const output = join(work, 'output')
+    const check = (event: string, runSha: string) => {
+      try {
+        execFileSync('bash', ['-c', script], {
+          cwd: join(work, 'clone'),
+          env: { ...process.env, TAG: 'v2.0.0', DRY_RUN: 'false', GITHUB_EVENT_NAME: event, GITHUB_SHA: runSha, GITHUB_OUTPUT: output },
+          stdio: 'pipe',
+        })
+        return 'pass'
+      } catch (e) {
+        return String((e as { stdout?: Buffer }).stdout)
+      }
+    }
+    try {
+      const origin = join(work, 'origin')
+      mkdirSync(origin)
+      git(origin, 'init', '-q', '-b', 'main')
+      git(origin, 'commit', '-q', '--allow-empty', '-m', 'A')
+      const a = git(origin, 'rev-parse', 'HEAD')
+      git(origin, 'tag', '-a', 'v2.0.0', '-m', 'v2.0.0')
+      git(work, 'clone', '-q', origin, 'clone')
+      git(join(work, 'clone'), 'checkout', '-q', 'refs/tags/v2.0.0')
+      for (const event of ['release', 'workflow_dispatch']) expect(check(event, a)).toBe('pass')
+      expect(readFileSync(output, 'utf8')).toContain(`sha=${a}`)
+
+      // The tag moves to B on main after the run started for A; the checkout gets B.
+      git(origin, 'commit', '-q', '--allow-empty', '-m', 'B')
+      git(origin, 'tag', '-f', '-a', 'v2.0.0', '-m', 'v2.0.0 again')
+      git(join(work, 'clone'), 'fetch', '-q', '--force', 'origin', 'main', '+refs/tags/v2.0.0:refs/tags/v2.0.0')
+      git(join(work, 'clone'), 'checkout', '-q', 'refs/tags/v2.0.0')
+      for (const event of ['release', 'workflow_dispatch']) {
+        const result = check(event, a)
+        expect(result, event).not.toBe('pass')
+        expect(result, event).toMatch(/moved since it started/)
+      }
+    } finally {
+      rmSync(work, { recursive: true, force: true })
+    }
   })
 })

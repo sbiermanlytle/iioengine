@@ -61,16 +61,17 @@ jobs:
         id: tag
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # The commit this run was started for, which the npm provenance names: a release's tag
+          # or a manual run's tag or branch moved since then would build another commit.
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::Checked out $(git rev-parse HEAD), but this run is for $GITHUB_SHA; ${TAG:-the branch} moved since it started"; exit 1
+          fi
           if [ -z "$TAG" ]; then
             if [ "$DRY_RUN" = true ]; then echo "No tag: dry run of $(git rev-parse --short HEAD)"; exit 0; fi
             echo "::error::Publishing needs a tag; run this on a vX.Y.Z tag or publish a GitHub Release"; exit 1
           fi
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/tags/$TAG^{commit}")" ]; then
             echo "::error::Checked out $(git rev-parse HEAD), not the commit tagged $TAG"; exit 1
-          fi
-          # The commit the release event (and so the provenance) names.
-          if [ "$GITHUB_EVENT_NAME" = release ] && [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
-            echo "::error::$TAG points at $(git rev-parse HEAD), but the release was published for $GITHUB_SHA"; exit 1
           fi
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::$TAG is not on main; tag a commit on main"; exit 1
