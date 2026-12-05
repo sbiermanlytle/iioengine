@@ -3,8 +3,9 @@
 Planned 2026-12-05, assuming the Box2D work (`docs/box2d-plan.md`) is finished. The goal is
 `iioengine@2.0.0` on npm as the `latest` version, built and published by GitHub Actions from a
 `v2.0.0` tag and GitHub Release, with CI on every pull request, a README fit for the first stable
-release, the usual badges, and agent files that tell Claude, Codex and other coding agents how the
-engine is built and what its rules are.
+release, the usual badges, and two sets of instructions for coding agents: one for agents
+developing the engine in this repository, and one, shipped in the npm package, for agents building
+games with it.
 
 ## Where things stand
 
@@ -39,7 +40,7 @@ engine is built and what its rules are.
 
 ## The work, as PRs
 
-PRs 1 to 3 and 5 can run in parallel; 4 needs 1 to 3; then the release itself.
+PRs 1, 2, 3, 5 and 6 can run in parallel; 4 needs 1 to 3; then the release itself.
 
 ### 1. Test suite and package checks
 
@@ -110,22 +111,32 @@ PRs 1 to 3 and 5 can run in parallel; 4 needs 1 to 3; then the release itself.
   `CHANGELOG.md` entry, in this PR. (`main` only takes pull requests, so the bump goes through one
   rather than `npm version` pushing straight to `main`.)
 
-### 5. Agent files: architecture, conventions and rules
+### 5. Agent instructions for developing iioengine
 
-The same shape as Leviathan's: a short entry file every agent reads, an architecture index with one
-file per topic, and a coding skill with the rules reviews keep enforcing.
+For agents working **in this repository**, pushing PRs to the engine. They live in the repo, so
+everyone who clones it gets them; they are not in the npm package.
 
-- **`AGENTS.md`** at the root, read by Codex and most other agents, and **`CLAUDE.md`** containing
-  `@AGENTS.md` so Claude Code reads the same file. It covers: what iio 2 is and the layout
-  (`src/`, `tests/`, `demos/`, `docs/`, `archived-v1/` untouched); the commands (`npm test`,
-  `npm run coverage`, `npm run typecheck`, `npm run build`, `npm run test:package`,
-  `npm run lint:package`, `npm run dev`); the rules every change follows (tests with the change, docs
-  and demos page kept true, no runtime dependencies, Box2D only under `src/box2d`, no images, audio
-  or fonts in git, iio 1's archive left alone); how PRs and releases work; and a table pointing to
-  the architecture files below. "When a rule and the code disagree, say so instead of picking one",
-  as in Leviathan.
-- **`docs/architecture.md`**, an index like Leviathan's `app-architecture.md` (file, what it
-  covers, read it when you…), with a file per topic in **`docs/architecture/`**:
+The rules agents must always follow go where every agent reads them without being asked. A skill
+alone would not do: agents load a skill only when they judge it relevant, so a quick fix could skip
+it. So the rules are plain Markdown, loaded every session, with one source of truth:
+
+- **`AGENTS.md`** at the root, read automatically by Codex, Copilot, Cursor and most coding agents,
+  and **`CLAUDE.md`** containing only `@AGENTS.md`, so Claude Code reads the same file. It holds, kept
+  short because it is loaded every session:
+  - what iio 2 is and the layout (`src/`, `tests/`, `demos/`, `docs/`, `archived-v1/` left alone);
+  - the commands (`npm test`, `npm run coverage`, `npm run typecheck`, `npm run build`,
+    `npm run test:package`, `npm run lint:package`, `npm run dev`);
+  - the must-follow rules, one line each: tests with every change; docs and the demos page kept
+    true; no runtime dependencies; Box2D only under `src/box2d`; no images, audio or fonts in git;
+    one behaviour object per entity, never shared; world units, never pixels, outside `fixed`
+    entities; nothing allocated per frame in draw paths; respect `yUp`; no DOM in `Scene`;
+    positions moved after `savePrev` so they interpolate; validate scales with `checkScale`;
+  - how PRs and releases work, and "when a rule and the code disagree, say so instead of picking
+    one", as in Leviathan;
+  - a table of which `docs/architecture/` file to read for which kind of change.
+- **`docs/architecture.md`**, an index like Leviathan's `app-architecture.md` (file, what it covers,
+  read it when you…), and **`docs/architecture/*.md`**, one file per topic with each rule's reason
+  and a don't/do example:
 
   | File | Covers |
   |---|---|
@@ -133,29 +144,53 @@ file per topic, and a coding skill with the rules reviews keep enforcing.
   | `entities-and-behaviours.md` | Entities, children, tags, behaviours as plain per-entity objects, `dt` in seconds, `vel`/`spin`/`integrate`, removal |
   | `update-order-and-hooks.md` | The fixed-step loop, interpolation, the order inside one update, timers, `onAfterUpdate`, `onRemove`, `onDestroy` |
   | `rendering.md` | `Game` projects and sorts, the `Renderer` only sees screen pixels, shapes as data, flat shapes, caching in hot paths, the WebGL-ready boundary |
-  | `collisions-and-physics.md` | Colliders, tag rules and responses, the spatial hash, and when to use Box2D instead; the optional-dependency rules for `iioengine/box2d` |
+  | `collisions-and-physics.md` | Colliders, tag rules and responses, the spatial hash, when to use Box2D, the optional-dependency rules for `iioengine/box2d` |
   | `input-and-assets.md` | Input names and mapping, focus, pointer buttons, assets and audio unlock; media hosted on `cdn.iioinc.com` |
-  | `public-api-and-versioning.md` | What `src/index.ts` exports, typed options objects, errors (`RangeError` with `iio:` messages, `checkScale`), semver, the changelog |
+  | `public-api-and-versioning.md` | What `src/index.ts` exports, typed options objects, errors (`RangeError` with `iio:` messages), semver, the changelog |
   | `testing.md` | What must be tested, Node plus happy-dom, the Box2D tests, the coverage floor, the packaging checks |
   | `docs-and-demos.md` | README, design doc and plans, one `main.ts` per demo, demo accessibility (label, controls description, live region) |
   | `code-style.md` | Strict TypeScript, NodeNext `.js` imports, file naming, comments that describe the code as it is, no inline imports |
 
-  `docs/iio2-design.md` stays the design record; the architecture files are the rules, kept short,
-  and link to it rather than repeat it.
-- **An `iio-dev` coding skill** (`SKILL.md`, the format Claude Code's skills and Codex's agent
-  skills share), like `py-dev` and `ui-dev`: numbered rules with a short why and a don't/do example,
-  for writing and reviewing engine code. Seed it from what the reviews of PRs #47 to #68 found more
-  than once (for example: a behaviour object per entity, never shared; world units, never pixels,
-  outside `fixed` entities; validate scales with `checkScale`; nothing allocated per frame in draw
-  paths; positions changed after `savePrev` so they interpolate; respect `yUp`; no DOM in `Scene`).
-  It lives in the repo (`.claude/skills/iio-dev/`, linked from `AGENTS.md` so agents without skill
-  support can still read it), and a copy or pointer goes in the user's `llm-skills` repository beside
-  `py-dev` and `ui-dev`.
-- **Momus**: in Leviathan, map a TypeScript specialty for this repository to the `iio-dev` skill
-  and add the repository's review rules file, so Momus reviews of iioengine check these rules. That
-  is a small Leviathan PR alongside this one.
-- Check before relying on it: which folders Codex and other agents read skills from today; put the
-  skill where they look, or say in `AGENTS.md` where it is.
+  Rules and examples are seeded from what reviews of PRs #47 onward caught more than once.
+  `docs/iio2-design.md` stays the design record; these files are the rules and link to it.
+- **A thin `iio-dev` skill** (`.claude/skills/iio-dev/SKILL.md`): a few lines saying to follow
+  `AGENTS.md` and read the `docs/architecture/` files for what is being changed. It exists so people
+  can run `/iio-dev`, for example to check a change before opening a PR; it holds no rules itself.
+- **Momus**: a small Leviathan PR pointing Momus's review of this repository at `AGENTS.md` and
+  `docs/architecture/` in the repo itself, not a copy, so reviews check the same rules.
+- Before relying on folder names, check where Codex and other agents look for instructions and
+  skills today, and note it in `AGENTS.md`.
+
+### 6. Agent instructions for building games with iioengine
+
+For agents in **someone else's game project** that installs `iioengine` from npm. The guide is
+written and versioned in this repository, next to the API it describes, but it is meant to end up in
+game projects, not to govern this repository: it ships in the npm package and is wired into a game
+project on request.
+
+- **The guide**, `docs/guide/` (or one `GUIDE.md`), written for an agent making a game:
+  - the mental model: world units, projections and swapping them, entities and behaviours, the
+    update order, layers and drawing order;
+  - recipes per kind of game: top-down, three-quarter, platformer, isometric, racer, a board or grid
+    game, and physics with `iioengine/box2d` (including installing `box2d3-wasm`);
+  - the mistakes to avoid, in game-maker terms (a behaviour object per entity; world units, not
+    pixels; assets awaited before use; keys need the canvas focused; `integrate: false` when
+    something else moves an entity);
+  - where to look things up: the type definitions in `node_modules/iioengine/dist/`, the README,
+    and the demos (linked, since demos are not in the package).
+- **Shipped in the package**: add the guide to `package.json` `files`, so
+  `node_modules/iioengine/<guide>` always matches the installed version. Covered by
+  `test:package`.
+- **Wired into a game project on request**: a small command, `npx iioengine agents`, that adds a
+  short section to the project's own `AGENTS.md` (creating it, and `CLAUDE.md` with `@AGENTS.md`, if
+  missing) telling agents to read the guide in `node_modules/iioengine/`, and adds a thin
+  `.claude/skills/iioengine/SKILL.md` pointing at the same file. It changes nothing without being
+  run, never overwrites existing text, and is idempotent. The README's "Using iio with coding
+  agents" section shows it, and the one line to add by hand instead.
+- **Published on the web too**: the same guide on the demos site, plus an `llms.txt` there linking
+  it, for agents that read documentation online rather than from `node_modules`.
+- Good JSDoc on every export, since an agent reading the `.d.ts` files sees it; checked as part of
+  this PR for the public API.
 
 ## The release
 
@@ -182,5 +217,5 @@ GitHub Release as above. Prereleases (`-rc.N`) go out under `next` automatically
 - Coverage badge: sign up for Codecov, or leave the coverage badge out?
 - Deploy the demos to GitHub Pages now, and make that the repository's homepage?
 - Node versions to support: 22 and 24 (current LTS lines), or also 20?
-- Agent files: keep the `iio-dev` skill in the iioengine repository only, or in `llm-skills` as
-  well (where `py-dev` and `ui-dev` live) with the repository copy as the source?
+- The game-maker guide: one `GUIDE.md` or a `docs/guide/` folder, and is `npx iioengine agents`
+  worth adding a `bin` to the package, or is the README's one-line instruction enough?
