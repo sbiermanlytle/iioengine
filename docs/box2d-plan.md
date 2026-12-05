@@ -174,12 +174,20 @@ point query.
   `game.collide`. A warning would not be enough, since a matching rule would still call its handler
   and its `block` response would still move the body. So entities get a `collides` field (default
   `true`; a fifth core change, made in PR 2b), and iio's collision system skips any entity with
-  `collides: false`, as either side of every rule. `physics.body()` sets it to `false` on attach (and
-  back to `true` if the body is removed while the entity stays), so tag rules never touch a body.
+  `collides: false`, as either side of every rule. `physics.body()` sets it to `false` on attach, so
+  tag rules never touch a body (see "Taking a body off" for what happens when it goes).
   The collider itself stays in use for clicking. `box2d()` still warns once if a rule's tags match
   a body, since that rule will never fire for it. Tested: a body tagged to match a `block` rule
   against a wall is neither moved nor reported.
 - Removing an entity destroys its body and joints.
+- **Taking a body off restores the entity as it was.** On attach, `physics.body()` remembers the
+  entity's own `collides` and `collider` (the original object, before the rewrite above). When the
+  body goes but the entity stays (the behaviour is removed, or `physics.destroy()` runs), it puts
+  both back, so a game's own `collides: false` stays false and hit tests use the original upright
+  `box` or unturned circle offset again. If game code replaced the collider or changed `collides`
+  while the body was attached, its value is kept instead, since it was set on purpose. Tested:
+  attach and detach on an entity that started with `collides: false` and a rotated `box` leaves
+  both, and `entity.contains` at a corner point, exactly as before.
 
 ### Small core changes it needs
 
