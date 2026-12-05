@@ -276,6 +276,34 @@ describe('stepping and syncing', () => {
   })
 })
 
+describe('handle edge cases', () => {
+  it('keeps rotation when a static body turned by game code becomes dynamic', async () => {
+    const game = sim(topDown())
+    const physics = await physicsFor(game)
+    const e = game.add({ collider: { box: [2, 1] }, behaviors: [physics.body({ type: 'static' })] })
+    game.scene.step(dt)
+    e.rotation = 1
+    game.scene.step(dt)
+    physics.bodyOf(e)!.type = 'dynamic'
+    game.run(0.5)
+    expect(e.rotation).toBeCloseTo(1, 5)
+  })
+
+  it('leaves the entity alone when a freed handle is changed', async () => {
+    const game = sim(topDown())
+    const physics = await physicsFor(game)
+    const e = game.add({ pos: [1, 2], collider: { box: [1, 1] }, behaviors: [physics.body()] })
+    const body = physics.bodyOf(e)!
+    e.remove()
+    game.scene.step(dt)
+    const before = [e.pos.x, e.pos.y, e.rotation, e.vel.x, e.vel.y, e.spin]
+    body.velocity = [4, 5]
+    body.angularVelocity = 6
+    body.setTransform([7, 8], 9)
+    expect([e.pos.x, e.pos.y, e.rotation, e.vel.x, e.vel.y, e.spin]).toEqual(before)
+  })
+})
+
 describe('kinematic and static bodies', () => {
   it('moves a kinematic body by vel and spin, pushing dynamic bodies, unmoved by gravity', async () => {
     const game = sim(sideScroller({ gravity: 10 }))
@@ -362,6 +390,22 @@ describe('nested bodies and world positions', () => {
     }
     expect(child.worldPos().x).toBeCloseTo(5, 3)
     expect(child.worldPos().y).toBeCloseTo(1, 3)
+  })
+
+  it('moves a static child body with its moving parent body in the same step', async () => {
+    const game = sim(topDown())
+    const physics = await physicsFor(game)
+    const parent = game.add({ pos: [0, 0], collider: { box: [1, 1] }, behaviors: [physics.body()] })
+    const child = parent.add({ pos: [3, 0], collider: { box: [1, 1] }, behaviors: [physics.body({ type: 'static' })] })
+    physics.bodyOf(parent)!.velocity = [6, 0]
+    const m = physics.module
+    for (let i = 0; i < 10; i++) {
+      game.scene.step(dt)
+      const p = m.b2Body_GetPosition(physics.bodyOf(child)!.id!)
+      expect(p.x).toBeCloseTo(child.worldPos().x, 5)
+      p.delete()
+    }
+    expect(child.worldPos().x).toBeCloseTo(4, 3)
   })
 
   it('waits for an entity to join the scene before creating its body', async () => {

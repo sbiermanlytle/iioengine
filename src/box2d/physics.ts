@@ -411,6 +411,8 @@ export class Physics {
     }
     moving.sort((a, b) => a.depth - b.depth)
     for (const rec of moving) this.write(rec, false)
+    // Static bodies under a moving body have just been carried along with it.
+    if (moving.length) for (const rec of this.bodies.values()) if (rec.id && rec.type === 'static') this.follow(rec)
   }
 
   /** Before a step: follows collider changes, and passes on what game code changed on the entity. */
@@ -420,13 +422,7 @@ export class Physics {
     const id = rec.id!
     if (entity.collider !== rec.installed) this.replaceCollider(rec)
     if (rec.type === 'static') {
-      const at = entity.worldPos(this.scratch)
-      if (at.x !== last.px || at.y !== last.py || entity.rotation !== last.rotation) {
-        m.b2Body_SetTransform(id, this.vec(at.x, at.y), this.rotation(entity.rotation))
-        last.px = at.x
-        last.py = at.y
-        last.rotation = entity.rotation
-      }
+      this.follow(rec)
       return
     }
     if (entity.pos.x !== last.px || entity.pos.y !== last.py || entity.rotation !== last.rotation) {
@@ -443,6 +439,22 @@ export class Physics {
       m.b2Body_SetLinearVelocity(id, this.vec(entity.vel.x, entity.vel.y))
     }
     if (rec.type === 'kinematic' || entity.spin !== last.spin) m.b2Body_SetAngularVelocity(id, entity.spin)
+  }
+
+  /**
+   * Moves a static body to its entity's world position and rotation if either changed since it
+   * last did, whether game code moved the entity or a parent body's write-back did.
+   */
+  private follow(rec: BodyRecord): void {
+    const { entity, last } = rec
+    const at = entity.worldPos(this.scratch)
+    if (at.x === last.px && at.y === last.py && entity.rotation === last.rotation) return
+    this.module.b2Body_SetTransform(rec.id!, this.vec(at.x, at.y), this.rotation(entity.rotation))
+    this.readBack(rec)
+    rec.angle = rec.world.angle
+    last.px = at.x
+    last.py = at.y
+    last.rotation = entity.rotation
   }
 
   /** Builds the Box2D shape again from a collider game code assigned (or none, for null). */
@@ -544,6 +556,7 @@ export class Physics {
         if (!id) return
         m.b2Body_SetType(id, physics.b2Type(type))
         physics.readBack(rec)
+        rec.angle = rec.world.angle
         physics.write(rec, true)
       },
       get velocity(): Vec2 {
@@ -555,11 +568,11 @@ export class Physics {
         return out
       },
       set velocity(value: VecInput) {
+        const id = live()
+        if (!id) return
         const [x, y] = xy(value)
         rec.entity.vel.x = x
         rec.entity.vel.y = y
-        const id = live()
-        if (!id) return
         m.b2Body_SetLinearVelocity(id, physics.vec(x, y))
         rec.last.vx = x
         rec.last.vy = y
@@ -569,9 +582,9 @@ export class Physics {
         return id ? m.b2Body_GetAngularVelocity(id) : 0
       },
       set angularVelocity(value: number) {
-        rec.entity.spin = value
         const id = live()
         if (!id) return
+        rec.entity.spin = value
         m.b2Body_SetAngularVelocity(id, value)
         rec.last.spin = value
       },
@@ -618,14 +631,14 @@ export class Physics {
         if (id) m.b2Body_ApplyTorque(id, torque, true)
       },
       setTransform(position, rotation) {
+        const id = live()
+        if (!id) return
         const [x, y] = xy(position)
         const turn = rotation ?? rec.entity.rotation
-        const id = live()
         const parent = rec.entity.parent ? rec.entity.parent.worldPos(physics.scratch) : null
         rec.entity.pos.x = x - (parent ? parent.x : 0)
         rec.entity.pos.y = y - (parent ? parent.y : 0)
         rec.entity.rotation = turn
-        if (!id) return
         m.b2Body_SetTransform(id, physics.vec(x, y), physics.rotation(turn))
         physics.readBack(rec)
         rec.angle = rec.world.angle
