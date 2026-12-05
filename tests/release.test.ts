@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { releasePlan, supportsTrustedPublishing } from '../scripts/release.mjs'
 
@@ -37,5 +42,65 @@ describe('release script', () => {
     expect(supportsTrustedPublishing('12.0.0')).toBe(true)
     expect(supportsTrustedPublishing('11.5.0')).toBe(false)
     expect(supportsTrustedPublishing('10.9.4')).toBe(false)
+  })
+})
+
+describe('release script on a tarball', () => {
+  it('publishes the tarball it is given', () => {
+    expect(releasePlan({ version: '2.0.0', tag: 'v2.0.0', tarball: '/tmp/p/iioengine-2.0.0.tgz' }).args.slice(0, 3)).toEqual([
+      'publish', '/tmp/p/iioengine-2.0.0.tgz', '--provenance',
+    ])
+  })
+
+  it('checks the tag against the version inside the tarball', () => {
+    const work = mkdtempSync(join(tmpdir(), 'iioengine-release-'))
+    try {
+      mkdirSync(join(work, 'package'))
+      writeFileSync(join(work, 'package', 'package.json'), JSON.stringify({ name: 'iioengine', version: '9.9.9' }))
+      execFileSync('tar', ['-czf', join(work, 'p.tgz'), '-C', work, 'package'])
+      const script = fileURLToPath(new URL('../scripts/release.mjs', import.meta.url))
+      let message = ''
+      try {
+        execFileSync(process.execPath, [script, '--tag', 'v2.0.0', '--tarball', join(work, 'p.tgz'), '--dry-run'], {
+          encoding: 'utf8',
+          stdio: 'pipe',
+        })
+      } catch (e) {
+        message = String((e as { stderr?: string }).stderr)
+      }
+      expect(message).toMatch(/tag "v2.0.0" does not match package.json version 9.9.9/)
+    } finally {
+      rmSync(work, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('release workflow', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/release.yml', import.meta.url), 'utf8')
+  const job = (name: string) => {
+    const start = workflow.indexOf(`\n  ${name}:\n`)
+    const next = workflow.slice(start + 1).search(/\n {2}[a-z-]+:\n/)
+    return next < 0 ? workflow.slice(start) : workflow.slice(start, start + 1 + next)
+  }
+
+  it('checks out the release as refs/tags/<tag>, which no branch can shadow', () => {
+    expect(workflow).toContain("format('refs/tags/{0}', github.event.release.tag_name)")
+    expect(workflow).not.toMatch(/ref: \$\{\{ github\.event\.release\.tag_name/)
+    for (const name of ['check', 'publish']) {
+      expect(job(name)).toContain('ref: ${{ env.REF }}')
+      expect(job(name)).toContain('"refs/tags/$TAG^{commit}"')
+    }
+  })
+
+  it('gives id-token only to the publish job, which installs nothing', () => {
+    const grant = /^\s*id-token:/m
+    expect(workflow.slice(0, workflow.indexOf('\njobs:'))).not.toMatch(grant)
+    expect(job('check')).not.toMatch(grant)
+    expect(job('check')).toContain('./.github/actions/check')
+    const publish = job('publish')
+    expect(publish).toContain('id-token: write')
+    expect(publish).not.toMatch(/npm (ci|install|run)\b(?! --global --ignore-scripts npm@)/)
+    expect(publish).not.toContain('./.github/actions/check')
+    expect(publish).toContain('--tarball')
   })
 })

@@ -8,6 +8,10 @@
 # later, and `id-token: write`. If trusted publishing is not set up, npm falls back to the token in
 # the NPM_TOKEN repository secret, if there is one (a granular access token with publish rights).
 #
+# Two jobs, so that no code from dependencies runs where the OIDC token can be requested: `check`
+# installs, tests, builds and packs with read-only permissions; `publish` has `id-token: write`,
+# installs nothing, and publishes the tarball `check` packed.
+#
 # Run it by hand (Actions > Release > Run workflow) for a dry run: the same checks and the same
 # `npm publish`, with --dry-run. On a tag, with "dry-run" unticked, it publishes that tag.
 name: Release
@@ -29,21 +33,24 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing (OIDC) and provenance
+
+env:
+  # The release's tag, or the tag a manual run was started on; empty on a branch.
+  TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  # The full ref to check out: refs/tags/<tag>, never a bare name a branch of the same name
+  # would win over.
+  REF: ${{ github.event.release.tag_name && format('refs/tags/{0}', github.event.release.tag_name) || github.ref }}
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
 
 jobs:
-  publish:
-    name: Publish to npm
-    runs-on: ubuntu-latest # trusted publishing needs a GitHub-hosted runner
+  check:
+    name: Check and pack
+    runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      # The release's tag, or the tag a manual run was started on; empty on a branch.
-      TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name || github.ref }}
+          ref: ${{ env.REF }}
           fetch-depth: 0 # to check the tag is on main
           persist-credentials: false
 
@@ -53,30 +60,81 @@ jobs:
             if [ "$DRY_RUN" = true ]; then echo "No tag: dry run of $(git rev-parse --short HEAD)"; exit 0; fi
             echo "::error::Publishing needs a tag; run this on a vX.Y.Z tag or publish a GitHub Release"; exit 1
           fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/tags/$TAG^{commit}")" ]; then
+            echo "::error::Checked out $(git rev-parse HEAD), not the commit tagged $TAG"; exit 1
+          fi
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::$TAG is not on main; tag a commit on main"; exit 1
           fi
 
       - uses: actions/setup-node@v7
         with:
-          # An LTS line that CI tests; Node 22.14 or later is needed for trusted publishing.
+          # An LTS line that CI tests.
+          node-version: 24
+          cache: npm
+
+      # The same checks as CI; they build dist/.
+      - uses: ./.github/actions/check
+
+      - name: Pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/package"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
+          # The publish command on this tarball, without publishing (and without an npm login: this
+          # job cannot request an OIDC token). Fails early on a tag that doesn't match the version.
+          node scripts/release.mjs ${TAG:+--tag "$TAG"} --tarball "$RUNNER_TEMP/package/"*.tgz --dry-run
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish to npm
+    needs: check
+    runs-on: ubuntu-latest # trusted publishing needs a GitHub-hosted runner
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC) and provenance
+    # Nothing in this job installs or runs the package's dependencies.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+
+      - name: Check the commit
+        if: env.TAG != ''
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/tags/$TAG^{commit}")" ]; then
+            echo "::error::Checked out $(git rev-parse HEAD), not the commit tagged $TAG"; exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          # Node 22.14 or later is needed for trusted publishing.
           node-version: 24
           registry-url: https://registry.npmjs.org
-          cache: npm
 
       - name: npm 11.5.1 or later, for trusted publishing
         run: |
           if ! node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$(npm --version)"; then
-            npm install --global npm@11
+            npm install --global --ignore-scripts npm@11
           fi
           npm --version
 
-      # The same checks as CI.
-      - uses: ./.github/actions/check
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
 
       - name: Publish
         env:
-          # Only the fallback: unused when trusted publishing works. Set on this step alone so no
-          # install script sees it.
+          # Only the fallback: unused when trusted publishing works.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: node scripts/release.mjs ${TAG:+--tag "$TAG"} $( [ "$DRY_RUN" = true ] && echo --dry-run )
+        run: |
+          node scripts/release.mjs ${TAG:+--tag "$TAG"} --tarball "$RUNNER_TEMP/package/"*.tgz \
+            $( [ "$DRY_RUN" = true ] && echo --dry-run )

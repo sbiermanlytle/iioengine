@@ -1,12 +1,15 @@
 // Publishes the built package to npm: the last step of the release workflow
 // (.github/workflows/release.yml), and a dry run of that same command in CI.
 //
-//   node scripts/release.mjs --tag v2.0.0            check the tag, then publish
-//   node scripts/release.mjs --tag v2.0.0 --dry-run  the same, without publishing
-//   node scripts/release.mjs --dry-run               (CI) no tag to check
+//   node scripts/release.mjs --tag v2.0.0 --tarball t.tgz   check the tag, publish the tarball
+//   node scripts/release.mjs --tag v2.0.0 --dry-run         publish this folder, without publishing
+//   node scripts/release.mjs --dry-run                      (CI) no tag to check
 //
 // It expects `npm run build` and the checks to have run already, so it publishes with
-// `--ignore-scripts`: the files published are the ones the checks tested. A version with a
+// `--ignore-scripts`: the files published are the ones the checks tested. With `--tarball`, it
+// publishes a tarball from `npm pack`, and the name and version are read from the tarball itself;
+// the release workflow packs in a job without `id-token: write` and publishes in one that installs
+// nothing, so no dependency's install script can request an OIDC token. A version with a
 // prerelease part (`2.1.0-rc.1`) goes out under the `next` dist-tag, any other under `latest`.
 //
 // Authentication is npm's trusted publishing: in GitHub Actions with `id-token: write`, npm 11.5.1
@@ -26,7 +29,7 @@ export const TRUSTED_PUBLISHING_NPM = '11.5.1'
  * What to publish and how: the dist-tag and the `npm publish` arguments. Throws when the tag is
  * not `v` + the version, or when a real publish has no tag to check.
  */
-export function releasePlan({ version, tag, dryRun = false, published = false }) {
+export function releasePlan({ version, tag, tarball, dryRun = false, published = false }) {
   const parts = SEMVER.exec(version)
   if (!parts) throw new Error(`release: package.json version "${version}" is not a semver version`)
   if (tag !== undefined && tag !== `v${version}`) {
@@ -36,7 +39,7 @@ export function releasePlan({ version, tag, dryRun = false, published = false })
   if (published && !dryRun) throw new Error(`release: iioengine@${version} is already on npm; bump the version`)
 
   const distTag = parts[4] ? 'next' : 'latest'
-  const args = ['publish', '--provenance', '--access', 'public', '--tag', distTag, '--ignore-scripts']
+  const args = ['publish', ...(tarball ? [tarball] : []), '--provenance', '--access', 'public', '--tag', distTag, '--ignore-scripts']
   if (dryRun) args.push('--dry-run')
   // npm's dry run still refuses a version that is already on npm. CI dry-runs every pull request,
   // including the ones after a release and before the next bump, so it skips that one check.
@@ -64,9 +67,19 @@ function main(argv) {
   const dryRun = argv.includes('--dry-run')
   const tagAt = argv.indexOf('--tag')
   const tag = tagAt >= 0 ? argv[tagAt + 1] || '' : undefined
-  const { name, version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
+  const tarballAt = argv.indexOf('--tarball')
+  const tarball = tarballAt >= 0 ? resolve(argv[tarballAt + 1] || '') : undefined
 
-  if (!existsSync(resolve(root, 'dist', 'iio.js'))) throw new Error('release: dist/ is missing; run `npm run build` first')
+  let manifest
+  if (tarball) {
+    if (!existsSync(tarball)) throw new Error(`release: no tarball at ${tarball}`)
+    manifest = execFileSync('tar', ['-xzOf', tarball, 'package/package.json'], { encoding: 'utf8' })
+  } else {
+    if (!existsSync(resolve(root, 'dist', 'iio.js'))) throw new Error('release: dist/ is missing; run `npm run build` first')
+    manifest = readFileSync(resolve(root, 'package.json'), 'utf8')
+  }
+  const { name, version } = JSON.parse(manifest)
+  releasePlan({ version, tag, tarball, dryRun }) // the tag and version, before asking npm anything
 
   const npmVersion = read(['--version'])
   if (!dryRun && !supportsTrustedPublishing(npmVersion)) {
@@ -81,7 +94,7 @@ function main(argv) {
     // publish of a version that is already there fails in npm publish itself.
   }
 
-  const { distTag, args } = releasePlan({ version, tag, dryRun, published })
+  const { distTag, args } = releasePlan({ version, tag, tarball, dryRun, published })
   console.log(`release: ${name}@${version} under "${distTag}" with npm ${npmVersion}${dryRun ? ' (dry run)' : ''}`)
   if (published) console.log(`release: ${name}@${version} is already on npm; the dry run passes --force`)
   execFileSync(npm, args, { cwd: root, stdio: 'inherit', shell })
