@@ -157,8 +157,15 @@ point query.
   relative to its parent (tilemap tiles are children of the map, offset by its `origin`). Bodies and
   `solids()` read `entity.worldPos()`, and a body's position is written back as its world position
   minus its parent's, so `pos` stays parent-relative. iio parents move their children but do not
-  turn them, so only the parents' positions are involved. Tested with a tilemap at a non-zero
-  `origin` and a body under a moved parent.
+  turn them, so only the parents' positions are involved.
+  When a body's parent (or any ancestor) is itself a body, the order matters: writing a child first
+  and then moving its parent would shift the child by the parent's move. So writeback runs in two
+  passes after each step. First it reads every body's new world position and angle from Box2D. Then
+  it writes them parents first (ordered by how many ancestors each entity has), each child taking
+  its local `pos` from its own world position minus its parent's world position as just written.
+  The order does not depend on the order bodies were attached or behaviours ran. Tested with a
+  tilemap at a non-zero `origin`, a body under a moved plain parent, and a body whose parent and
+  grandparent are bodies, attached child first, all landing at the world positions Box2D reports.
 - `z` is untouched, so physics works on the ground plane in every view: falling and stacking in the
   side-scroller, billiards or pinball top-down, pushing crates in isometric or three-quarter. The
   road view is not a target.
