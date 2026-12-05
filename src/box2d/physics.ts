@@ -188,8 +188,12 @@ interface GroundRecord {
   readonly key: number
   readonly tag: string
   id: b2BodyId | null
-  /** The entities it was made from, placed, so contacts and queries can name the one involved. */
+  /** The entities it was made from, placed, so queries can name the ones involved. */
   readonly parts: readonly GroundPart[]
+  /** The parts merged into chains (box colliders), which contacts find by where they touch. */
+  readonly tiles: readonly GroundPart[]
+  /** The other parts, each a Box2D shape of its own, by shape id. */
+  readonly shapes: ReadonlyMap<string, Entity>
 }
 
 interface GroundPart {
@@ -217,6 +221,8 @@ interface Rule<F> {
 interface GroundTouch {
   readonly contactId: import('box2d3-wasm').b2ContactId
   readonly ground: GroundRecord
+  /** The ground's shape in the contact: a chain segment along merged tiles, or one part's own shape. */
+  readonly groundShape: b2ShapeId
   /** Whether the ground is Box2D's first shape, which the normal points away from. */
   readonly groundIsA: boolean
   readonly other: Entity
@@ -320,23 +326,27 @@ export class Physics {
     this.checkAlive()
     const m = this.module
     const rects: Rect[] = []
-    const others: ShapeSpec[] = []
+    const others: { spec: ShapeSpec; entity: Entity }[] = []
     const parts: GroundPart[] = []
+    const tiles: GroundPart[] = []
+    const shapes = new Map<string, Entity>()
     for (const e of this.game.scene.find(tag)) {
       if (!e.collider || this.bodies.has(e)) continue
       const at = e.worldPos(this.scratch)
-      parts.push({ entity: e, shape: resolveCollider(e.collider, at, e.rotation) })
+      const part = { entity: e, shape: resolveCollider(e.collider, at, e.rotation) }
+      parts.push(part)
       if ('box' in e.collider) {
+        tiles.push(part)
         const [w, h] = e.collider.box
         const [ox, oy] = e.collider.offset ?? [0, 0]
         rects.push({ minX: at.x + ox - w / 2, minY: at.y + oy - h / 2, maxX: at.x + ox + w / 2, maxY: at.y + oy + h / 2 })
       } else {
         // A circle's offset does not turn in iio, so neither does its place here.
         const spec = shapeOf(e.collider)
-        others.push('circle' in e.collider ? placeShape(spec, at.x, at.y, 0) : placeShape(spec, at.x, at.y, e.rotation))
+        others.push({ entity: e, spec: 'circle' in e.collider ? placeShape(spec, at.x, at.y, 0) : placeShape(spec, at.x, at.y, e.rotation) })
       }
     }
-    const ground: GroundRecord = { key: this.nextKey++, tag, id: null, parts }
+    const ground: GroundRecord = { key: this.nextKey++, tag, id: null, parts, tiles, shapes }
     const bodyDef = m.b2DefaultBodyDef()
     bodyDef.userData = ground.key
     const id = m.b2CreateBody(this.worldId, bodyDef)
@@ -362,7 +372,7 @@ export class Physics {
     }
     const def = this.shapeDef({ friction: options.friction, restitution: options.restitution, density: 0 }, ground.key)
     try {
-      for (const spec of others) createShape(m, id, def, spec)
+      for (const { spec, entity } of others) shapes.set(shapeKey(createShape(m, id, def, spec)), entity)
     } finally {
       def.delete()
     }
@@ -465,12 +475,14 @@ export class Physics {
         if (!other || !('entity' in other)) continue
         const contact = this.readContact(shapeA, contactId)
         if (!contact) continue
+        const groundShape = groundIsA ? shapeA : shapeB
         this.groundTouches.set(shapePairKey(shapeA, shapeB), {
           contactId,
           ground,
+          groundShape,
           groundIsA,
           other: other.entity,
-          tiles: tilesUnder(ground.parts, contact),
+          tiles: touched(ground, groundShape, contact),
         })
       }
     }
@@ -582,7 +594,8 @@ export class Physics {
         const groundIsA = !('entity' in recA)
         const ground = (groundIsA ? recA : recB) as GroundRecord
         const other = ((groundIsA ? recB : recA) as BodyRecord).entity
-        this.groundTouches.set(shapePairKey(shapeA, shapeB), { contactId, ground, groundIsA, other, tiles: new Map() })
+        const groundShape = groundIsA ? shapeA : shapeB
+        this.groundTouches.set(shapePairKey(shapeA, shapeB), { contactId, ground, groundShape, groundIsA, other, tiles: new Map() })
       }
     }
     events.delete()
@@ -596,7 +609,7 @@ export class Physics {
       const shapeA = data.shapeIdA
       data.delete()
       const contact = this.readContact(shapeA, touch.contactId)
-      touch.tiles = contact ? tilesUnder(touch.ground.parts, contact) : new Map()
+      touch.tiles = contact ? touched(touch.ground, touch.groundShape, contact) : new Map()
     }
     const after = this.tilePairs()
     for (const [key, pair] of after) if (!before.has(key)) begins.push(pair)
@@ -659,7 +672,8 @@ export class Physics {
     const m = this.module
     const rec = this.byKey.get(m.b2Body_GetUserData(m.b2Shape_GetBody(shape)))
     if (!rec) return null
-    return 'entity' in rec ? rec.entity : nearestPart(rec.parts, x, y)
+    if ('entity' in rec) return rec.entity
+    return rec.shapes.get(shapeKey(shape)) ?? nearestPart(rec.tiles, x, y)
   }
 
   // ---- queries ----
@@ -1265,6 +1279,7 @@ export class Physics {
       // Moved by game code: the body jumps to the entity.
       const at = entity.worldPos(this.scratch)
       m.b2Body_SetTransform(id, this.vec(at.x, at.y), this.rotation(entity.rotation))
+      this.wakeMoved(rec)
       this.readBack(rec)
       rec.angle = rec.world.angle
       last.px = entity.pos.x
@@ -1281,11 +1296,21 @@ export class Physics {
    * Moves a static body to its entity's world position and rotation if either changed since it
    * last did, whether game code moved the entity or a parent body's write-back did.
    */
+  /**
+   * Wakes what a jump to a new place affects, since Box2D's `SetTransform` wakes nothing: the body
+   * itself, so a sleeping one moved into the air falls, or for a static body, whatever rests on it.
+   */
+  private wakeMoved(rec: BodyRecord): void {
+    if (rec.type === 'static') this.module.b2Body_WakeTouching(rec.id!)
+    else this.module.b2Body_SetAwake(rec.id!, true)
+  }
+
   private follow(rec: BodyRecord): void {
     const { entity, last } = rec
     const at = entity.worldPos(this.scratch)
     if (at.x === last.px && at.y === last.py && entity.rotation === last.rotation) return
     this.module.b2Body_SetTransform(rec.id!, this.vec(at.x, at.y), this.rotation(entity.rotation))
+    this.wakeMoved(rec)
     this.readBack(rec)
     rec.angle = rec.world.angle
     last.px = at.x
@@ -1476,6 +1501,7 @@ export class Physics {
         rec.entity.pos.y = y - (parent ? parent.y : 0)
         rec.entity.rotation = turn
         m.b2Body_SetTransform(id, physics.vec(x, y), physics.rotation(turn))
+        physics.wakeMoved(rec)
         physics.readBack(rec)
         rec.angle = rec.world.angle
         const { last } = rec
@@ -1535,8 +1561,21 @@ function wrapAngle(a: number): number {
   return w === -Math.PI ? Math.PI : w
 }
 
+function shapeKey(s: b2ShapeId): string {
+  return `${s.index1}.${s.generation}`
+}
+
 function shapePairKey(a: b2ShapeId, b: b2ShapeId): string {
-  return `${a.index1}.${a.generation}:${b.index1}.${b.generation}`
+  return `${shapeKey(a)}:${shapeKey(b)}`
+}
+
+/**
+ * The parts of `solids()` ground a contact touches: the part whose own shape it is, or for a chain
+ * along merged tiles, the tiles where it touches.
+ */
+function touched(ground: GroundRecord, groundShape: b2ShapeId, contact: Contact): Map<Entity, Contact> {
+  const own = ground.shapes.get(shapeKey(groundShape))
+  return own ? new Map([[own, contact]]) : tilesUnder(ground.tiles, contact)
 }
 
 /**

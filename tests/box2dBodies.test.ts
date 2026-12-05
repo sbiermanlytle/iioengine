@@ -240,6 +240,38 @@ describe('handle edge cases', () => {
   })
 })
 
+describe('waking moved bodies', () => {
+  it('wakes a sleeping body moved by setTransform or by its pos, so it falls again', async () => {
+    const game = sim(sideScroller({ gravity: 20 }))
+    const physics = await physicsFor(game)
+    game.add({ pos: [0, -0.5], collider: { box: [20, 1] }, behaviors: [physics.body({ type: 'static' })] })
+    const crate = game.add({ pos: [0, 0.5], collider: { box: [1, 1] }, behaviors: [physics.body()] })
+    const body = physics.bodyOf(crate)!
+    game.run(2)
+    expect(body.awake).toBe(false)
+    body.setTransform([0, 5])
+    game.run(0.3)
+    expect(crate.pos.y).toBeLessThan(4.5)
+    game.run(3)
+    expect(body.awake).toBe(false)
+    crate.pos.y = 5
+    game.run(0.3)
+    expect(crate.pos.y).toBeLessThan(4.5)
+  })
+
+  it('wakes what rests on a static body when game code moves it', async () => {
+    const game = sim(sideScroller({ gravity: 20 }))
+    const physics = await physicsFor(game)
+    const platform = game.add({ pos: [0, -0.5], collider: { box: [4, 1] }, behaviors: [physics.body({ type: 'static' })] })
+    const crate = game.add({ pos: [0, 0.5], collider: { box: [1, 1] }, behaviors: [physics.body()] })
+    game.run(2)
+    expect(physics.bodyOf(crate)!.awake).toBe(false)
+    platform.pos.y = -3.5
+    game.run(1)
+    expect(crate.pos.y).toBeCloseTo(-2.5, 1)
+  })
+})
+
 describe('kinematic and static bodies', () => {
   it('moves a kinematic body by vel and spin, pushing dynamic bodies, unmoved by gravity', async () => {
     const game = sim(sideScroller({ gravity: 10 }))

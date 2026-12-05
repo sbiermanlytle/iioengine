@@ -501,7 +501,8 @@ physics.destroy()                  // also run by game.destroy()
   (at most two) points, and reports the change: a begin for each tile the body has moved onto, an
   end for each it has left, nothing for a tile it still touches. When the first contact rule is
   added, bodies already resting on such ground start being followed as they are, so their later
-  moves onto other tiles are reported.
+  moves onto other tiles are reported. Non-box colliders in `solids()` ground are Box2D shapes of
+  their own, so a contact with one names that entity directly.
 - **Joints and dragging.** Anchors and axes are given in world coordinates and turned into each
   body's local frame. The world end of a joint (`null`) is a shapeless static body at the origin.
   `drag()` is a Box2D motor joint from that body whose target frame moves; Box2D v3.2 has no mouse

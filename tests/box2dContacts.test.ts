@@ -134,6 +134,26 @@ describe('contacts', () => {
     expect(log).toContain('spikes')
   })
 
+  it('names a separate ground shape only when it is touched, not tiles near it', async () => {
+    const game = sim(sideScroller({ gravity: 20 }))
+    const physics = await physicsFor(game)
+    game.add(tilemap({ rows: ['#####'], tiles: { '#': { solid: true } }, yUp: true }))
+    // A round spike above the floor. Its bounding box reaches down to the floor where a small ball
+    // lands beside it, but the two never touch.
+    const spike = game.add({ pos: [2.5, 2.2], collider: { circle: 1.2 }, tags: ['solid', 'spikes'] })
+    physics.solids('solid')
+    const hits: Entity[] = []
+    physics.onContact('body', 'spikes', (_b, s) => hits.push(s))
+    const ball = game.add({ pos: [1.4, 1.2], collider: { circle: 0.2 }, tags: ['body'], behaviors: [physics.body({ fixedRotation: true })] })
+    game.run(1)
+    expect(Math.hypot(ball.pos.x - 2.5, ball.pos.y - 2.2)).toBeGreaterThan(1.4)
+    expect(hits).toEqual([])
+    // Dropped onto it, it is reported.
+    physics.bodyOf(ball)!.setTransform([2.5, 4])
+    game.run(0.5)
+    expect(hits).toEqual([spike])
+  })
+
   it('runs every handler even when one throws, then rethrows', async () => {
     const game = sim(sideScroller({ gravity: 20 }))
     const physics = await physicsFor(game)
