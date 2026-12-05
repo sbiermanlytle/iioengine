@@ -47,6 +47,9 @@ jobs:
     name: Check and pack
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      # The commit checked, built and packed; the publish job publishes from it and nothing else.
+      sha: ${{ steps.tag.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,13 +58,19 @@ jobs:
           persist-credentials: false
 
       - name: Check the tag
+        id: tag
         run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           if [ -z "$TAG" ]; then
             if [ "$DRY_RUN" = true ]; then echo "No tag: dry run of $(git rev-parse --short HEAD)"; exit 0; fi
             echo "::error::Publishing needs a tag; run this on a vX.Y.Z tag or publish a GitHub Release"; exit 1
           fi
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/tags/$TAG^{commit}")" ]; then
             echo "::error::Checked out $(git rev-parse HEAD), not the commit tagged $TAG"; exit 1
+          fi
+          # The commit the release event (and so the provenance) names.
+          if [ "$GITHUB_EVENT_NAME" = release ] && [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "::error::$TAG points at $(git rev-parse HEAD), but the release was published for $GITHUB_SHA"; exit 1
           fi
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::$TAG is not on main; tag a commit on main"; exit 1
@@ -101,16 +110,22 @@ jobs:
       id-token: write # npm trusted publishing (OIDC) and provenance
     # Nothing in this job installs or runs the package's dependencies.
     steps:
+      # The exact commit the check job tested and packed, not the tag again: a tag moved in between
+      # would otherwise pair one commit's checks with another's checkout.
       - uses: actions/checkout@v7
         with:
-          ref: ${{ env.REF }}
+          ref: ${{ needs.check.outputs.sha }}
           persist-credentials: false
 
-      - name: Check the commit
+      - name: Check the tag still points at the packed commit
         if: env.TAG != ''
+        env:
+          SHA: ${{ needs.check.outputs.sha }}
         run: |
-          if [ "$(git rev-parse HEAD)" != "$(git rev-parse "refs/tags/$TAG^{commit}")" ]; then
-            echo "::error::Checked out $(git rev-parse HEAD), not the commit tagged $TAG"; exit 1
+          git fetch --quiet --no-tags --depth=1 origin "+refs/tags/$TAG:refs/tags/$TAG"
+          NOW="$(git rev-parse "refs/tags/$TAG^{commit}")"
+          if [ "$NOW" != "$SHA" ]; then
+            echo "::error::$TAG moved from $SHA (checked and packed) to $NOW; publish a new release"; exit 1
           fi
 
       - uses: actions/setup-node@v7

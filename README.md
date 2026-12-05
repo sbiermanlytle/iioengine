@@ -291,7 +291,8 @@ the release is what publishes to npm, from GitHub Actions, never from a laptop.
 4. Publishing the release starts the [release workflow](.github/workflows/release.yml). Its first
    job checks out `refs/tags/vX.Y.Z`, checks that the tag is `v` + the version in `package.json`
    and is on `main`, runs the same checks as CI and packs the tarball. Its second job, the only one
-   that can request an OIDC token, installs nothing and publishes that tarball with
+   that can request an OIDC token, installs nothing, checks out the commit the first job packed,
+   checks the tag still points at it, and publishes that tarball with
    [`scripts/release.mjs`](scripts/release.mjs) (`npm publish --provenance --access public`)
    through npm's trusted publishing: no npm token in the repository, and the npm page links the
    package to the commit and workflow run that built it.

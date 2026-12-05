@@ -86,9 +86,49 @@ describe('release workflow', () => {
   it('checks out the release as refs/tags/<tag>, which no branch can shadow', () => {
     expect(workflow).toContain("format('refs/tags/{0}', github.event.release.tag_name)")
     expect(workflow).not.toMatch(/ref: \$\{\{ github\.event\.release\.tag_name/)
-    for (const name of ['check', 'publish']) {
-      expect(job(name)).toContain('ref: ${{ env.REF }}')
-      expect(job(name)).toContain('"refs/tags/$TAG^{commit}"')
+    expect(job('check')).toContain('ref: ${{ env.REF }}')
+    expect(job('check')).toContain('"refs/tags/$TAG^{commit}"')
+  })
+
+  it('publishes from the commit the check job packed, and only while the tag still points there', () => {
+    expect(job('check')).toContain('sha: ${{ steps.tag.outputs.sha }}')
+    const publish = job('publish')
+    expect(publish).toContain('ref: ${{ needs.check.outputs.sha }}')
+    expect(publish).not.toContain('env.REF')
+
+    // Run the publish job's tag check in a clone whose tag moved after the check job packed.
+    const step = publish.slice(publish.indexOf('name: Check the tag still points at the packed commit'))
+    const script = step
+      .slice(step.indexOf('run: |') + 'run: |'.length, step.indexOf('\n      - '))
+      .split('\n')
+      .map((line) => line.slice(10))
+      .join('\n')
+    const work = mkdtempSync(join(tmpdir(), 'iioengine-moved-tag-'))
+    const git = (cwd: string, ...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim()
+    const check = (sha: string) => {
+      try {
+        execFileSync('bash', ['-c', script], { cwd: join(work, 'clone'), env: { ...process.env, TAG: 'v2.0.0', SHA: sha }, stdio: 'pipe' })
+        return 'pass'
+      } catch (e) {
+        return String((e as { stdout?: Buffer }).stdout)
+      }
+    }
+    try {
+      const origin = join(work, 'origin')
+      mkdirSync(origin)
+      git(origin, 'init', '-q')
+      git(origin, 'commit', '-q', '--allow-empty', '-m', 'A')
+      const a = git(origin, 'rev-parse', 'HEAD')
+      git(origin, 'tag', '-a', 'v2.0.0', '-m', 'v2.0.0')
+      git(work, 'clone', '-q', origin, 'clone')
+      expect(check(a)).toBe('pass')
+
+      git(origin, 'commit', '-q', '--allow-empty', '-m', 'B')
+      git(origin, 'tag', '-f', '-a', 'v2.0.0', '-m', 'v2.0.0 again')
+      expect(check(a)).toMatch(/v2\.0\.0 moved from/)
+    } finally {
+      rmSync(work, { recursive: true, force: true })
     }
   })
 
