@@ -10,14 +10,9 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/iio.js"
-      },
-      "require": {
-        "types": "./dist/cjs-types/index.d.ts",
-        "default": "./dist/iio.umd.cjs"
-      }
+      "types": "./dist/index.d.ts",
+      "import": "./dist/iio.js",
+      "require": "./dist/iio.umd.cjs"
     },
     "./box2d": {
       "types": "./dist/box2d/index.d.ts",
@@ -56,7 +51,7 @@
   ],
   "scripts": {
     "dev": "vite --open /demos/",
-    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json && tsc -p tsconfig.build.cjs.json && node scripts/cjs-types.mjs",
+    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",

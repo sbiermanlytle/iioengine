@@ -1,18 +1,26 @@
 // Lints the published package: publint checks package.json and its exports against the files
 // npm packs, and @arethetypeswrong/cli checks that each entry's types resolve for CommonJS, ES
-// module, bundler and node10 consumers.
+// module, bundler and node10 consumers. Two findings are expected and skipped, each for one
+// entry only; every other rule applies to both entries.
 //
-// `iioengine/box2d` is ES only, like box2d3-wasm, which it loads with `import()`; so for that
-// entry alone attw ignores cjs-resolves-to-esm (a `require` gets the ES build, which needs a
-// dynamic import). Every other rule applies to both entries.
+// - `iioengine`: `require` loads the UMD build but gets the ES declarations (publint
+//   EXPORTS_TYPES_INVALID_FORMAT at exports["."].types, attw false-esm). One declaration tree
+//   keeps one `Game` type, so a CommonJS game can pass the core's Game to `iioengine/box2d`, whose
+//   declarations are ES; a second, CommonJS tree would make the two Games incompatible.
+//   TypeScript's node20/nodenext modes read a require of ES declarations as Node's require(esm),
+//   which gives the same namespace shape as the UMD exports.
+// - `iioengine/box2d`: ES only, like box2d3-wasm, which it loads with `import()`, so attw's
+//   cjs-resolves-to-esm (a `require` gets the ES build) is expected.
 //
 //   npm run lint:package               build, then lint
 //   npm run lint:package -- --no-build lint the current dist/
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { publint } from 'publint'
+import { formatMessage } from 'publint/utils'
 
 const root = resolve(fileURLToPath(import.meta.url), '../..')
 const win = process.platform === 'win32'
@@ -31,7 +39,17 @@ function lint(cmd, args) {
   }
 }
 
-lint(bin('publint'), ['--strict'])
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const expected = (m) =>
+  m.code === 'EXPORTS_TYPES_INVALID_FORMAT' && m.args.condition === 'require' && m.path.join('/') === 'exports/./types'
+const { messages } = await publint({ pkgDir: root, strict: true })
+const problems = messages.filter((m) => m.type !== 'suggestion' && !expected(m))
+for (const m of messages) {
+  const tag = expected(m) ? 'expected' : m.type
+  console.log(`publint ${tag}: ${formatMessage(m, pkg)}`)
+}
+if (problems.length) failed = true
+else console.log(`publint: no problems${messages.length ? ' (besides the above)' : ''}`)
 
 const work = mkdtempSync(join(tmpdir(), 'iioengine-lint-'))
 try {
@@ -39,7 +57,7 @@ try {
     execFileSync(npm, ['pack', '--json', '--pack-destination', work], { cwd: root, encoding: 'utf8', shell: win }),
   )
   const tarball = join(work, packed[0].filename)
-  lint(bin('attw'), [tarball, '--entrypoints', '.'])
+  lint(bin('attw'), [tarball, '--entrypoints', '.', '--ignore-rules', 'false-esm'])
   lint(bin('attw'), [tarball, '--entrypoints', './box2d', '--ignore-rules', 'cjs-resolves-to-esm'])
 } finally {
   rmSync(work, { recursive: true, force: true })

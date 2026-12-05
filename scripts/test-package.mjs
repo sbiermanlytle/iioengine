@@ -71,6 +71,33 @@ try {
   run(['install', '--no-audit', '--no-fund', `box2d3-wasm@${peer}`], app)
   const installed = box2dResult()
   check(installed === 'RESOLVED', `box2d() loads box2d3-wasm once it is installed (got: ${installed})`)
+
+  // A CommonJS TypeScript game: requires the core, imports the ES-only Box2D entry, and passes it
+  // the core's Game. Both entries must describe Game with the same declarations.
+  writeFileSync(
+    join(app, 'check.cts'),
+    `
+import iio = require('iioengine')
+async function main() {
+  const { box2d } = await import('iioengine/box2d')
+  const game: iio.Game = iio.start(document.createElement('canvas'), { projection: iio.sideScroller() })
+  await box2d(game)
+}
+void main()
+`,
+  )
+  const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
+  let typecheck = ''
+  try {
+    execFileSync(
+      process.execPath,
+      [tsc, '--ignoreConfig', '--noEmit', '--strict', '--skipLibCheck', '--module', 'nodenext', '--target', 'es2022', '--lib', 'es2022,dom', 'check.cts'],
+      { cwd: app, encoding: 'utf8' },
+    )
+  } catch (e) {
+    typecheck = String(e.stdout || e.message)
+  }
+  check(typecheck === '', `a CommonJS game typechecks with the core from require and Box2D from import()${typecheck ? `\n${typecheck}` : ''}`)
 } finally {
   rmSync(work, { recursive: true, force: true })
 }
