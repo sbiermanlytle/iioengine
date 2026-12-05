@@ -1,0 +1,57 @@
+# Changelog
+
+All notable changes to iio Engine are listed here, newest first. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+The first release of iio 2, to be published as `2.0.0`: a rewrite of iio Engine in TypeScript. It
+is not compatible with iio 1, which stays in `archived-v1/` and on npm as `iioengine@1`.
+
+### Added
+
+- **Projections.** One game drawn from five views: `topDown`, `threeQuarter`, `isometric`,
+  `sideScroller` and the pseudo-3D `road`. Every position is in world units, and the projection
+  decides where things are drawn, what is in front and which world point is under the pointer.
+  `game.projection` can be swapped while the game runs.
+- **Entities and behaviours.** `game.add({ sprite, collider, pos, tags, behaviors, layer,
+  children })`, with sprites and colliders kept separate. Behaviours: `velocity`, `acceleration`,
+  `drift`, `spin`, `spinAcceleration`, `fade`, `shrink`, `bounds`, `tween`, `bezier` and
+  `animator`, plus `platformer` and `carHandling` for whole games. Entities have `vel`, `spin`,
+  `pivot`, `visible`, `clip` and `integrate`.
+- **Collisions** between tags with `game.collide`, through a spatial hash, for `box`, `circle`,
+  `ellipse`, convex `poly` and `line` colliders, with a `block` response and slope-aware `ground`.
+- **Clicking entities** in every view: `game.onClick`, `game.entitiesAt` and `entity.contains`,
+  tested on the ground.
+- **Sprites and drawing:** images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON),
+  shapes (`rect`, `circle`, `ellipse`, `poly`, `line`, `text`), flat shapes on the ground,
+  gradients, shadows, dashes, flips, rounded corners and clipping, on a Canvas 2D renderer.
+- **Tile maps** (`iio.tilemap`, `iio.cellAt`), with `yUp` for side-scrollers.
+- **Camera** with `follow` (easing and a dead zone), `moveTo`, `zoom` and `bounds`.
+- **Input** from keyboard, pointer and gamepad, mapped to action names.
+- **Assets** loaded with `await game.assets.load(...)`, including audio.
+- **A fixed-step loop** with interpolated drawing, `pause`, `resume` and `destroy`; timers on game
+  time (`every`, `after`); hooks (`onUpdate`, `onAfterUpdate`, `onRemove`, `onDestroy`,
+  `onResize`, `onDraw`).
+- **`iio.Scene`**, the simulation without the browser, for tests and servers.
+- **Optional Box2D v3 physics** through a separate entry point, `iioengine/box2d`, which needs the
+  `box2d3-wasm` peer dependency (`npm install iioengine box2d3-wasm`). Bodies are behaviours whose
+  shapes come from colliders, synced with entities in every view; contacts and sensors by tag,
+  joints, dragging, raycasts and area queries, and debug drawing. Games that don't import it don't
+  install or bundle Box2D.
+- **Packaging:** an ES module and a UMD build with type declarations, no runtime dependencies,
+  and `engines.node` set to Node 22.12 or later.
+- **Demos** for every view, Box2D rain-and-throw and billiards, and iio 1's demos rebuilt.
+
+### Changed
+
+- Everything, compared with iio 1: TypeScript and ES modules instead of a global script, world
+  units and projections instead of canvas pixels, entities with behaviours instead of shape
+  objects, and Box2D v3 (`box2d3-wasm`) instead of Box2DWeb.
+
+## 1.0.2 and earlier
+
+iio 1, published on npm as `iioengine` 1.0.0 to 1.0.2. Its code is in `archived-v1/`.
+
+[Unreleased]: https://github.com/sbiermanlytle/iioengine/commits/main
