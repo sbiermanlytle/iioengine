@@ -3,7 +3,8 @@
 Planned 2026-12-05, assuming the Box2D work (`docs/box2d-plan.md`) is finished. The goal is
 `iioengine@2.0.0` on npm as the `latest` version, built and published by GitHub Actions from a
 `v2.0.0` tag and GitHub Release, with CI on every pull request, a README fit for the first stable
-release, and the usual badges.
+release, the usual badges, and agent files that tell Claude, Codex and other coding agents how the
+engine is built and what its rules are.
 
 ## Where things stand
 
@@ -38,7 +39,7 @@ release, and the usual badges.
 
 ## The work, as PRs
 
-PRs 1 to 3 can run in parallel; 4 needs them; then the release itself.
+PRs 1 to 3 and 5 can run in parallel; 4 needs 1 to 3; then the release itself.
 
 ### 1. Test suite and package checks
 
@@ -109,6 +110,53 @@ PRs 1 to 3 can run in parallel; 4 needs them; then the release itself.
   `CHANGELOG.md` entry, in this PR. (`main` only takes pull requests, so the bump goes through one
   rather than `npm version` pushing straight to `main`.)
 
+### 5. Agent files: architecture, conventions and rules
+
+The same shape as Leviathan's: a short entry file every agent reads, an architecture index with one
+file per topic, and a coding skill with the rules reviews keep enforcing.
+
+- **`AGENTS.md`** at the root, read by Codex and most other agents, and **`CLAUDE.md`** containing
+  `@AGENTS.md` so Claude Code reads the same file. It covers: what iio 2 is and the layout
+  (`src/`, `tests/`, `demos/`, `docs/`, `archived-v1/` untouched); the commands (`npm test`,
+  `npm run coverage`, `npm run typecheck`, `npm run build`, `npm run test:package`,
+  `npm run lint:package`, `npm run dev`); the rules every change follows (tests with the change, docs
+  and demos page kept true, no runtime dependencies, Box2D only under `src/box2d`, no images, audio
+  or fonts in git, iio 1's archive left alone); how PRs and releases work; and a table pointing to
+  the architecture files below. "When a rule and the code disagree, say so instead of picking one",
+  as in Leviathan.
+- **`docs/architecture.md`**, an index like Leviathan's `app-architecture.md` (file, what it
+  covers, read it when you…), with a file per topic in **`docs/architecture/`**:
+
+  | File | Covers |
+  |---|---|
+  | `world-and-projections.md` | World units and `[x, y, z]`, what a `Projection` must provide, `yUp`, `visible`, depth, picking, adding a view |
+  | `entities-and-behaviours.md` | Entities, children, tags, behaviours as plain per-entity objects, `dt` in seconds, `vel`/`spin`/`integrate`, removal |
+  | `update-order-and-hooks.md` | The fixed-step loop, interpolation, the order inside one update, timers, `onAfterUpdate`, `onRemove`, `onDestroy` |
+  | `rendering.md` | `Game` projects and sorts, the `Renderer` only sees screen pixels, shapes as data, flat shapes, caching in hot paths, the WebGL-ready boundary |
+  | `collisions-and-physics.md` | Colliders, tag rules and responses, the spatial hash, and when to use Box2D instead; the optional-dependency rules for `iioengine/box2d` |
+  | `input-and-assets.md` | Input names and mapping, focus, pointer buttons, assets and audio unlock; media hosted on `cdn.iioinc.com` |
+  | `public-api-and-versioning.md` | What `src/index.ts` exports, typed options objects, errors (`RangeError` with `iio:` messages, `checkScale`), semver, the changelog |
+  | `testing.md` | What must be tested, Node plus happy-dom, the Box2D tests, the coverage floor, the packaging checks |
+  | `docs-and-demos.md` | README, design doc and plans, one `main.ts` per demo, demo accessibility (label, controls description, live region) |
+  | `code-style.md` | Strict TypeScript, NodeNext `.js` imports, file naming, comments that describe the code as it is, no inline imports |
+
+  `docs/iio2-design.md` stays the design record; the architecture files are the rules, kept short,
+  and link to it rather than repeat it.
+- **An `iio-dev` coding skill** (`SKILL.md`, the format Claude Code's skills and Codex's agent
+  skills share), like `py-dev` and `ui-dev`: numbered rules with a short why and a don't/do example,
+  for writing and reviewing engine code. Seed it from what the reviews of PRs #47 to #68 found more
+  than once (for example: a behaviour object per entity, never shared; world units, never pixels,
+  outside `fixed` entities; validate scales with `checkScale`; nothing allocated per frame in draw
+  paths; positions changed after `savePrev` so they interpolate; respect `yUp`; no DOM in `Scene`).
+  It lives in the repo (`.claude/skills/iio-dev/`, linked from `AGENTS.md` so agents without skill
+  support can still read it), and a copy or pointer goes in the user's `llm-skills` repository beside
+  `py-dev` and `ui-dev`.
+- **Momus**: in Leviathan, map a TypeScript specialty for this repository to the `iio-dev` skill
+  and add the repository's review rules file, so Momus reviews of iioengine check these rules. That
+  is a small Leviathan PR alongside this one.
+- Check before relying on it: which folders Codex and other agents read skills from today; put the
+  skill where they look, or say in `AGENTS.md` where it is.
+
 ## The release
 
 1. **You, once, on npmjs.com:** add a trusted publisher for `iioengine`: GitHub, repository
@@ -134,3 +182,5 @@ GitHub Release as above. Prereleases (`-rc.N`) go out under `next` automatically
 - Coverage badge: sign up for Codecov, or leave the coverage badge out?
 - Deploy the demos to GitHub Pages now, and make that the repository's homepage?
 - Node versions to support: 22 and 24 (current LTS lines), or also 20?
+- Agent files: keep the `iio-dev` skill in the iioengine repository only, or in `llm-skills` as
+  well (where `py-dev` and `ui-dev` live) with the repository copy as the source?
