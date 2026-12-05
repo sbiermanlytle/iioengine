@@ -117,23 +117,26 @@ physics.onSensor('pocket', 'ball', (_pocket, ball) => {
   updateHud()
 })
 
-// Aiming: press on the white ball and pull back; the guide shows where it will go and how hard.
+// Aiming: press on or near the white ball and pull back; the guide shows where it will go and how
+// hard. "Near" is generous, since the ball is only a few pixels across on a phone.
+const GRAB_RADIUS = 1
 let aiming = false
 const guide = game.add({ pos: [0, 0], layer: 2, visible: false })
 game.input.on('press', 'pointer', () => {
-  aiming = physics.at(game.input.pointer.world).includes(cue)
+  const p = game.input.pointer.world
+  aiming = Math.hypot(p.x - cue.pos.x, p.y - cue.pos.y) < GRAB_RADIUS
 })
 game.onUpdate(() => {
   guide.visible = aiming
   if (!aiming) return
   const shot = shotFrom(game.input.pointer.world)
-  guide.pos.set(cue.pos.x, cue.pos.y)
   const length = 0.15 * Math.hypot(shot[0], shot[1])
   const angle = Math.atan2(shot[1], shot[0])
-  guide.sprite = iio.line([0, 0], [Math.cos(angle) * length, Math.sin(angle) * length], '#ffffffaa', {
-    lineWidth: 3,
-    dash: [6, 6],
-  })
+  // A line sprite is centred on its entity, so the guide sits halfway along and runs both ways.
+  const hx = (Math.cos(angle) * length) / 2
+  const hy = (Math.sin(angle) * length) / 2
+  guide.pos.set(cue.pos.x + hx, cue.pos.y + hy)
+  guide.sprite = iio.line([-hx, -hy], [hx, hy], '#ffffffaa', { lineWidth: 3, dash: [6, 6] })
 })
 game.input.on('release', 'pointer', () => {
   if (!aiming) return
@@ -163,13 +166,14 @@ game.input.on('press', 'debug', () => {
   physics.debugDraw = !physics.debugDraw
 })
 
+// Instructions, one short line each so they fit narrow screens; the first counts the balls left.
 const hud = game.add({ fixed: true, pos: [16, 24], layer: 10 })
+const HELP = ['Pull back from the white ball to shoot', 'R: rack   ·   D: debug draw']
+HELP.forEach((line, i) => {
+  game.add({ fixed: true, pos: [16, 46 + i * 22], layer: 10, sprite: iio.text(line, { size: 15, color: '#eceff4', align: 'left' }) })
+})
 function updateHud(): void {
-  hud.sprite = iio.text(`Balls left: ${left}   ·   pull back from the white ball to shoot   ·   R: rack   ·   D: debug draw`, {
-    size: 16,
-    color: '#eceff4',
-    align: 'left',
-  })
+  hud.sprite = iio.text(`Balls left: ${left}`, { size: 15, color: '#eceff4', align: 'left' })
 }
 
 rack()

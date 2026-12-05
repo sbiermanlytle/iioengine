@@ -112,13 +112,8 @@ game.input.on('press', 'clear', () => {
   status.textContent = 'Box cleared'
 })
 
-game.add({
-  fixed: true,
-  pos: [16, 24],
-  layer: 10,
-  sprite: iio.text('Drag shapes to throw them   ·   Space: more   ·   D: debug draw   ·   R: clear', {
-    size: 16,
-    color: '#eceff4',
-    align: 'left',
-  }),
+// Instructions, one short line each so they fit narrow screens.
+const HELP = ['Drag shapes to throw them', 'Space: more   ·   D: debug draw   ·   R: clear']
+HELP.forEach((line, i) => {
+  game.add({ fixed: true, pos: [16, 24 + i * 22], layer: 10, sprite: iio.text(line, { size: 15, color: '#eceff4', align: 'left' }) })
 })
