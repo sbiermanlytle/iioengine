@@ -63,7 +63,10 @@ export interface DistanceOptions extends JointBase {
   readonly to?: VecInput
   /** Rest length. Defaults to the distance between `from` and `to`. */
   readonly length?: number
-  /** Shortest and longest it may get, for a rope (`[0, length]`) or a spring with stops. */
+  /**
+   * Shortest and longest it may get. Between them it goes slack (pulled only by `spring`, if
+   * given): `[0, length]` is a rope. Without limits or a spring it is a rigid rod.
+   */
   readonly limits?: readonly [number, number]
   /** Makes it springy instead of a rigid rod. */
   readonly spring?: Spring

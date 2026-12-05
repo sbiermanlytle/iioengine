@@ -78,6 +78,28 @@ describe('contacts', () => {
     expect(ship.pos.x).toBeGreaterThan(9)
   })
 
+  it('reports each tile a body slides onto in merged ground, and each it leaves', async () => {
+    const game = sim(sideScroller({ gravity: 20 }))
+    const physics = await physicsFor(game)
+    const map = game.add(tilemap({ rows: ['##^##'], tiles: { '#': { solid: true }, '^': { solid: true, tags: ['spikes'] } }, yUp: true }))
+    physics.solids('solid')
+    const body = game.add({ pos: [0.5, 1.4], collider: { box: [0.8, 0.8] }, tags: ['body'], behaviors: [physics.body({ friction: 0, fixedRotation: true })] })
+    const log: string[] = []
+    physics.onContact('body', 'spikes', () => log.push('spikes'))
+    physics.onContactEnd('body', 'spikes', () => log.push('off spikes'))
+    const tiles: Entity[] = []
+    physics.onContact('body', 'solid', (_b, tile) => tiles.push(tile))
+    game.run(0.5)
+    expect(log).toEqual([])
+    expect(tiles).toEqual([map.children[0]])
+    body.vel.x = 3
+    game.run(1.2)
+    expect(body.pos.x).toBeGreaterThan(3.5)
+    expect(log).toEqual(['spikes', 'off spikes'])
+    // Each tile is reported once, as the body first reaches it, though Box2D sees one merged run.
+    expect(tiles).toEqual(map.children)
+  })
+
   it('runs every handler even when one throws, then rethrows', async () => {
     const game = sim(sideScroller({ gravity: 20 }))
     const physics = await physicsFor(game)
@@ -176,6 +198,19 @@ describe('joints', () => {
     rodJoint.length = 1
     game.run(2)
     expect(Math.hypot(rod.pos.x, rod.pos.y)).toBeCloseTo(1, 1)
+  })
+
+  it('lets a rope with limits go slack', async () => {
+    const game = sim(topDown())
+    const physics = await physicsFor(game)
+    const end = game.add({ pos: [1, 0], collider: { circle: 0.2 }, behaviors: [physics.body()] })
+    const rope = physics.joint.distance(null, end, { from: [0, 0], length: 3, limits: [0, 3] })
+    game.run(1)
+    expect(end.pos.x).toBeCloseTo(1, 3)
+    physics.bodyOf(end)!.velocity = [10, 0]
+    game.run(1)
+    expect(Math.hypot(end.pos.x, end.pos.y)).toBeLessThan(3.05)
+    expect(rope.valid).toBe(true)
   })
 
   it('welds bodies together, and holds one in place with a motor joint', async () => {

@@ -494,9 +494,12 @@ physics.destroy()                  // also run by game.destroy()
   is the side Box2D's one-sided chains collide on. Each loop is one chain, so there are no inner
   corners to snag on. Other colliders become static shapes of their own.
 - **Contacts and sensors.** After the step and write-back, physics reads Box2D's contact and sensor
-  events (only for kinds with a rule), names each shape's entity (for `solids()` ground, the tile
-  nearest the contact), and then runs the matching handlers, so handlers can change the world. A
-  handler that throws does not stop the others; its error is rethrown after.
+  events (only for kinds with a rule), names each shape's entity, and then runs the matching handlers, so handlers can change the world. A
+  handler that throws does not stop the others; its error is rethrown after. Box2D sees a merged run
+  of `solids()` tiles as one shape, so a contact with it lasts while a body slides along the whole
+  run. Physics follows each such contact every step, finds the tiles under its points, and reports
+  the change: a begin for each tile the body has moved onto, an end for each it has left, nothing
+  for a tile it still touches.
 - **Joints and dragging.** Anchors and axes are given in world coordinates and turned into each
   body's local frame. The world end of a joint (`null`) is a shapeless static body at the origin.
   `drag()` is a Box2D motor joint from that body whose target frame moves; Box2D v3.2 has no mouse

@@ -210,6 +210,23 @@ interface Rule<F> {
   readonly fn: F
 }
 
+/**
+ * A body touching ground from `solids()`. Box2D sees one contact for a whole merged run of tiles,
+ * so physics follows which tiles its points are on, to report each tile the body moves onto or off.
+ */
+interface GroundTouch {
+  readonly contactId: import('box2d3-wasm').b2ContactId
+  readonly ground: GroundRecord
+  /** Whether the ground is Box2D's first shape, which the normal points away from. */
+  readonly groundIsA: boolean
+  readonly other: Entity
+  /** The tiles under the contact points, with the contact as last read. */
+  tiles: Map<Entity, Contact>
+}
+
+/** How far a contact point may be from a tile and still be on it: Box2D's contact slop, doubled. */
+const TOUCH_SLOP = 0.01
+
 /** One event read from Box2D, before handlers run. */
 interface PairEvent {
   readonly a: Entity
@@ -243,6 +260,8 @@ export class Physics {
   private readonly sensorRules = new Set<Rule<PairHandler>>()
   private readonly sensorEndRules = new Set<Rule<PairHandler>>()
   private readonly joints = new Set<JointRecord>()
+  /** Touches on `solids()` ground, by the pair of shapes. */
+  private readonly groundTouches = new Map<string, GroundTouch>()
   /** A static body at the origin with no shapes: the world end of joints and drags. */
   private worldBody: b2BodyId | null = null
   private readonly queryFilter: b2QueryFilter
@@ -390,8 +409,8 @@ export class Physics {
 
   /**
    * Calls `fn` when a body tagged `a` starts touching one tagged `b`, with where they touch. The
-   * normal points from the first entity to the second. Ground from `solids()` counts as the tile
-   * nearest the contact. Returns a function that removes the rule.
+   * normal points from the first entity to the second. On ground from `solids()` each tile counts on
+   * its own: sliding onto the next tile begins a contact with it. Returns a function that removes the rule.
    */
   onContact(a: string, b: string, fn: ContactHandler): () => void {
     return this.addRule(this.contactRules, a, b, fn)
@@ -426,25 +445,8 @@ export class Physics {
     const ends: PairEvent[] = []
     const sensorBegins: PairEvent[] = []
     const sensorEnds: PairEvent[] = []
-    if (this.contactRules.size || this.contactEndRules.size) {
-      const events = m.b2World_GetContactEvents(this.worldId)
-      if (this.contactRules.size) {
-        for (let k = 0; k < events.beginCount; k++) {
-          const e = events.GetBeginEvent(k)
-          const event = this.contactEvent(e.shapeIdA, e.shapeIdB, e.contactId)
-          e.delete()
-          if (event) begins.push(event)
-        }
-      }
-      if (this.contactEndRules.size) {
-        for (let k = 0; k < events.endCount; k++) {
-          const e = events.GetEndEvent(k)
-          const event = this.pairEvent(e.shapeIdA, e.shapeIdB)
-          if (event) ends.push(event)
-        }
-      }
-      events.delete()
-    }
+    if (this.contactRules.size || this.contactEndRules.size) this.readContacts(begins, ends)
+    else this.groundTouches.clear()
     if (this.sensorRules.size || this.sensorEndRules.size) {
       const events = m.b2World_GetSensorEvents(this.worldId)
       for (let k = 0; k < events.beginCount; k++) {
@@ -507,9 +509,79 @@ export class Physics {
     return !event.a.removed && !event.b.removed && event.a.has(rule.a) && event.b.has(rule.b) ? 1 : 0
   }
 
-  private contactEvent(shapeA: b2ShapeId, shapeB: b2ShapeId, contactId: import('box2d3-wasm').b2ContactId): PairEvent | null {
+  /**
+   * Reads the step's contact begin and end events. Contacts between bodies become events as they
+   * are. Contacts with ground from `solids()` are followed across tiles: what is reported is the
+   * change in which tiles each body touches over the step, so crossing from one tile to the next
+   * begins the new tile and ends the old one, and nothing is reported for a tile still touched.
+   */
+  private readContacts(begins: PairEvent[], ends: PairEvent[]): void {
     const m = this.module
-    if (!m.b2Contact_IsValid(contactId) || !m.b2Shape_IsValid(shapeA) || !m.b2Shape_IsValid(shapeB)) return null
+    const before = this.tilePairs()
+    const events = m.b2World_GetContactEvents(this.worldId)
+    for (let k = 0; k < events.endCount; k++) {
+      const e = events.GetEndEvent(k)
+      const key = shapePairKey(e.shapeIdA, e.shapeIdB)
+      if (this.groundTouches.has(key)) this.groundTouches.delete(key)
+      else {
+        const event = this.pairEvent(e.shapeIdA, e.shapeIdB)
+        if (event) ends.push(event)
+      }
+    }
+    for (let k = 0; k < events.beginCount; k++) {
+      const e = events.GetBeginEvent(k)
+      const shapeA = e.shapeIdA
+      const shapeB = e.shapeIdB
+      const contactId = e.contactId
+      e.delete()
+      const recA = m.b2Shape_IsValid(shapeA) ? this.recordOfShape(shapeA) : undefined
+      const recB = m.b2Shape_IsValid(shapeB) ? this.recordOfShape(shapeB) : undefined
+      if (!recA || !recB || !m.b2Contact_IsValid(contactId)) continue
+      if ('entity' in recA && 'entity' in recB) {
+        const contact = this.readContact(shapeA, contactId)
+        if (contact) begins.push({ a: recA.entity, b: recB.entity, contact })
+      } else if ('entity' in recA !== 'entity' in recB) {
+        const groundIsA = !('entity' in recA)
+        const ground = (groundIsA ? recA : recB) as GroundRecord
+        const other = ((groundIsA ? recB : recA) as BodyRecord).entity
+        this.groundTouches.set(shapePairKey(shapeA, shapeB), { contactId, ground, groundIsA, other, tiles: new Map() })
+      }
+    }
+    events.delete()
+    // Where each ground touch is now; one Box2D has dropped without an end event is gone.
+    for (const [key, touch] of this.groundTouches) {
+      if (!m.b2Contact_IsValid(touch.contactId)) {
+        this.groundTouches.delete(key)
+        continue
+      }
+      const data = m.b2Contact_GetData(touch.contactId)
+      const shapeA = data.shapeIdA
+      data.delete()
+      const contact = this.readContact(shapeA, touch.contactId)
+      touch.tiles = contact ? tilesUnder(touch.ground.parts, contact) : new Map()
+    }
+    const after = this.tilePairs()
+    for (const [key, pair] of after) if (!before.has(key)) begins.push(pair)
+    for (const [key, pair] of before) if (!after.has(key)) ends.push({ a: pair.a, b: pair.b, contact: null })
+  }
+
+  /** Every body-and-tile pair touching now, in Box2D's order, keyed so a step's changes can be found. */
+  private tilePairs(): Map<string, PairEvent> {
+    const out = new Map<string, PairEvent>()
+    for (const touch of this.groundTouches.values()) {
+      for (const [tile, contact] of touch.tiles) {
+        const key = `${touch.other.id}:${tile.id}:${touch.groundIsA ? 'a' : 'b'}`
+        if (out.has(key)) continue
+        out.set(key, touch.groundIsA ? { a: tile, b: touch.other, contact } : { a: touch.other, b: tile, contact })
+      }
+    }
+    return out
+  }
+
+  /** A contact's points and normal (from Box2D's first shape to its second), or null if it has gone. */
+  private readContact(shapeA: b2ShapeId, contactId: import('box2d3-wasm').b2ContactId): Contact | null {
+    const m = this.module
+    if (!m.b2Contact_IsValid(contactId) || !m.b2Shape_IsValid(shapeA)) return null
     const data = m.b2Contact_GetData(contactId)
     const manifold = data.manifold
     const normal = new Vec2(manifold.normal.x, manifold.normal.y)
@@ -524,9 +596,7 @@ export class Physics {
     const point = points.length ? new Vec2(points.reduce((t, p) => t + p.x, 0) / points.length, points.reduce((t, p) => t + p.y, 0) / points.length) : new Vec2(origin.x, origin.y)
     origin.delete()
     data.delete()
-    const a = this.entityOfShape(shapeA, point.x, point.y)
-    const b = this.entityOfShape(shapeB, point.x, point.y)
-    return a && b ? { a, b, contact: { point, points, normal } } : null
+    return { point, points, normal }
   }
 
   /** An event between two shapes, for ground naming the tile nearest the other body. */
@@ -851,7 +921,10 @@ export class Physics {
           def.maxLength = o.limits[1]
         }
         const sp = spring(o.spring)
-        def.enableSpring = sp.on
+        // Box2D keeps a distance joint rigid at its length unless its spring is on, and only then
+        // applies the limits. A spring of 0 hertz pulls with no force, so limits alone make a
+        // rope (or a rod with play) that goes slack between them.
+        def.enableSpring = sp.on || o.limits !== undefined
         def.hertz = sp.hertz
         def.dampingRatio = sp.damping
         const rec = this.addJoint('distance', a, b, m.b2CreateDistanceJoint(this.worldId, def))
@@ -1422,6 +1495,29 @@ function wrapAngle(a: number): number {
   const turn = Math.PI * 2
   const w = a - turn * Math.floor((a + Math.PI) / turn)
   return w === -Math.PI ? Math.PI : w
+}
+
+function shapePairKey(a: b2ShapeId, b: b2ShapeId): string {
+  return `${a.index1}.${a.generation}:${b.index1}.${b.generation}`
+}
+
+/** The tiles a contact's points are on, each with the contact; the nearest tile if none is. */
+function tilesUnder(parts: readonly GroundPart[], contact: Contact): Map<Entity, Contact> {
+  const out = new Map<Entity, Contact>()
+  for (const p of contact.points.length ? contact.points : [contact.point]) {
+    for (const part of parts) {
+      if (part.entity.removed) continue
+      const b = boundsOf(part.shape)
+      const dx = Math.max(b.minX - p.x, 0, p.x - b.maxX)
+      const dy = Math.max(b.minY - p.y, 0, p.y - b.maxY)
+      if (dx * dx + dy * dy <= TOUCH_SLOP * TOUCH_SLOP) out.set(part.entity, contact)
+    }
+  }
+  if (out.size === 0) {
+    const nearest = nearestPart(parts, contact.point.x, contact.point.y)
+    if (nearest) out.set(nearest, contact)
+  }
+  return out
 }
 
 /** The part nearest a point: the one containing it, else the one whose bounds are closest. */

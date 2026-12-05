@@ -138,8 +138,9 @@ export interface Box2DWorld {
   entities(): Entity[]
   /**
    * Calls `fn` when a body tagged `a` starts touching one tagged `b`, with the contact point and the
-   * normal from the first entity to the second. Ground from `solids()` counts as the tile nearest
-   * the contact, with that tile's tags. Handlers run after the step, once positions are written
+   * normal from the first entity to the second. On ground from `solids()` each tile counts on its
+   * own, with its own tags: sliding onto the next tile begins a contact with it and ends the one with
+   * the tile left. Handlers run after the step, once positions are written
    * back. Returns a function that removes the rule.
    */
   onContact(a: string, b: string, fn: ContactHandler): () => void

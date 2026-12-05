@@ -159,13 +159,14 @@ game.input.on('release', 'pointer', () => grab?.release())
   `applyImpulse`, `applyTorque`, `setTransform`, `awake`, `enabled` and `type`.
 - **Contacts.** `physics.onContact(a, b, fn)` calls `fn(a, b, { point, points, normal })` when bodies
   tagged `a` and `b` start touching (the normal points from the first to the second);
-  `onContactEnd`, `onSensor(sensor, visitor, fn)` and `onSensorEnd` work the same way. Ground from
-  `solids()` counts as the tile nearest the contact, with that tile's tags. Collision rules
+  `onContactEnd`, `onSensor(sensor, visitor, fn)` and `onSensorEnd` work the same way. On ground from
+  `solids()` each tile counts on its own, with its own tags: sliding from one tile onto the next
+  begins a contact with the new tile and ends the one with the old. Collision rules
   (`game.collide`) skip entities with bodies, and iio warns once if a rule names one.
 - **Joints.** `physics.joint.revolute`, `prismatic`, `wheel`, `distance`, `weld` and `motor` join two
   entities' bodies, or one and the world (`null`), at world anchors, with limits, motors and
   springs. Revolute, prismatic and wheel joints have a settable `motorSpeed`; distance joints a
-  settable `length`. A joint goes when either body does.
+  settable `length`, and with `limits` they go slack between them, like a rope. A joint goes when either body does.
 - **Dragging.** `physics.drag(point)` grabs the dynamic body under a point and pulls it with a spring
   towards wherever `moveTo` says until `release()`.
 - **Queries.** `physics.raycast(from, to)` gives the closest hit's entity, point and normal;
