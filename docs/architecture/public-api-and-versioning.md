@@ -1,0 +1,72 @@
+# Public API and versioning
+
+Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
+instead of picking one.
+
+`src/index.ts` (the `iioengine` entry), `src/box2d/index.ts` (`iioengine/box2d`), `package.json`,
+`CHANGELOG.md`.
+
+## `src/index.ts` is the API
+
+Games use `import * as iio from 'iioengine'`. Everything a game may use is exported from
+`src/index.ts`, values and types both; anything not exported there is internal and can change in
+any release. Engine-internal members that must be public for TypeScript are marked `/** @internal */`
+(`Scene.attach`, `Entity.unlink`, `Input.endStep`). Every export has JSDoc saying what it does and
+the unit of each number, since agents and editors read it from the `.d.ts` files.
+
+## Options are typed, readonly objects
+
+A function with more than one or two settings takes an options object with a named, exported,
+`readonly` interface (`GameOptions`, `TopDownOptions`, `BodyOptions`), each field documented with
+its unit and default. No argument guessing (iio 1's `create(...)` sniffed types; iio 2 does not).
+
+```ts
+// Don't
+export function topDown(unit?: number, flip?: boolean): Projection
+// Do
+export interface TopDownOptions {
+  /** Screen pixels per world unit at zoom 1, from 1e-6 to 1e6. */
+  readonly unit?: number
+}
+export function topDown(options: TopDownOptions = {}): Projection
+```
+
+## Errors
+
+- A value out of range is a `RangeError`; misuse (a destroyed game's assets, an entity added under
+  itself) is an `Error`.
+- Messages start `iio: ` in the core and `iio box2d: ` in `src/box2d/`, say what was wrong in plain
+  words, and include the value given: `` `iio: tilt must be from 0.05 to 1, got ${tilt}` ``. Two
+  Box2D messages (`subSteps`, `gravity` in `src/box2d/index.ts`) start `box2d ` instead, and
+  `INSTALL_MESSAGE` and `CREATE_FAILED_MESSAGE` are full sentences; new ones follow the prefix.
+- Throw when the bad value comes in (the constructor, the setter), not later when it is used,
+  unless it cannot be checked until then (a concave `poly` throws when first used).
+
+## A game leaves the page as it found it
+
+Several games can share a page and React can mount and unmount them, so a `Game` owns everything it
+adds: listeners on its own canvas, a `ResizeObserver`, an audio context. `destroy()` removes all of
+it, removes a canvas iio created, and restores a passed-in canvas's `width`, `height`, `style`,
+`tabindex`, `role` and `aria-label` (#52). Don't override what the page set: `tabindex`, `role` and
+the label are added only when missing (#46 review). No module-level state that outlives a game.
+
+## No runtime dependencies
+
+`package.json` has no `dependencies`. Box2D is an optional `peerDependencies` entry
+(`box2d3-wasm`), also in `devDependencies` for tests; anything else a feature needs is written
+here or left to the game. Adding a dev dependency is fine when a check needs it.
+
+## Packaging
+
+The ES build has two entries sharing a chunk; the UMD build is the core only; declarations come
+from `tsconfig.build.json` (NodeNext, one tree for ES module and CommonJS users, #68). Changes to
+`exports`, `files`, the build config or an entry point run `npm run test:package` and
+`npm run lint:package` (publint, Are the Types Wrong).
+
+## Versions and the changelog
+
+Semantic versioning. A breaking change to anything exported is a major version; a new export or
+option is minor; a fix is a patch. The version is in `package.json`, `package-lock.json` and
+`version` in `src/index.ts`; `tests/version.test.ts` checks `src/index.ts` matches `package.json`. Changes people
+will notice go in `CHANGELOG.md` (Keep a Changelog) under `## [Unreleased]` in the same PR. The
+release itself is described in [AGENTS.md](../../AGENTS.md#pull-requests-and-releases).

@@ -1,0 +1,96 @@
+# iio Engine: for agents
+
+Instructions for any agent writing or reviewing code in this repository. Codex, Copilot, Cursor and
+most agents read this file; Claude Code reads it through `CLAUDE.md`. When a rule here and the code
+disagree, say so instead of picking one.
+
+## What this is
+
+iio 2 is a 2D game engine for the browser in TypeScript: one entity model drawn through a
+projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D road), with
+collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
+physics is the second entry point, `iioengine/box2d`. The design record is
+[`docs/iio2-design.md`](docs/iio2-design.md).
+
+| Path | What is there |
+|---|---|
+| `src/` | The engine: `core/` (Game, Scene, Entity, Loop, Camera), `projection/`, `collision/`, `render/`, `input/`, `assets/`, `math/`, `behaviors.ts`, `sprite.ts`, `tilemap.ts`, `index.ts` (the public API) |
+| `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
+| `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
+| `demos/` | One folder per demo (`index.html` + `main.ts`), listed in `demos/index.html` |
+| `docs/` | The design doc, plans, and the rules in `docs/architecture/` |
+| `scripts/` | `test-package.mjs` and `lint-package.mjs` |
+| `archived-v1/` | iio 1, kept as it was. Never edit it |
+
+## Commands
+
+Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
+
+| Command | What it does |
+|---|---|
+| `npm test` | Every test once (`npx vitest run tests/scene.test.ts -t "timers"` for one) |
+| `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
+| `npm run typecheck` | `tsc` over `src`, `tests` and `demos` |
+| `npm run build` | `dist/`: ES build of both entries, UMD build of the core, declarations |
+| `npm run test:package` | Packs and installs the package in an empty project, as a game would |
+| `npm run lint:package` | `publint` and Are the Types Wrong for both entries |
+| `npm run dev` | The demos at `http://localhost:5173/demos/` |
+
+Before opening a PR, run `npm run typecheck`, `npm run coverage` and `npm run build`; run
+`test:package` and `lint:package` too when you touch `package.json`, `src/index.ts`, `src/box2d/`
+or the build config.
+
+## Rules every change follows
+
+The reasons and examples are in the files below.
+
+1. Tests come with every change; a bug fix comes with a test that fails without it.
+2. The README, `docs/iio2-design.md` and `demos/index.html` stay true in the same PR; what is not built says "to come".
+3. No runtime `dependencies`. Box2D (`box2d3-wasm`) is an optional peer, imported only under `src/box2d/`.
+4. No new images, audio or fonts in git; media goes on `cdn.iioinc.com` (demos may reuse `archived-v1/` files).
+5. One behaviour object per entity, never shared: behaviours keep state.
+6. Positions, sizes and speeds are world units, never pixels, except on `fixed` entities.
+7. Nothing avoidable allocated per frame or per pair in draw and collision paths: reuse scratch vectors, cache derived shapes.
+8. Respect `yUp`: anything that turns world y into screen y, or draws points or rotations, works in y-up views too.
+9. No DOM or browser APIs in `Scene`, `Entity`, behaviours or collisions; they run in Node.
+10. Move entities during the update (behaviours, `onUpdate`, timers, `onAfterUpdate`, collision handlers), after `savePrev`, so drawing interpolates.
+11. Validate every scale (unit, tile size, zoom, lengths divided by) with `checkScale`; reject bad numbers with a `RangeError` saying `iio: …`.
+12. A feature works in every projection, including y-up `sideScroller` and perspective `road`, and has a test there.
+13. Callbacks (handlers, listeners, `onComplete`) may move, remove, untag or reshape anything: re-read state after each one.
+14. A listener that throws never leaves state half-changed: finish the work, run the other listeners, then rethrow the first error.
+15. A game leaves the page as it found it: listeners on its canvas, nothing left after `destroy()`, the host's attributes restored.
+16. Public API changes go through `src/index.ts` with typed options objects, and are listed in `CHANGELOG.md`.
+
+## Which file to read
+
+Read [`docs/architecture.md`](docs/architecture.md), then the files for what you are changing:
+
+| You are changing | Read |
+|---|---|
+| A projection, the camera, depth or picking | [world-and-projections](docs/architecture/world-and-projections.md) |
+| Entities, behaviours, children, removal | [entities-and-behaviours](docs/architecture/entities-and-behaviours.md) |
+| The loop, `Scene.step`, timers, hooks | [update-order-and-hooks](docs/architecture/update-order-and-hooks.md) |
+| `Game.render`, the renderer, sprites, shapes | [rendering](docs/architecture/rendering.md) |
+| Colliders, collision rules, `src/box2d/` | [collisions-and-physics](docs/architecture/collisions-and-physics.md) |
+| Input, clicks, assets, audio | [input-and-assets](docs/architecture/input-and-assets.md) |
+| Exports, options, errors, versions | [public-api-and-versioning](docs/architecture/public-api-and-versioning.md) |
+| Any code | [testing](docs/architecture/testing.md) and [code-style](docs/architecture/code-style.md) |
+| The README, docs or a demo | [docs-and-demos](docs/architecture/docs-and-demos.md) |
+
+## Pull requests and releases
+
+- `main` takes pull requests only. CI (`.github/workflows/ci.yml`) runs typecheck, coverage, build,
+  `test:package` and `lint:package` on Node 22 and 24; `Test (Node 22)` and `Test (Node 24)` are
+  required checks, and a PR needs one approving review.
+- One topic per PR. Say what changed and why, and list the checks you ran with their results.
+- A change people will notice goes in `CHANGELOG.md` under `## [Unreleased]`.
+- Releases: a PR bumps the version (`package.json`, `package-lock.json`, `version` in
+  `src/index.ts`) and dates the changelog entry; then an annotated tag `vX.Y.Z` on `main` and a
+  GitHub Release from it, which publishes to npm. Agents don't tag, release or publish unless asked.
+
+## Skill
+
+The `iio-dev` skill (`/iio-dev` in Claude Code) checks a change against these rules before a PR.
+It lives in `.claude/skills/iio-dev/SKILL.md` (Claude Code, Copilot, Cursor); `.agents/skills/iio-dev`
+links to it for Codex, Gemini CLI and others that read `.agents/skills`. It holds no rules of its
+own: this file and `docs/architecture/` are the source.
