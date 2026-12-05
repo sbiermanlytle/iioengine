@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "demos", "vite.config.ts"]
+  "include": ["src", "tests", "demos", "vite.config.ts", "vite.umd.config.ts"]
 }
