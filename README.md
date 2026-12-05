@@ -1,15 +1,25 @@
-# iio Engine 2
+# iio Engine
 
-A 2D game engine for the browser that draws the same game from different views: top-down,
-three-quarter, isometric, side-scrolling and a pseudo-3D racer. Written in TypeScript with no runtime
-dependencies.
+[![CI](https://github.com/sbiermanlytle/iioengine/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sbiermanlytle/iioengine/actions/workflows/ci.yml?query=branch%3Amain)
+[![npm version](https://img.shields.io/npm/v/iioengine)](https://www.npmjs.com/package/iioengine)
+[![npm downloads](https://img.shields.io/npm/dm/iioengine)](https://www.npmjs.com/package/iioengine)
+[![minzipped size](https://img.shields.io/bundlephobia/minzip/iioengine)](https://bundlephobia.com/package/iioengine)
+[![types included](https://img.shields.io/npm/types/iioengine)](https://www.npmjs.com/package/iioengine)
+[![license](https://img.shields.io/npm/l/iioengine)](LICENSE)
 
-> **Alpha.** `2.0.0-alpha` is published under the npm `next` tag. The API will still change.
-> iio Engine 1 is in [`archived-v1/`](archived-v1/) and remains `iioengine@1` on npm.
+A 2D game engine for the browser that draws the same game from five views: top-down,
+three-quarter, isometric, side-scrolling and a pseudo-3D racer. Written in TypeScript, with no
+runtime dependencies and optional Box2D physics.
+
+<!-- TODO(release): a short GIF of the five views (explore, garden, platformer, racer), hosted on
+     cdn.iioinc.com (never committed to git), goes here:
+     ![The same engine in five views](https://cdn.iioinc.com/iioengine/views.gif) -->
 
 ```bash
-npm install iioengine@next
+npm install iioengine
 ```
+
+## Quick start
 
 ```ts
 import * as iio from 'iioengine'
@@ -30,85 +40,82 @@ game.camera.follow(car)
 
 Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from above.
 
+iio ships as an ES module with type declarations, plus a UMD build (`dist/iio.umd.cjs`) for
+`require` and `<script>` tags.
+
+## Demos
+
+The demos are in [`demos/`](demos/); run them with `npm run dev` from a clone (see
+[Developing](#developing)).
+
+| Demo | Shows |
+|---|---|
+| [`explore`](demos/explore/main.ts) | One game drawn top-down and isometric, switching while it runs |
+| [`garden`](demos/garden/main.ts) | The three-quarter view, walking behind trees, tilting the camera |
+| [`platformer`](demos/platformer/main.ts) | The side-scroller and the `platformer()` behaviour |
+| [`racer`](demos/racer/main.ts) | The pseudo-3D `road` projection and `carHandling()` |
+| [`shapes`](demos/shapes/main.ts), [`drawing`](demos/drawing/main.ts), [`motion`](demos/motion/main.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
+| [`box2d`](demos/box2d/main.ts), [`billiards`](demos/billiards/main.ts) | Box2D physics in the side-scroller and top-down views |
+
+Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
+snow and tic-tac-toe. The design, with the reasons behind it, is in
+[docs/iio2-design.md](docs/iio2-design.md).
+
 ## Concepts
 
-- **World coordinates.** Every position is in world units. `pos: [x, y]` is on the ground and
+- **World coordinates.** Every position is in world units: `pos: [x, y]` is on the ground and
   `pos: [x, y, z]` adds height. The projection turns world units into pixels.
 - **Projections.** `iio.topDown({ unit })`, `iio.threeQuarter({ unit, tilt })`,
-  `iio.sideScroller({ unit, gravity })`, `iio.isometric({ tile })` and `iio.road({ track })` decide where things are drawn, what is in front, and which world
-  point is under the pointer. `game.projection` can be swapped while the game runs.
+  `iio.sideScroller({ unit, gravity })`, `iio.isometric({ tile })` and `iio.road({ track })` decide
+  where things are drawn, what is in front, and which world point is under the pointer.
+  `game.projection` can be swapped while the game runs.
 - **Entities.** `game.add({...})` takes a sprite, a collider, tags, behaviours, a layer and
-  children, and returns the `Entity`. Sprite and collider are separate.
-- **Behaviours.** `velocity`, `acceleration`, `spin`, `fade`, `shrink`, `bounds` and `tween`.
-  They update with `dt`, so speed does not depend on frame rate. A behaviour is a plain object with
-  `init` and `update`, so writing your own is easy. `fade` and `shrink` remove the entity when they
-  finish, or hand it to an `onDone` callback instead. Entities also have `vel` and `spin` fields and
-  an `onUpdate` callback.
-- **Motion.** `spinAcceleration(a)` speeds up `spin` as `acceleration` does `vel`. `bezier(points,
-  { speed | seconds, ease, face, onDone })` moves along a straight line, quadratic or cubic curve from
-  where the entity is. Several `acceleration` behaviours add up; `drift(vel, acc?)` adds a separate
-  velocity of its own (a conveyor belt, wind) that can be changed or removed on its own.
-- **Pivot and visibility.** `pivot: [x, y]` turns an entity's drawing about a point other than `pos`.
-  `visible: false` skips drawing an entity and its children while they keep updating.
-- **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks colliders through a spatial
-  hash: `box`, `circle`, `ellipse`, convex `poly` and `line`. Ellipses, polygons and lines turn
-  with the entity's `rotation`; boxes and circles stay upright. `response: 'block'` pushes the
-  first entity out of the second by the shortest way; add `ground: { up, maxSlope }` so surfaces
-  steeper than `maxSlope` push sideways, as walls.
-- **Clicking entities.** `game.onClick('unit', (e) => ...)` (a tag or an entity) runs when the
-  pointer is pressed on it; only the topmost entity under the pointer with a handler gets the
-  press. `game.entitiesAt()` lists everything under the pointer, topmost first, and
-  `entity.contains(point)` tests one entity. Hits are tested on the ground, against the collider
-  or else the sprite's footprint, so in isometric and three-quarter views a tall sprite is found
-  on the ground it stands on, not up its art.
-- **Sprites.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON) and shapes:
-  `rect`, `circle`, `ellipse`, `poly`, `line`, `text`. A `flat: true` shape lies on the ground, so a
-  square becomes a diamond in isometric.
-- **Drawing.** Anywhere a shape takes a colour it also takes `iio.linearGradient(from, to, stops)` or
-  `iio.radialGradient(center, radius, stops)`, placed in the shape's own units so it turns and
-  scales with it. Shapes take `shadow: { color, blur, offset }`, `dash`, `dashOffset`, `lineCap` and
-  `lineJoin`. Images and animations take `flipX`, `flipY`, `cornerRadius`, `shadow` and `smooth`
-  (per-sprite image smoothing). An entity with `clip: true` draws its children only inside its
-  sprite.
-- **Animation control.** `const anim = iio.animator({ idle, walk, jump }, 'idle')` as a behaviour,
-  then `anim.play('jump', { repeat: 1, speed: -1, onComplete })`, `stop()`, `resume()`, `next()`,
-  `prev()` and `anim.frame = 2`. Without it, an entity's `animSpeed` slows, holds or reverses its
-  animation.
-- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`. Add
+  children, and returns the `Entity`. Sprite and collider are separate. `pivot` turns the drawing
+  about another point; `visible: false` skips drawing while the entity keeps updating.
+- **Behaviours.** `velocity`, `acceleration`, `drift`, `spin`, `spinAcceleration`, `fade`, `shrink`,
+  `bounds`, `tween` and `bezier`. They update with `dt`, so speed does not depend on frame rate. A
+  behaviour is a plain object with `init` and `update`, so writing your own is easy. Entities also
+  have `vel` and `spin` fields and an `onUpdate` callback.
+- **Collisions.** `game.collide(tagA, tagB, fn, { response })` checks `box`, `circle`, `ellipse`,
+  convex `poly` and `line` colliders through a spatial hash. `response: 'block'` pushes the first
+  entity out of the second; add `ground: { up, maxSlope }` so steep surfaces act as walls.
+- **Clicking entities.** `game.onClick('unit', (e) => ...)` (a tag or an entity) runs for the
+  topmost entity under the pointer with a handler; `game.entitiesAt()` lists everything there.
+  Hits are tested on the ground, so in isometric and three-quarter views a tall sprite is found on
+  the ground it stands on.
+- **Sprites and drawing.** Images, sprite-sheet animations (grid, Aseprite or TexturePacker JSON)
+  and shapes: `rect`, `circle`, `ellipse`, `poly`, `line`, `text`. A `flat: true` shape lies on the
+  ground, so a square becomes a diamond in isometric. Colours can be `iio.linearGradient` or
+  `iio.radialGradient`; shapes take shadows and dashes; images take flips, rounded corners and
+  smoothing; `clip: true` draws children only inside the sprite. `iio.animator()` plays, stops,
+  reverses and steps named animations.
+- **Tile maps.** `iio.tilemap({ rows: ['#..#'], tiles: { '#': { sprite, solid: true } } })`, with
   `yUp: true` in a side-scroller so the first row is still the top.
-  `iio.cellAt(game.input.pointer.world)` gives the [column, row] under the pointer.
-- **Platformer.** `iio.platformer({ controls, speed, jump, gravity })` runs, jumps (with coyote time,
-  a jump buffer and shorter jumps when the button is let go early) and lands on `solid` tiles.
-- **Racing.** `iio.road({ track: [{ length, curve, hill }] })` draws a pseudo-3D track from behind
-  the car, `iio.roadSurface(road)` lays the road, and `iio.carHandling({ controls, road })` drives
-  on it. Give image sprites a `size` in world units so they shrink with distance.
+- **Platformer and racing.** `iio.platformer({ controls, speed, jump, gravity })` runs and jumps
+  (with coyote time and a jump buffer) on `solid` tiles. `iio.road({ track })`,
+  `iio.roadSurface(road)` and `iio.carHandling({ controls, road })` make a pseudo-3D racer.
 - **Camera.** `follow` (with easing and a dead zone), `moveTo`, `zoom` and `bounds`.
-- **Input.** Keyboard, pointer and gamepad, with action names: `game.input.map({ jump: ['space', 'pad:a'] })`,
-  then `isDown`, `wasPressed` or `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground
-  point under the pointer; `pointer:right` and `pointer:middle` are the other mouse buttons. Keys reach the game while its canvas has focus (a click focuses it, or call
-  `game.canvas.focus()`).
+- **Input.** Keyboard, pointer and gamepad, with action names:
+  `game.input.map({ jump: ['space', 'pad:a'] })`, then `isDown`, `wasPressed` or
+  `on('press', 'jump', fn)`. `game.input.pointer.world` is the ground point under the pointer. Keys
+  reach the game while its canvas has focus (a click focuses it, or call `game.canvas.focus()`).
 - **Assets.** `await game.assets.load({ hero: 'hero.png', run: { sheet: 'run.png', grid: { w: 32, h: 32 } }, jump: 'jump.ogg' })`.
-- **Loop.** One fixed-step loop per game, drawing with interpolation. `game.pause()`,
-  `game.resume()` and `game.destroy()`, so games can be mounted and unmounted (in React, for example).
-- **Timers.** `game.every(seconds, fn)` and `game.after(seconds, fn)` run on game time, so they pause
-  with the game. Set a timer's `seconds` to speed it up. `game.onResize((w, h) => ...)` hears about
-  size changes.
-- **Hooks.** Each update runs `onUpdate` listeners, timers, entity updates, `onAfterUpdate`
-  listeners, collision rules, then removals. `game.onRemove(fn)` hears once about every entity leaving (removed, or moved out of the scene),
-  and `game.onDestroy(fn)` about the game ending. `game.onDraw((overlay) => overlay.path(points, style))`
-  draws world-space lines over the entities each frame. An entity with `integrate: false` keeps its
-  `vel` and `spin` but leaves moving to something else, such as a physics engine.
+- **Loop, timers and hooks.** One fixed-step loop per game, drawing with interpolation.
+  `game.pause()`, `game.resume()` and `game.destroy()`, so games can be mounted and unmounted (in
+  React, for example). `game.every(seconds, fn)` and `game.after(seconds, fn)` run on game time.
+  Each update runs `onUpdate` listeners, timers, entity updates, `onAfterUpdate` listeners,
+  collision rules, then removals; `onRemove`, `onDestroy`, `onResize` and `onDraw` complete the
+  hooks.
 - **Scene.** `iio.Scene` is the simulation without the browser, for tests and servers.
-
-The full design and roadmap is in [docs/iio2-design.md](docs/iio2-design.md).
 
 ## Physics (optional)
 
-Rigid-body physics comes from Box2D v3 through a separate entry point, `iioengine/box2d`. Box2D is
-not installed with iio and is not in games that never import it; install it alongside iio:
+Rigid-body physics comes from Box2D v3 through a separate entry point, `iioengine/box2d`. It is
+optional: Box2D is not installed with iio, and adds its wasm (about 700 KB, 240 KB gzipped) only to
+games that import `iioengine/box2d`. Install it alongside iio:
 
 ```bash
-npm install iioengine@next box2d3-wasm
+npm install iioengine box2d3-wasm
 ```
 
 ```ts
@@ -141,68 +148,56 @@ game.onUpdate(() => grab?.moveTo(game.input.pointer.world))
 game.input.on('release', 'pointer', () => grab?.release())
 ```
 
-- **Bodies.** `physics.body(options)` takes `type` (`dynamic`, the default, `kinematic` or `static`),
-  `density`, `friction`, `restitution`, `linearDamping`, `angularDamping`, `gravityScale`,
-  `fixedRotation`, `bullet`, `sensor` and `enabled`. Give each entity its own.
-- **Shapes from colliders.** `box`, `circle`, convex `poly` (Box2D allows up to 8 points; more throws),
-  `line` (a segment) and `ellipse` (an 8-point polygon of the same area, so approximate), each with
-  its `offset`. While an entity has a body its `box` collider is swapped for the same rectangle as a
-  `poly`, and an offset `circle` for an equal-radii `ellipse`, so clicking turns with the body as
-  Box2D does. Assigning a new `collider` rebuilds the shape at the next step.
+- **Bodies.** `physics.body(options)` is a behaviour: `type` (`dynamic`, `kinematic` or `static`),
+  `density`, `friction`, `restitution`, damping, `gravityScale`, `fixedRotation`, `bullet` and
+  `sensor`. Its shape comes from the entity's collider (`box`, `circle`, convex `poly` of up to 8
+  points, `line`, and `ellipse` as an 8-point polygon). Give each entity its own.
 - **Syncing.** The world steps once per fixed update, after entity updates and before collision
-  rules. Dynamic and kinematic bodies write `pos` (relative to the parent, parents first), `rotation`,
-  `vel` and `spin` back to the entity; kinematic bodies move by `vel` and `spin`; static bodies follow
-  their entity when it moves. Setting `pos`, `rotation`, `vel` or `spin` from game code passes the
-  change on to the body. `rotation` turns the same way as Box2D's angle in every view. `z` is left
-  alone, so physics works on the ground plane of any view.
-- **The body handle.** `physics.bodyOf(entity)` has `velocity`, `angularVelocity`, `applyForce`,
-  `applyImpulse`, `applyTorque`, `setTransform`, `awake`, `enabled` and `type`.
-- **Contacts.** `physics.onContact(a, b, fn)` calls `fn(a, b, { point, points, normal })` when bodies
-  tagged `a` and `b` start touching (the normal points from the first to the second);
-  `onContactEnd`, `onSensor(sensor, visitor, fn)` and `onSensorEnd` work the same way. On ground from
-  `solids()` each tile counts on its own, with its own tags: sliding from one tile onto the next
-  begins a contact with the new tile and ends the one with the old. Collision rules
-  (`game.collide`) skip entities with bodies, and iio warns once if a rule names one.
-- **Joints.** `physics.joint.revolute`, `prismatic`, `wheel`, `distance`, `weld` and `motor` join two
-  entities' bodies, or one and the world (`null`), at world anchors, with limits, motors and
-  springs. Revolute, prismatic and wheel joints have a settable `motorSpeed`; distance joints a
-  settable `length`, and with `limits` they go slack between them, like a rope. A joint goes when either body does.
-- **Dragging.** `physics.drag(point)` grabs the dynamic body under a point and pulls it with a spring
-  towards wherever `moveTo` says until `release()`.
-- **Queries.** `physics.raycast(from, to)` gives the closest hit's entity, point and normal;
-  `physics.at(point)` and `physics.inBox(min, max)` give entities, tiles from `solids()` included.
-- **Debug drawing.** `physics.debugDraw = true` draws Box2D's shapes and joints over the game,
-  through its projection, so it lines up in every view; pass `{ contacts: true, bounds: true }` for
-  more.
-- **Freeing.** Removing an entity destroys its body, removing the behaviour takes the body off and
-  gives the entity its own collider back, and destroying the game frees the whole world
-  (`physics.destroy()` does that sooner). iio deletes every Box2D value it makes.
-- **Without a canvas.** `box2d()` needs only a game's `projection`, `scene`, `onAfterUpdate`,
-  `onRemove` and `onDestroy`, so a server can run physics on an `iio.Scene`.
+  rules, and writes `pos`, `rotation`, `vel` and `spin` back to the entity; setting them from game
+  code moves the body. Physics works on the ground plane of any view. `physics.bodyOf(entity)`
+  gives forces, impulses, torque and velocities.
+- **Contacts, joints and queries.** `onContact`, `onContactEnd`, `onSensor` and `onSensorEnd` by
+  tag; `revolute`, `prismatic`, `wheel`, `distance`, `weld` and `motor` joints with limits, motors
+  and springs; `drag(point)` to grab and throw; `raycast`, `at` and `inBox`.
+  `physics.debugDraw = true` draws Box2D's shapes through the projection.
+- **Loading.** `box2d()` loads Box2D's single-threaded `compat` build; `{ threads: true }` uses the
+  faster `deluxe` build on cross-origin isolated pages, and `{ factory }` takes Box2D loaded some
+  other way. Without `box2d3-wasm` installed, `box2d()` rejects with a message saying to install it.
+  Vite serves and bundles the wasm with no extra configuration. Removing an entity or destroying
+  the game frees its Box2D values.
 
-`box2d()` loads Box2D's `compat` build when called (about 240 KB gzipped: 212 KB of wasm and 27 KB
-of JavaScript). `box2d(game, { threads: true })` uses the faster `deluxe` build on cross-origin
-isolated pages, `box2d(game, { subSteps })` sets Box2D's sub-steps per update (4 by default), and
-`box2d(game, { factory })` takes a Box2D factory loaded some other way, such as from a CDN. Without
-`box2d3-wasm` installed, `box2d()` rejects with a message saying to install it. Vite serves and
-bundles the wasm file with no extra configuration. The design is in
+The full API and its design are in [docs/iio2-design.md](docs/iio2-design.md#physics-optional) and
 [docs/box2d-plan.md](docs/box2d-plan.md).
 
-Two demos use it: `box2d` (iio 1's Box2D demo rebuilt: shapes rain into a box in the side-scroller,
-and you grab and throw them with `drag()`) and `billiards` (top-down, no gravity, pockets are
-sensors).
+## Roadmap
 
-## Status
+- Isometric footprint sorting, for buildings wider than one tile.
+- Parallax layers for side-scrollers.
+- A `slide` collision response.
+- A WebGL renderer behind the same `Renderer` interface.
 
-Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting),
-side-scroller and road projections, box, circle, ellipse, polygon and line collisions with
-`block`, clicking on entities, the `platformer` and
-`carHandling` behaviours, the Canvas 2D renderer, input, assets, the camera and optional Box2D
-physics (`iioengine/box2d`). Demos: `explore` (top-down and isometric), `platformer`, `garden`
-(three-quarter), `racer`, `shapes`, `drawing`, `box2d` and `billiards`.
+Changes in each release are in [CHANGELOG.md](CHANGELOG.md).
 
-Still to come: `slide`, isometric footprint sorting, a WebGL renderer and
-parallax layers for side-scrollers.
+## Coming from iio 1
+
+iio 2 is a rewrite, not an upgrade: iio 1 code does not run on it. What changed:
+
+- **TypeScript and ES modules**, from npm, instead of a global `iio` script.
+- **World units and projections** instead of canvas pixels, so one game can be drawn top-down,
+  isometric, side-on or as a racer.
+- **Entities with behaviours** (`game.add({ sprite, collider, behaviors })`) instead of shape
+  objects (`new iio.Quad(...)`) with their own velocities; sprites and colliders are separate.
+- **Input with action names**, assets loaded with `await`, a fixed-step loop, and games that can
+  be paused and destroyed.
+- **Box2D v3 through `iioengine/box2d`**, in place of iio 1's Box2D demo built on Box2DWeb.
+- Collisions are still declared once per pair, now between tags rather than objects or arrays
+  (`game.collide('laser', 'meteor', fn)` for iio 1's `app.collision(lasers, meteors, fn)`).
+
+iio 1 is kept in [`archived-v1/`](archived-v1/), with its demos, and stays on npm:
+
+```bash
+npm install iioengine@1
+```
 
 ## Developing
 
@@ -216,6 +211,13 @@ npm run dev         # demos at http://localhost:5173/demos/
 npm run typecheck   # tsc over src, tests and demos
 npm run build       # dist/: ES build, UMD build and type declarations
 ```
+
+## Contributing
+
+Issues and pull requests are welcome. A change comes with tests for what it does (see
+[Running the tests](#running-the-tests)), keeps the README, [the design doc](docs/iio2-design.md)
+and the demos true to the code, and adds no runtime dependencies. Images, audio and other media
+are hosted on `cdn.iioinc.com`, not committed. Pull requests go to `main` and need CI to pass.
 
 ## Running the tests
 
@@ -251,6 +253,26 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `coverage`, the build,
 `test:package` and `lint:package` on Node 22 and 24 for every pull request and push to `main`;
 pull requests need it green to merge.
+
+## Releasing
+
+Each version is an annotated `vX.Y.Z` tag on `main` and a GitHub Release from that tag; publishing
+the release is what publishes to npm.
+
+> The release workflow, `.github/workflows/release.yml`, is not in the repository yet; it comes
+> with the 2.0.0 version bump. Until then, publishing a GitHub Release publishes nothing.
+
+1. Open a pull request that sets the version in `package.json`, `package-lock.json` and
+   `iio.version`, and moves the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under the new
+   version. Merge it once CI is green.
+2. Tag the merged commit and push the tag:
+   `git tag -a v2.0.0 -m "iio Engine 2.0.0" && git push origin v2.0.0`.
+3. Create the GitHub Release from the tag, with the changelog entry as its notes:
+   `gh release create v2.0.0 --title "iio Engine 2.0.0" --notes-file notes.md`.
+4. The release workflow (`.github/workflows/release.yml`) checks the tag matches `package.json`,
+   runs the same checks as CI, and runs `npm publish --provenance` through npm's trusted publishing
+   (no npm token in the repository).
+   Prereleases such as `2.1.0-rc.1` go out under the `next` tag; other versions become `latest`.
 
 ## License
 

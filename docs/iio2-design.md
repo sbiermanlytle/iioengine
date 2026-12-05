@@ -21,7 +21,7 @@ playable scene.
 
 - 3D. The racer is a pseudo-3D road made of scaled 2D sprites, not a 3D scene.
 - An editor or level-design tool.
-- Compatibility with iio 1 code. iio 1 stays available at the `v1.4.0` tag and in `archived-v1/`.
+- Compatibility with iio 1 code. iio 1 stays available in `archived-v1/` and on npm as `iioengine@1`.
 - Rigid-body physics in the core. The core has collision detection with simple responses; Box2D
   physics is the optional `iioengine/box2d` entry point (see Physics below).
 
@@ -517,7 +517,7 @@ physics.destroy()                  // also run by game.destroy()
   vector and rotation per world). A test creates and removes thousands of bodies and checks the
   wasm heap does not grow.
 
-The npm package is `iioengine` (iio 1 is `iioengine@1`). iio 2 is published as `2.0.0-alpha.*` under the `next` tag until it is stable.
+The npm package is `iioengine` (iio 1 is `iioengine@1`). iio 2 is published from `2.0.0` as the `latest` tag; changes are listed in `CHANGELOG.md`.
 
 ## Milestones
 

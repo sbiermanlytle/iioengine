@@ -3,7 +3,7 @@
 Planned 2026-12-04. iio 2 gets optional rigid-body physics from Box2D v3, through the
 `box2d3-wasm` package, as a separate entry point, `iioengine/box2d`. `npm install iioengine` does
 not install Box2D, and games that never import `iioengine/box2d` never bundle it. This is the last
-feature before the first iio 2 release (`2.0.0-alpha.*` on npm's `next` tag).
+feature before the first iio 2 release, `2.0.0` (see `docs/release-v2-plan.md`).
 
 ## Which Box2D package
 
@@ -236,8 +236,8 @@ projection), comes with PR 3 for `debugDraw`.
 3. **Contacts, joints and queries**: `onContact`, `onContactEnd`, `onSensor`, the joints, `drag()`,
    raycasts and point and box queries, `debugDraw`, with tests.
 4. **Demos and docs**: rebuild iio 1's Box2D demo (shapes raining onto the ground, grab and throw
-   them) and add a top-down one (billiards or pinball); README and design doc sections. Then
-   publish `2.0.0-alpha.0` with the `next` tag.
+   them) and add a top-down one (billiards or pinball); README and design doc sections. The release
+   that follows is `2.0.0` as npm's `latest`, not an alpha under `next` (`docs/release-v2-plan.md`).
 
 1 and 2a went side by side; 2b needs both; 3 and 4 can go side by side after 2b.
 
