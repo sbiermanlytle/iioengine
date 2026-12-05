@@ -111,7 +111,7 @@ game.input.on('press', 'pointer', () => physics.drag(game.input.pointer.world)) 
 | `physics.drag(point)` | Grabs the dynamic body under a point and pulls it with a motor joint's spring target. Box2D v3.2 removed the mouse joint; the motor joint now does this job. |
 | `physics.raycast(from, to)`, `physics.at(point)`, `physics.inBox(min, max)` | Queries, returning entities. |
 | `physics.debugDraw` | Draws Box2D's shapes, contacts and joints over the game. |
-| `physics.destroy()` | Frees everything (also on `game.destroy()`). |
+| `physics.destroy()` | Frees everything. `box2d()` registers it with `game.onDestroy`, so destroying the game frees the world too. |
 
 ### Collider to Box2D shape
 
@@ -145,9 +145,13 @@ only as closely as its 8-point Box2D polygon does. Tested by clicking near the c
 - `z` is untouched, so physics works on the ground plane in every view: falling and stacking in the
   side-scroller, billiards or pinball top-down, pushing crates in isometric or three-quarter. The
   road view is not a target.
-- **Rotation direction.** Box2D angles turn counter-clockwise in its own axes. In y-up views
-  (side-scroller) that is anticlockwise on screen, so `rotation = -angle`; in y-down views it
-  already matches iio's clockwise `rotation`. Covered by tests in both views.
+- **Rotation direction.** iio's `rotation` and Box2D's angle use the same convention in world axes
+  (x towards y, the standard rotation matrix), and iio's colliders turn that way in every view.
+  iio itself converts to screen direction when drawing (in the y-up side-scroller it draws
+  `-rotation`, so positive rotation is anticlockwise on screen, as in Box2D). So the sync is simply
+  `rotation = angle` in every view, with no sign change. Tested in a y-up and a y-down view: a body
+  given positive angular velocity, its collider points (`resolveCollider`) and its drawn rotation all
+  turn the same way.
 - **Two separate collision systems, by design.** An entity with a physics body is Box2D's alone:
   its contacts come from `onContact`, `onContactEnd` and `onSensor`, never from `game.collide`. iio's
   tag rules are for entities without bodies, and the two never act on the same object. `box2d()`
@@ -163,10 +167,15 @@ Physics-agnostic, so a future backend or other systems can use them too:
 2. `entity.integrate` (default `true`): when `false`, `Entity.update` leaves `pos` and `rotation` to
    someone else instead of applying `vel` and `spin`.
 3. `scene.onRemove(fn)`: called for each entity as it leaves the scene, children included.
+4. `game.onDestroy(fn)`: called once as the game is destroyed. Destroying a game does not remove its
+   entities one by one, so `onRemove` alone would never free the Box2D world; physics frees the whole
+   world here instead.
+
+All four are in #64.
 
 ## Work, as PRs
 
-1. **Core hooks**: the three changes above, with tests. Small.
+1. **Core hooks**: the four changes above, with tests. Small (#64).
 2. **`iioengine/box2d` package and bodies**: the entry point, optional peer dependency, build
    changes, the packaging test, `box2d()`, `body()`, shapes from colliders, stepping and sync,
    `bodyOf()`, removal, `solids()`, and tests in Node against the real `box2d3-wasm`.
