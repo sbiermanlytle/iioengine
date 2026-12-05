@@ -438,7 +438,7 @@ src/
   tilemap.ts       iio.tilemap()
   index.ts         the `iio` export
   box2d/           the optional `iioengine/box2d` entry point (Box2D physics)
-demos/             one demo per view, plus ports of iio 1 demos
+demos/             one demo per view, plus ports of iio 1 demos and the Box2D demos (box2d, billiards)
 tests/             Vitest unit tests (math, collision, projections, loop, Box2D in Node)
 docs/
 ```

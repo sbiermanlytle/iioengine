@@ -184,16 +184,22 @@ game.input.on('release', 'pointer', () => grab?.release())
 of JavaScript). `box2d(game, { threads: true })` uses the faster `deluxe` build on cross-origin
 isolated pages, `box2d(game, { subSteps })` sets Box2D's sub-steps per update (4 by default), and
 `box2d(game, { factory })` takes a Box2D factory loaded some other way, such as from a CDN. Without
-`box2d3-wasm` installed, `box2d()` rejects with a message saying to install it. The design is in
+`box2d3-wasm` installed, `box2d()` rejects with a message saying to install it. Vite serves and
+bundles the wasm file with no extra configuration. The design is in
 [docs/box2d-plan.md](docs/box2d-plan.md).
+
+Two demos use it: `box2d` (iio 1's Box2D demo rebuilt: shapes rain into a box in the side-scroller,
+and you grab and throw them with `drag()`) and `billiards` (top-down, no gravity, pockets are
+sensors).
 
 ## Status
 
 Done in this alpha: the core, top-down, three-quarter, isometric (basic depth sorting),
 side-scroller and road projections, box, circle, ellipse, polygon and line collisions with
 `block`, clicking on entities, the `platformer` and
-`carHandling` behaviours, the Canvas 2D renderer, input, assets and the camera. Demos: `explore`
-(top-down and isometric), `platformer`, `garden` (three-quarter), `racer`, `shapes` and `drawing`.
+`carHandling` behaviours, the Canvas 2D renderer, input, assets, the camera and optional Box2D
+physics (`iioengine/box2d`). Demos: `explore` (top-down and isometric), `platformer`, `garden`
+(three-quarter), `racer`, `shapes`, `drawing`, `box2d` and `billiards`.
 
 Still to come: `slide`, isometric footprint sorting, a WebGL renderer and
 parallax layers for side-scrollers.
