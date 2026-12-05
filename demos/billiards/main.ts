@@ -54,6 +54,9 @@ for (const pos of pockets) {
     collider: { circle: POCKET },
     sprite: iio.circle(POCKET, '#0b0806'),
     tags: ['pocket'],
+    // Above the cushions: within one layer the top-down view draws lower things in front, so the
+    // side cushions would cover the top pockets.
+    layer: 1,
     behaviors: [physics.body({ type: 'static', sensor: true })],
   })
 }
@@ -67,7 +70,7 @@ const cue = game.add({
   collider: { circle: BALL },
   sprite: iio.circle(BALL, '#f4f1e8', { shadow: { color: '#0006', blur: 4, offset: [1, 2] } }),
   tags: ['ball', 'cue'],
-  layer: 1,
+  layer: 2,
   behaviors: [ballBody()],
 })
 
@@ -86,7 +89,7 @@ function rack(): void {
         collider: { circle: BALL },
         sprite: iio.circle(BALL, COLORS[i++]!, { shadow: { color: '#0006', blur: 4, offset: [1, 2] } }),
         tags: ['ball', 'object'],
-        layer: 1,
+        layer: 2,
         behaviors: [ballBody()],
       })
     }
@@ -121,7 +124,7 @@ physics.onSensor('pocket', 'ball', (_pocket, ball) => {
 // hard. "Near" is generous, since the ball is only a few pixels across on a phone.
 const GRAB_RADIUS = 1
 let aiming = false
-const guide = game.add({ pos: [0, 0], layer: 2, visible: false })
+const guide = game.add({ pos: [0, 0], layer: 3, visible: false })
 game.input.on('press', 'pointer', () => {
   const p = game.input.pointer.world
   aiming = Math.hypot(p.x - cue.pos.x, p.y - cue.pos.y) < GRAB_RADIUS
