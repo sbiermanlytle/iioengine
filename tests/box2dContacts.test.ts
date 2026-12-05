@@ -100,6 +100,40 @@ describe('contacts', () => {
     expect(tiles).toEqual(map.children)
   })
 
+  it('reports a tile under the middle of a wide body, between its contact points', async () => {
+    const game = sim(sideScroller({ gravity: 20 }))
+    const physics = await physicsFor(game)
+    const map = game.add(tilemap({ rows: ['##^##'], tiles: { '#': { solid: true }, '^': { solid: true, tags: ['spikes'] } }, yUp: true }))
+    physics.solids('solid')
+    const tiles: Entity[] = []
+    let spikes = 0
+    physics.onContact('body', 'solid', (_b, tile) => tiles.push(tile))
+    physics.onContact('body', 'spikes', () => spikes++)
+    game.add({ pos: [2.5, 1.3], collider: { box: [2.8, 0.5] }, tags: ['body'], behaviors: [physics.body({ fixedRotation: true })] })
+    game.run(0.5)
+    expect(spikes).toBe(1)
+    expect(new Set(tiles)).toEqual(new Set(map.children.slice(1, 4)))
+  })
+
+  it('follows a body already resting on merged ground when a rule is added later', async () => {
+    const game = sim(sideScroller({ gravity: 20 }))
+    const physics = await physicsFor(game)
+    game.add(tilemap({ rows: ['##^##'], tiles: { '#': { solid: true }, '^': { solid: true, tags: ['spikes'] } }, yUp: true }))
+    physics.solids('solid')
+    const body = game.add({ pos: [0.5, 1.4], collider: { box: [0.8, 0.8] }, tags: ['body'], behaviors: [physics.body({ friction: 0, fixedRotation: true })] })
+    game.run(0.5)
+    const log: string[] = []
+    physics.onContact('body', 'solid', () => log.push('solid'))
+    physics.onContact('body', 'spikes', () => log.push('spikes'))
+    game.run(0.1)
+    // Already on the first tile when the rules came: that is not a new contact.
+    expect(log).toEqual([])
+    body.vel.x = 3
+    game.run(0.8)
+    expect(body.pos.x).toBeGreaterThan(2.5)
+    expect(log).toContain('spikes')
+  })
+
   it('runs every handler even when one throws, then rethrows', async () => {
     const game = sim(sideScroller({ gravity: 20 }))
     const physics = await physicsFor(game)

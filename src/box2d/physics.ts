@@ -433,9 +433,47 @@ export class Physics {
 
   private addRule<F>(set: Set<Rule<F>>, a: string, b: string, fn: F): () => void {
     this.checkAlive()
+    const tracking = this.contactRules.size > 0 || this.contactEndRules.size > 0
     const rule: Rule<F> = { a, b, fn }
     set.add(rule)
+    if (!tracking && (this.contactRules.size || this.contactEndRules.size)) this.followGroundTouches()
     return () => set.delete(rule)
+  }
+
+  /**
+   * Starts following the bodies already touching `solids()` ground, as contacts begun before any
+   * rule was there to see them, so a body resting on one tile when a rule is added is reported
+   * when it moves onto the next, and not for the tile it is already on.
+   */
+  private followGroundTouches(): void {
+    const m = this.module
+    this.groundTouches.clear()
+    for (const ground of this.grounds()) {
+      const id = ground.id!
+      const contacts = m.b2Body_GetContactData(id, m.b2Body_GetContactCapacity(id)) as import('box2d3-wasm').b2ContactData[]
+      for (const data of contacts) {
+        const shapeA = data.shapeIdA
+        const shapeB = data.shapeIdB
+        const contactId = data.contactId
+        const touching = data.manifold.pointCount > 0
+        data.delete()
+        if (!touching) continue
+        const recA = this.recordOfShape(shapeA)
+        const recB = this.recordOfShape(shapeB)
+        const groundIsA = recA === ground
+        const other = groundIsA ? recB : recA
+        if (!other || !('entity' in other)) continue
+        const contact = this.readContact(shapeA, contactId)
+        if (!contact) continue
+        this.groundTouches.set(shapePairKey(shapeA, shapeB), {
+          contactId,
+          ground,
+          groundIsA,
+          other: other.entity,
+          tiles: tilesUnder(ground.parts, contact),
+        })
+      }
+    }
   }
 
   /** Reads the step's contact and sensor events, then runs the matching handlers. */
@@ -1501,16 +1539,21 @@ function shapePairKey(a: b2ShapeId, b: b2ShapeId): string {
   return `${a.index1}.${a.generation}:${b.index1}.${b.generation}`
 }
 
-/** The tiles a contact's points are on, each with the contact; the nearest tile if none is. */
+/**
+ * The tiles a contact touches, each with the contact; the nearest tile if it touches none. Box2D
+ * gives at most two points, at the ends of the edge where the shapes meet, so every tile along the
+ * segment between them counts, not only the tiles at its ends.
+ */
 function tilesUnder(parts: readonly GroundPart[], contact: Contact): Map<Entity, Contact> {
   const out = new Map<Entity, Contact>()
-  for (const p of contact.points.length ? contact.points : [contact.point]) {
-    for (const part of parts) {
-      if (part.entity.removed) continue
-      const b = boundsOf(part.shape)
-      const dx = Math.max(b.minX - p.x, 0, p.x - b.maxX)
-      const dy = Math.max(b.minY - p.y, 0, p.y - b.maxY)
-      if (dx * dx + dy * dy <= TOUCH_SLOP * TOUCH_SLOP) out.set(part.entity, contact)
+  const pts = contact.points.length ? contact.points : [contact.point]
+  const a = pts[0]!
+  const b = pts[pts.length - 1]!
+  for (const part of parts) {
+    if (part.entity.removed) continue
+    const bounds = boundsOf(part.shape)
+    if (segmentNearBox(a.x, a.y, b.x, b.y, bounds.minX - TOUCH_SLOP, bounds.minY - TOUCH_SLOP, bounds.maxX + TOUCH_SLOP, bounds.maxY + TOUCH_SLOP)) {
+      out.set(part.entity, contact)
     }
   }
   if (out.size === 0) {
@@ -1518,6 +1561,30 @@ function tilesUnder(parts: readonly GroundPart[], contact: Contact): Map<Entity,
     if (nearest) out.set(nearest, contact)
   }
   return out
+}
+
+/** Whether the segment from (ax, ay) to (bx, by) meets the box, edges included (Liang–Barsky clipping). */
+function segmentNearBox(ax: number, ay: number, bx: number, by: number, minX: number, minY: number, maxX: number, maxY: number): boolean {
+  let t0 = 0
+  let t1 = 1
+  const dx = bx - ax
+  const dy = by - ay
+  for (const [p, q] of [
+    [-dx, ax - minX],
+    [dx, maxX - ax],
+    [-dy, ay - minY],
+    [dy, maxY - ay],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false
+      continue
+    }
+    const t = q / p
+    if (p < 0) t0 = Math.max(t0, t)
+    else t1 = Math.min(t1, t)
+    if (t0 > t1) return false
+  }
+  return true
 }
 
 /** The part nearest a point: the one containing it, else the one whose bounds are closest. */
