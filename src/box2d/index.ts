@@ -56,8 +56,17 @@ export const INSTALL_MESSAGE =
   'iioengine/box2d needs the box2d3-wasm package, which is not installed. ' +
   'Install it with `npm install box2d3-wasm`, or pass a loaded factory as `box2d(game, { factory })`.'
 
+/** The message `box2d()` rejects with when Box2D refuses to create the world. */
+export const CREATE_FAILED_MESSAGE =
+  'Box2D could not create a physics world. It allows only so many worlds at once: destroy ones you ' +
+  'no longer need with `physics.destroy()`. Box2D logs its reason to the console.'
+
+/** The largest magnitude a 32-bit float holds; Box2D stores vectors in these. */
+const FLOAT32_MAX = 3.4028234663852886e38
+
 /**
- * Loads Box2D and creates a world for `game`.
+ * Loads Box2D and creates a world for `game`. Rejects if Box2D cannot be imported, if `gravity` is
+ * not finite in Box2D's 32-bit floats, or if Box2D refuses to create the world.
  *
  * ```ts
  * import { box2d } from 'iioengine/box2d'
@@ -65,9 +74,9 @@ export const INSTALL_MESSAGE =
  * ```
  */
 export async function box2d(game: Game, options: Box2DOptions = {}): Promise<Box2DWorld> {
+  const gravity = toXY(options.gravity ?? defaultGravity(game))
   const factory = options.factory ?? (await importFactory(options.threads === true))
   const module = await factory()
-  const gravity = toXY(options.gravity ?? defaultGravity(game))
 
   const def = module.b2DefaultWorldDef()
   const g = new module.b2Vec2(gravity.x, gravity.y)
@@ -75,6 +84,9 @@ export async function box2d(game: Game, options: Box2DOptions = {}): Promise<Box
   const worldId = module.b2CreateWorld(def)
   g.delete()
   def.delete()
+  // Box2D returns an invalid id instead of throwing when it cannot make a world: input it rejects,
+  // or every world slot in use.
+  if (!module.b2World_IsValid(worldId)) throw new Error(CREATE_FAILED_MESSAGE)
 
   let destroyed = false
   return {
@@ -87,7 +99,7 @@ export async function box2d(game: Game, options: Box2DOptions = {}): Promise<Box
     destroy() {
       if (destroyed) return
       destroyed = true
-      module.b2DestroyWorld(worldId)
+      if (module.b2World_IsValid(worldId)) module.b2DestroyWorld(worldId)
     },
   }
 }
@@ -103,8 +115,10 @@ function defaultGravity(game: Game): readonly [number, number] {
 
 function toXY(v: XY | readonly [number, number]): { readonly x: number; readonly y: number } {
   const [x, y] = Array.isArray(v) ? (v as readonly [number, number]) : [(v as XY).x, (v as XY).y]
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    throw new RangeError(`box2d gravity must be finite numbers, got [${x}, ${y}]`)
+  if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > FLOAT32_MAX || Math.abs(y) > FLOAT32_MAX) {
+    throw new RangeError(
+      `box2d gravity must be finite numbers within Box2D's 32-bit range (±${FLOAT32_MAX}), got [${x}, ${y}]`,
+    )
   }
   return { x, y }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { box2d, INSTALL_MESSAGE, type Box2DFactory } from '../src/box2d'
+import { box2d, CREATE_FAILED_MESSAGE, INSTALL_MESSAGE, type Box2DFactory, type Box2DWorld } from '../src/box2d'
 import { isometric, sideScroller, topDown, type Game, type Projection } from '../src'
 
 /** `box2d()` reads only the game's projection, so these tests run in Node without a canvas. */
@@ -40,6 +40,39 @@ describe('box2d()', () => {
 
   it('rejects gravity that is not finite', async () => {
     await expect(box2d(gameWith(topDown()), { gravity: [0, Number.NaN] })).rejects.toThrow(RangeError)
+  })
+
+  it("rejects gravity too large for Box2D's 32-bit floats, before loading Box2D", async () => {
+    let calls = 0
+    const factory: Box2DFactory = async () => {
+      calls++
+      throw new Error('should not load')
+    }
+    await expect(box2d(gameWith(topDown()), { gravity: [0, 1e40], factory })).rejects.toThrow(/32-bit/)
+    expect(calls).toBe(0)
+  })
+
+  it('rejects when Box2D has no world to give, and works again once one is destroyed', async () => {
+    // One module for every world, so they share its world slots.
+    const { default: real } = await import('box2d3-wasm/compat')
+    const module = await real()
+    const factory: Box2DFactory = async () => module
+    const worlds: Box2DWorld[] = []
+    let failure: unknown = null
+    for (let i = 0; i < 4096 && !failure; i++) {
+      try {
+        worlds.push(await box2d(gameWith(topDown()), { factory }))
+      } catch (error) {
+        failure = error
+      }
+    }
+    expect((failure as Error | null)?.message).toBe(CREATE_FAILED_MESSAGE)
+    expect(worlds.every((w) => module.b2World_IsValid(w.worldId))).toBe(true)
+
+    worlds.pop()!.destroy()
+    const again = await box2d(gameWith(topDown()), { factory })
+    expect(module.b2World_IsValid(again.worldId)).toBe(true)
+    for (const w of [...worlds, again]) w.destroy()
   })
 
   it('uses a factory it is given instead of importing one', async () => {
