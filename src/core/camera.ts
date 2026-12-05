@@ -6,13 +6,17 @@ import type { Entity } from './entity.js'
 export interface CameraView {
   /** World position at the centre of the screen. */
   readonly x: number
+  /** See `x`. */
   readonly y: number
+  /** The camera's zoom: 2 shows things twice as large. */
   readonly zoom: number
   /** Screen size in CSS pixels. */
   readonly width: number
+  /** See `width`. */
   readonly height: number
 }
 
+/** Options for `Camera.follow`. */
 export interface FollowOptions {
   /** Fraction of the distance to cover each update: 1 snaps, 0.1 eases. */
   readonly lerp?: number
@@ -20,17 +24,23 @@ export interface FollowOptions {
   readonly deadzone?: readonly [number, number]
 }
 
+/** The area the camera's centre is kept inside, in world units. */
 export interface CameraBounds {
+  /** Smallest x and y the camera's position can take. */
   readonly min: Vec2Like
+  /** Largest x and y the camera's position can take. */
   readonly max: Vec2Like
 }
 
 /** A camera in world space. The projection turns its position into the centre of the screen. */
 export class Camera {
+  /** World position the screen is centred on. Set it, or use `moveTo()` to also skip interpolation. */
   readonly pos = new Vec2()
   /** Limits for the camera's position, in world units. */
   bounds: CameraBounds | null = null
+  /** Screen width in CSS pixels. `Game` keeps it in step with the canvas. */
   width = 0
+  /** Screen height in CSS pixels. `Game` keeps it in step with the canvas. */
   height = 0
   private readonly prev = new Vec2()
   private prevZoom = 1
@@ -40,7 +50,10 @@ export class Camera {
   private readonly scratch = new Vec3()
   private zoomValue = 1
 
-  /** Scale on top of the projection's: 2 shows things twice as large. From 1e-6 to 1e6. */
+  /**
+   * Scale on top of the projection's: 2 shows things twice as large. Setting it throws a RangeError
+   * outside `MIN_SCALE` to `MAX_SCALE` (1e-6 to 1e6). Defaults to 1.
+   */
   get zoom(): number {
     return this.zoomValue
   }
@@ -49,6 +62,10 @@ export class Camera {
     this.zoomValue = checkScale('camera zoom', value)
   }
 
+  /**
+   * Moves the camera towards the entity's world position after every update, until `unfollow()` or
+   * the entity is removed. Defaults: `lerp` 1 (snaps), no deadzone.
+   */
   follow(entity: Entity, options: FollowOptions = {}): this {
     this.target = entity
     this.followLerp = options.lerp ?? 1
@@ -56,6 +73,7 @@ export class Camera {
     return this
   }
 
+  /** Stops following. The camera stays where it is. */
   unfollow(): this {
     this.target = null
     return this

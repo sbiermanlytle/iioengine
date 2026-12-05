@@ -5,11 +5,17 @@ export type ImageSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap | O
 
 /** A rectangle of an image, shown for `duration` seconds when part of an animation. */
 export interface Frame {
+  /** The image the frame is cut from. */
   readonly image: ImageSource
+  /** Left edge of the rectangle in the image's pixels. */
   readonly x: number
+  /** Top edge of the rectangle in the image's pixels. */
   readonly y: number
+  /** Width of the rectangle in the image's pixels. */
   readonly w: number
+  /** Height of the rectangle in the image's pixels. */
   readonly h: number
+  /** Seconds the frame shows for in an animation. */
   readonly duration: number
 }
 
@@ -23,26 +29,36 @@ export type GradientStop = readonly [offset: number, color: ColorLike]
  */
 export interface LinearGradient {
   readonly kind: 'linear'
+  /** Where offset 0 is, in the shape's own units. */
   readonly from: readonly [number, number]
+  /** Where offset 1 is, in the shape's own units. */
   readonly to: readonly [number, number]
+  /** Colours along the gradient, by offset. */
   readonly stops: readonly GradientStop[]
 }
 
 /** Runs from a circle at `inner` of `innerRadius` (offset 0) out to one at `center` of `radius` (offset 1). */
 export interface RadialGradient {
   readonly kind: 'radial'
+  /** Centre of the outer circle, in the shape's own units. */
   readonly center: readonly [number, number]
+  /** Radius of the outer circle, where offset 1 is. */
   readonly radius: number
+  /** Centre of the inner circle. */
   readonly inner: readonly [number, number]
+  /** Radius of the inner circle, where offset 0 is. */
   readonly innerRadius: number
+  /** Colours along the gradient, by offset. */
   readonly stops: readonly GradientStop[]
 }
 
+/** A linear or radial gradient. Make one with `linearGradient()` or `radialGradient()`. */
 export type Gradient = LinearGradient | RadialGradient
 
 /** What a shape is filled or outlined with: a colour or a gradient. */
 export type Paint = ColorLike | Gradient
 
+/** Whether a paint is a gradient rather than a colour. */
 export function isGradient(paint: Paint): paint is Gradient {
   return typeof paint === 'object' && !(paint instanceof Color)
 }
@@ -53,8 +69,11 @@ export function isGradient(paint: Paint): paint is Gradient {
  * [0, 0] and `blur` to 0, so set at least one of them.
  */
 export interface Shadow {
+  /** The shadow's colour; a translucent one usually looks best. */
   readonly color: ColorLike
+  /** Blur in screen pixels. Defaults to 0. */
   readonly blur?: number
+  /** How far the shadow falls, in screen pixels, y down. Defaults to [0, 0]. */
   readonly offset?: readonly [number, number]
 }
 
@@ -71,6 +90,7 @@ export interface ImageStyle {
   readonly cornerRadius?: number
   /** Smooths the image when it is scaled. Defaults to the game's: on, unless `pixelArt` is set. */
   readonly smooth?: boolean
+  /** A shadow behind the image. */
   readonly shadow?: Shadow
 }
 
@@ -80,14 +100,23 @@ export interface ImageStyle {
  */
 export interface ImageSprite extends ImageStyle {
   readonly kind: 'image'
+  /** The part of the image drawn. */
   readonly frame: Frame
+  /** Drawn width and height in world units (pixels on a `fixed` entity). */
   readonly size?: readonly [number, number]
 }
 
+/**
+ * Frames shown one after another as the entity's `animTime` runs. `size` works as on an `ImageSprite`.
+ * Make one with `animation()` or `sheet()`, or load one with `assets.load`.
+ */
 export interface Animation extends ImageStyle {
   readonly kind: 'animation'
+  /** The frames in order, each shown for its own `duration`. At least one. */
   readonly frames: readonly Frame[]
+  /** Whether it starts again after the last frame; otherwise it holds the last frame. */
   readonly loop: boolean
+  /** Drawn width and height in world units (pixels on a `fixed` entity). Without it, frames' pixel size times zoom. */
   readonly size?: readonly [number, number]
 }
 
@@ -99,58 +128,83 @@ export interface Animation extends ImageStyle {
  * the screen.
  */
 export interface ShapeStyle {
+  /** Fill. Without it the shape is not filled. Lines are never filled. */
   readonly color?: Paint
+  /** Outline (a line's colour). Without it no outline is drawn. */
   readonly outline?: Paint
+  /** Outline width in screen pixels. Defaults to 1. */
   readonly lineWidth?: number
   /** Dashes the outline: lengths of dash, gap, dash, gap… */
   readonly dash?: readonly number[]
   /** How far into the `dash` pattern the outline starts. */
   readonly dashOffset?: number
+  /** How outline ends are drawn: `butt` (the canvas default), `round` or `square`. */
   readonly lineCap?: CanvasLineCap
+  /** How outline corners are drawn: `miter` (the canvas default), `round` or `bevel`. */
   readonly lineJoin?: CanvasLineJoin
+  /** A shadow behind the shape. */
   readonly shadow?: Shadow
+  /** Lies on the ground plane instead of standing upright. Ignored on `fixed` entities. */
   readonly flat?: boolean
 }
 
+/** A rectangle. Make one with `rect()`. */
 export interface RectShape extends ShapeStyle {
   readonly kind: 'rect'
+  /** Width and height in world units. */
   readonly size: readonly [number, number]
 }
 
+/** A circle. Make one with `circle()`. */
 export interface CircleShape extends ShapeStyle {
   readonly kind: 'circle'
+  /** Radius in world units. */
   readonly radius: number
 }
 
 /** An ellipse with x and y radii. */
 export interface EllipseShape extends ShapeStyle {
   readonly kind: 'ellipse'
+  /** x and y radii in world units. */
   readonly radius: readonly [number, number]
 }
 
+/** A closed polygon. Make one with `poly()`. */
 export interface PolyShape extends ShapeStyle {
   readonly kind: 'poly'
+  /** Corners in world units, y going the way the view's y does. */
   readonly points: readonly (readonly [number, number])[]
 }
 
+/** A straight line drawn with `outline`. Make one with `line()`. */
 export interface LineShape extends ShapeStyle {
   readonly kind: 'line'
+  /** Start point in world units, y going the way the view's y does. */
   readonly from: readonly [number, number]
+  /** End point in world units, y going the way the view's y does. */
   readonly to: readonly [number, number]
 }
 
 /** `size` is the font size in world units, or in pixels on a `fixed` entity. */
 export interface TextShape {
   readonly kind: 'text'
+  /** The text drawn, on one line. */
   readonly text: string
+  /** Font size in world units, or in pixels on a `fixed` entity. */
   readonly size: number
+  /** Fill colour or gradient. */
   readonly color: Paint
+  /** CSS font family, such as `sans-serif`. */
   readonly font: string
+  /** Where the text sits against its position: `center`, `left`, `right`, `start` or `end`. Centred vertically. */
   readonly align: CanvasTextAlign
+  /** A shadow behind the text. */
   readonly shadow?: Shadow
 }
 
+/** Any shape an entity can draw as. Tell them apart by `kind`. */
 export type Shape = RectShape | CircleShape | EllipseShape | PolyShape | LineShape | TextShape
+/** What an entity draws as: an image, an animation or a shape. Tell them apart by `kind`. */
 export type Sprite = ImageSprite | Animation | Shape
 
 const DEFAULT_FRAME_SECONDS = 0.1
@@ -166,11 +220,18 @@ function imageStyle(options: ImageStyle): ImageStyle {
   return out
 }
 
+/** Options for `image()`, with the `ImageStyle` fields. */
 export interface ImageOptions extends ImageStyle {
+  /** Drawn width and height in world units. See `ImageSprite.size`. */
   readonly size?: readonly [number, number]
+  /** The part of the image to draw, in its pixels. Defaults to the whole image. */
   readonly frame?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 }
 
+/**
+ * A sprite showing an image, or the `frame` of it given. Without a `frame` the image's width and height
+ * are read now, so load it first (`assets.load` does).
+ */
 export function image(source: ImageSource, options: ImageOptions = {}): ImageSprite {
   const f = options.frame ?? { x: 0, y: 0, w: source.width, h: source.height }
   return {
@@ -181,11 +242,15 @@ export function image(source: ImageSource, options: ImageOptions = {}): ImageSpr
   }
 }
 
+/** Options for `animation()` and `sheet()`, with the `ImageStyle` fields. */
 export interface AnimationOptions extends ImageStyle {
+  /** Whether it starts again after the last frame. Defaults to true. */
   readonly loop?: boolean
+  /** Drawn width and height in world units. See `ImageSprite.size`. */
   readonly size?: readonly [number, number]
 }
 
+/** An animation from frames, each shown for its own `duration`. Throws if `frames` is empty. */
 export function animation(frames: readonly Frame[], options: AnimationOptions = {}): Animation {
   if (frames.length === 0) throw new Error('iio: an animation needs at least one frame')
   return {
@@ -197,14 +262,17 @@ export function animation(frames: readonly Frame[], options: AnimationOptions = 
   }
 }
 
+/** Options for `sheet()`. `w` and `h` are required. */
 export interface SheetOptions extends AnimationOptions {
   /** Frame width and height in pixels. */
   readonly w: number
+  /** See `w`. */
   readonly h: number
   /** Number of frames; defaults to one row's worth. */
   readonly count?: number
   /** Row to start on. Frames run left to right and wrap to the next row. */
   readonly row?: number
+  /** Frames per second. Defaults to 10. */
   readonly fps?: number
 }
 
@@ -273,10 +341,12 @@ function size2(size: number | readonly [number, number]): readonly [number, numb
   return typeof size === 'number' ? [size, size] : size
 }
 
+/** A rectangle `size` world units across (one number for a square), filled with `color` if given. */
 export function rect(size: number | readonly [number, number], color?: Paint, style: ShapeStyle = {}): RectShape {
   return { kind: 'rect', size: size2(size), ...(color !== undefined ? { color } : {}), ...style }
 }
 
+/** A circle of `radius` world units, filled with `color` if given. */
 export function circle(radius: number, color?: Paint, style: ShapeStyle = {}): CircleShape {
   return { kind: 'circle', radius, ...(color !== undefined ? { color } : {}), ...style }
 }
@@ -294,7 +364,10 @@ export function poly(points: readonly (readonly [number, number])[], color?: Pai
   return { kind: 'poly', points, ...(color !== undefined ? { color } : {}), ...style }
 }
 
-/** A line in world units, with y going the way the view's y does. The entity's anchor picks a point of its bounding box. */
+/**
+ * A line in world units, with y going the way the view's y does, drawn in `color` (white by default).
+ * The entity's anchor picks a point of its bounding box.
+ */
 export function line(
   from: readonly [number, number],
   to: readonly [number, number],
@@ -304,14 +377,21 @@ export function line(
   return { kind: 'line', from, to, outline: color, ...style }
 }
 
+/** Options for `text()`. */
 export interface TextOptions {
+  /** Font size in world units (pixels on a `fixed` entity). Defaults to 1. */
   readonly size?: number
+  /** Fill colour or gradient. Defaults to white. */
   readonly color?: Paint
+  /** CSS font family. Defaults to `sans-serif`. */
   readonly font?: string
+  /** Where the text sits against its position. Defaults to `center`. */
   readonly align?: CanvasTextAlign
+  /** A shadow behind the text. */
   readonly shadow?: Shadow
 }
 
+/** A line of text. On a non-`fixed` entity `size` is in world units, so it scales with zoom. */
 export function text(value: string, options: TextOptions = {}): TextShape {
   return {
     kind: 'text',
@@ -333,11 +413,12 @@ function toStops(stops: StopsInput): GradientStop[] {
   return stops.map((s, i) => (Array.isArray(s) ? (s as GradientStop) : ([i / last, s as ColorLike] as const)))
 }
 
-/** A gradient along the line from `from` to `to`, in the shape's own units. */
+/** A gradient along the line from `from` to `to`, in the shape's own units. Throws if `stops` is empty. */
 export function linearGradient(from: readonly [number, number], to: readonly [number, number], stops: StopsInput): LinearGradient {
   return { kind: 'linear', from, to, stops: toStops(stops) }
 }
 
+/** Options for `radialGradient()`. */
 export interface RadialGradientOptions {
   /** Centre of the inner circle. Defaults to `center`. */
   readonly inner?: readonly [number, number]
@@ -345,7 +426,7 @@ export interface RadialGradientOptions {
   readonly innerRadius?: number
 }
 
-/** A gradient out from `center` to `radius`, in the shape's own units. */
+/** A gradient out from `center` to `radius`, in the shape's own units. Throws if `stops` is empty. */
 export function radialGradient(
   center: readonly [number, number],
   radius: number,

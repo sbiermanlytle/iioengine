@@ -2,15 +2,21 @@ import { animation, image, sheet, type Animation, type Frame, type ImageSprite }
 
 /** A sprite sheet described by an Aseprite or TexturePacker JSON file. */
 export interface JsonSheetSource {
+  /** Path of the sheet image. */
   readonly sheet: string
+  /** Path of the JSON file. Frames without a `duration` (in milliseconds) show for 100 ms. */
   readonly frames: string
+  /** Whether the animation loops. Defaults to true. */
   readonly loop?: boolean
 }
 
 /** A sprite sheet cut into equal frames. */
 export interface GridSheetSource {
+  /** Path of the sheet image. */
   readonly sheet: string
+  /** Frame size in pixels and which frames to take, as in `SheetOptions`. */
   readonly grid: { readonly w: number; readonly h: number; readonly count?: number; readonly row?: number; readonly fps?: number }
+  /** Whether the animation loops. Defaults to true. */
   readonly loop?: boolean
 }
 
@@ -25,7 +31,9 @@ type AudioPath = `${string}.${AudioExtension}` | `${string}.${AudioExtension}?${
 /** What `load` returns for each kind of source. */
 export type AssetOf<S> = S extends string ? (Lowercase<S> extends AudioPath ? Sound : ImageSprite) : Animation
 
+/** Options for `Assets.load`. */
 export interface LoadOptions {
+  /** Called as each entry finishes, with how many have loaded, how many there are, and the entry's key. */
   readonly onProgress?: (loaded: number, total: number, key: string) => void
 }
 
@@ -51,11 +59,18 @@ interface SheetJson {
 
 /** A decoded sound. `play()` can be called any number of times; each call is a new voice. */
 export class Sound {
+  /** Wraps decoded audio. `Assets.load` makes these; there is rarely a reason to call this yourself. */
   constructor(
+    /** The decoded audio. */
     readonly buffer: AudioBuffer,
     private readonly ctx: AudioContext,
   ) {}
 
+  /**
+   * Starts a new voice of the sound and returns a handle to stop it. `volume` is a gain (defaults to 1),
+   * `loop` repeats it until stopped (defaults to false) and `rate` is the playback rate (defaults to 1,
+   * which also changes the pitch). Resumes suspended audio first; browsers allow that only after a user gesture.
+   */
   play(options: { volume?: number; loop?: boolean; rate?: number } = {}): { stop(): void } {
     // Playing from a click outside the canvas is a user gesture too, so it can unlock audio.
     if (this.ctx.state === 'suspended') void this.ctx.resume()
@@ -82,6 +97,8 @@ export class Assets {
   /**
    * Loads every entry of `manifest` and resolves with the same keys:
    * image paths become sprites, sheets become animations and audio paths become sounds.
+   * Paths ending in `.ogg`, `.mp3`, `.wav`, `.m4a`, `.aac` or `.flac` (any case, before a query) are
+   * sounds; other strings are images. Entries load in parallel; the promise rejects if any fails.
    */
   async load<const M extends Readonly<Record<string, AssetSource>>>(
     manifest: M,

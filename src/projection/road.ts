@@ -18,7 +18,9 @@ export interface RoadSection {
   readonly hill?: number
 }
 
+/** Options for `road()`. Only `track` is required. */
 export interface RoadOptions {
+  /** The track's sections, in order from the start. Needs at least one; `road()` throws otherwise. */
   readonly track: readonly RoadSection[]
   /** Half the road's width in world units. Defaults to 5. */
   readonly halfWidth?: number
@@ -39,11 +41,15 @@ export interface RoadOptions {
   readonly loop?: boolean
 }
 
+/** The projection `road()` returns, with queries about the track. */
 export interface RoadProjection extends Projection {
   /** Total length of the track. */
   readonly length: number
+  /** Half the road's width in world units. */
   readonly halfWidth: number
+  /** Whether the end of the track joins its start. */
   readonly loop: boolean
+  /** How far ahead of the camera things are drawn, in world units. */
   readonly drawDistance: number
   /** Curvature at a distance along the track. */
   curveAt(distance: number): number
@@ -238,6 +244,7 @@ export function road(options: RoadOptions): RoadProjection {
   }
 }
 
+/** Options for `roadSurface()`. */
 export interface RoadSurfaceOptions {
   /** Length of each drawn strip in world units. Shorter follows bends more smoothly. Defaults to 3. */
   readonly segment?: number
@@ -245,6 +252,10 @@ export interface RoadSurfaceOptions {
   readonly stripe?: number
   /** Number of lanes, with dashed lines between them. Defaults to 3. */
   readonly lanes?: number
+  /**
+   * CSS colours, each pair alternating band by band. Defaults to a grey road, green grass and white and
+   * red rumble strips, with white lane lines.
+   */
   readonly colors?: {
     readonly road?: readonly [string, string]
     readonly grass?: readonly [string, string]

@@ -199,6 +199,26 @@ iio 1 is kept in [`archived-v1/`](archived-v1/), with its demos, and stays on np
 npm install iioengine@1
 ```
 
+## Using iio with coding agents
+
+The package ships a guide for coding agents building games with iio: [`GUIDE.md`](GUIDE.md), at
+`node_modules/iioengine/GUIDE.md` once installed, so it always matches your version. It covers the
+mental model, a recipe for each kind of game and the mistakes to avoid. To point your project's
+agents at it, run this in your game's folder:
+
+```bash
+npx iioengine agents
+```
+
+It adds a short marked section to your `AGENTS.md` (creating it, and a `CLAUDE.md` containing
+`@AGENTS.md`, if they are missing) and a `.claude/skills/iioengine/SKILL.md`. It never changes your
+own text, running it again only updates its section, and `--dry-run` shows what it would do. Or add
+this line to your `AGENTS.md` (or `CLAUDE.md`) by hand:
+
+```md
+This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing game code.
+```
+
 ## Developing
 
 Coding agents (and people) working on the engine: start with [AGENTS.md](AGENTS.md).

@@ -26,9 +26,14 @@
       ]
     }
   },
+  "bin": {
+    "iioengine": "bin/iioengine.mjs"
+  },
   "files": [
     "dist",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "bin",
+    "GUIDE.md"
   ],
   "sideEffects": false,
   "engines": {

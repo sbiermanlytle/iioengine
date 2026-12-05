@@ -4,7 +4,8 @@ import type { Sprite } from '../sprite.js'
 import type { Scene } from './scene.js'
 
 /**
- * `remove` removes the entity; `done` removes only this behaviour.
+ * What `Behavior.update` returns: nothing to carry on, `remove` to remove the entity (skipping the rest
+ * of its update), or `done` to remove only this behaviour.
  */
 export type BehaviorResult = void | 'remove' | 'done'
 
@@ -13,16 +14,26 @@ export type BehaviorResult = void | 'remove' | 'done'
  * its own instance (`iio.fade(1)` per entity, not one shared object).
  */
 export interface Behavior {
+  /** Called once when the behaviour is added to an entity. */
   init?(entity: Entity): void
+  /**
+   * Called every update with `dt` in seconds, in the order behaviours were added, before the entity's
+   * `onUpdate` and before it moves by `vel` and `spin`.
+   */
   update?(entity: Entity, dt: number): BehaviorResult
 }
 
+/** Options for `new Entity()`, `game.add()` and `entity.add()`. Every field is optional. */
 export interface EntityOptions {
   /** World position. For a child, relative to its parent. In pixels on a `fixed` entity. */
   readonly pos?: Vec3Like
+  /** What the entity draws as: an image, animation or shape. Defaults to nothing. */
   readonly sprite?: Sprite
+  /** The shape collisions and clicks test, in world units. Not scaled by `scale`. Defaults to none. */
   readonly collider?: Collider
+  /** Tags that `find`, `collide` and `onClick` select entities by. */
   readonly tags?: readonly string[]
+  /** Behaviours to add, in order. Each entity needs its own instances. */
   readonly behaviors?: readonly Behavior[]
   /** Draws before (lower) or after (higher) other layers, whatever the projection's depth. */
   readonly layer?: number
@@ -36,7 +47,9 @@ export interface EntityOptions {
    * turning about `pos`. Only drawing turns about it: `pos` and the collider stay where they are.
    */
   readonly pivot?: readonly [number, number]
+  /** Multiplies the sprite's drawn size (and its footprint for clicks). Does not scale the collider. Defaults to 1. */
   readonly scale?: number
+  /** Opacity from 0 (not drawn) to 1. Defaults to 1. */
   readonly alpha?: number
   /** False skips drawing the entity and its children; they still update and collide. Defaults to true. */
   readonly visible?: boolean
@@ -46,20 +59,32 @@ export interface EntityOptions {
   readonly fixed?: boolean
   /** Draws the entity's children (and theirs) only inside its sprite's outline. */
   readonly clip?: boolean
+  /** Child entities, created and added with this one. Their `pos` is relative to this entity. */
   readonly children?: readonly EntityOptions[]
+  /** Called every update with `dt` in seconds, after the behaviours and before moving by `vel` and `spin`. */
   readonly onUpdate?: (entity: Entity, dt: number) => void
   /**
    * Whether `vel` and `spin` move the entity each update. Defaults to true; false hands `pos` and
    * `rotation` to something else, such as a physics engine, which may still set `vel` for others to read.
    */
   readonly integrate?: boolean
+  /** Game state to keep on the entity. Copied (shallowly) into `entity.data`. */
   readonly data?: Record<string, unknown>
 }
 
 let nextId = 1
 
+/**
+ * A thing in the game: a position, an optional sprite and collider, tags, behaviours and children.
+ * Create one with `game.add(options)`, or `new Entity(options)` and add it later.
+ */
 export class Entity {
+  /** Unique, increasing in creation order. Breaks draw-order ties: later entities draw in front. */
   readonly id = nextId++
+  /**
+   * Position in world units (`z` is height above the ground). Relative to the parent for a child; in
+   * CSS pixels on a `fixed` entity. Change its fields; the vector itself cannot be replaced.
+   */
   readonly pos: Vec3
   /** World units per second on the ground plane. Added to `pos` after behaviours run. */
   readonly vel = new Vec2()
@@ -73,34 +98,51 @@ export class Entity {
   spin = 0
   /** See `EntityOptions.integrate`. */
   integrate: boolean
+  /** Radians. See `EntityOptions.rotation`. */
   rotation: number
   /** The point the entity is drawn turning around, as an offset from `pos`. See `EntityOptions.pivot`. */
   pivot: readonly [number, number]
+  /** Multiplies the sprite's drawn size (and its footprint for clicks). Does not scale the collider. */
   scale: number
+  /** Opacity from 0 (not drawn) to 1. */
   alpha: number
   /** False skips drawing the entity and its children; they still update and collide. */
   visible: boolean
+  /** What the entity draws as, or null to draw nothing. */
   sprite: Sprite | null
+  /** The shape collisions and clicks test, in world units, or null for none. Not scaled by `scale`. */
   collider: Collider | null
+  /** Draws before (lower) or after (higher) other layers, whatever the projection's depth. Defaults to 0. */
   layer: number
+  /** Which point of the sprite sits on `pos`, from [0, 0] top-left to [1, 1] bottom-right; null uses the view's. */
   anchor: readonly [number, number] | null
+  /** Drawn in screen pixels on top of the world, ignoring the camera. See `EntityOptions.fixed`. */
   fixed: boolean
   /** Draws the entity's children (and theirs) only inside its sprite's outline. */
   clip: boolean
+  /** Called every update with `dt` in seconds, after the behaviours and before moving by `vel` and `spin`. */
   onUpdate: ((entity: Entity, dt: number) => void) | null
+  /** Game state to keep on the entity. */
   data: Record<string, unknown>
   /** Seconds of animation played since the entity was created; drives animations. */
   animTime = 0
   /** How fast `animTime` runs: 0 holds the frame, 2 plays twice as fast, -1 plays backwards. */
   animSpeed: number
+  /** Whether `remove()` has been called. Read-only for game code. */
   removed = false
+  /** The entity this one is a child of, or null at the top level. Read-only for game code; use `add()`. */
   parent: Entity | null = null
+  /** The scene the entity is in, or null. Read-only for game code. */
   scene: Scene | null = null
+  /** The entity's tags. Change them with `tag()` and `untag()`. */
   readonly tags: Set<string>
+  /** The entity's behaviours, in the order they run. Change them with `addBehavior()` and `removeBehavior()`. */
   readonly behaviors: Behavior[] = []
+  /** The entity's children, in the order they were added. Change them with `add()` and `remove()`. */
   readonly children: Entity[] = []
   private readonly prev = { x: 0, y: 0, z: 0, rotation: 0 }
 
+  /** Creates an entity outside any scene. See `EntityOptions` for defaults. */
   constructor(options: EntityOptions = {}) {
     this.pos = options.pos ? Vec3.from(options.pos) : new Vec3()
     this.rotation = options.rotation ?? 0
@@ -124,26 +166,31 @@ export class Entity {
     this.savePrev()
   }
 
+  /** Whether the entity has the tag. */
   has(tag: string): boolean {
     return this.tags.has(tag)
   }
 
+  /** Adds tags. Returns the entity. */
   tag(...tags: string[]): this {
     for (const t of tags) this.tags.add(t)
     return this
   }
 
+  /** Removes tags. Returns the entity. */
   untag(...tags: string[]): this {
     for (const t of tags) this.tags.delete(t)
     return this
   }
 
+  /** Adds a behaviour after the others and calls its `init`. Returns the entity. */
   addBehavior(behavior: Behavior): this {
     this.behaviors.push(behavior)
     behavior.init?.(this)
     return this
   }
 
+  /** Removes a behaviour, if the entity has it. Returns the entity. */
   removeBehavior(behavior: Behavior): this {
     const i = this.behaviors.indexOf(behavior)
     if (i >= 0) this.behaviors.splice(i, 1)
@@ -243,6 +290,7 @@ export class Entity {
     return out
   }
 
+  /** Rotation between the last two updates, for smooth drawing. */
   drawRotation(alpha: number): number {
     return lerp(this.prev.rotation, this.rotation, alpha)
   }

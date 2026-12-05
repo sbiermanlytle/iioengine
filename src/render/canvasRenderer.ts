@@ -3,6 +3,7 @@ import type { XY } from '../math/vec.js'
 import { isGradient, type Frame, type Gradient, type ImageStyle, type Paint, type Shadow, type Shape, type ShapeStyle } from '../sprite.js'
 import type { Affine, ClipRegion, DrawParams, Renderer } from './renderer.js'
 
+/** Options for `new CanvasRenderer()`. */
 export interface CanvasRendererOptions {
   /** Turns off image smoothing so pixel art stays sharp. */
   readonly pixelArt?: boolean
@@ -23,6 +24,7 @@ export class CanvasRenderer implements Renderer {
   private height = 0
   private pixelRatio = 1
 
+  /** Draws on `canvas`. Throws if the browser cannot give it a 2D context. */
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly options: CanvasRendererOptions = {},
@@ -32,6 +34,10 @@ export class CanvasRenderer implements Renderer {
     this.ctx = ctx
   }
 
+  /**
+   * Sets the drawing area to `width` × `height` CSS pixels and the canvas to that times `pixelRatio`
+   * (at least 1 × 1). Resizing clears the canvas.
+   */
   resize(width: number, height: number, pixelRatio: number): void {
     this.width = width
     this.height = height
@@ -40,6 +46,7 @@ export class CanvasRenderer implements Renderer {
     this.canvas.height = Math.max(1, Math.round(height * pixelRatio))
   }
 
+  /** Starts a frame: resets the transform and alpha, clears the canvas and fills it with `background`, if given. */
   begin(background: ColorLike | undefined): void {
     const ctx = this.ctx
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0)
@@ -79,6 +86,7 @@ export class CanvasRenderer implements Renderer {
     ctx.restore()
   }
 
+  /** Draws a shape standing upright, scaled by `p.scale` and placed by `p`. */
   drawShape(shape: Shape, p: DrawParams): void {
     const ctx = this.ctx
     ctx.save()
@@ -101,6 +109,10 @@ export class CanvasRenderer implements Renderer {
     ctx.restore()
   }
 
+  /**
+   * Draws a line through `points` (already in CSS pixels), closed and fillable when `closed` is set, in
+   * `style`. `toScreen` maps the shape's own units to the screen, for its gradients.
+   */
   drawPath(
     points: readonly XY[],
     closed: boolean,
@@ -120,6 +132,7 @@ export class CanvasRenderer implements Renderer {
     ctx.restore()
   }
 
+  /** Draws only inside `region` until the matching `popClip()`. Clips nest. Text regions do not clip. */
   pushClip(region: ClipRegion): void {
     const ctx = this.ctx
     ctx.save()
@@ -139,12 +152,15 @@ export class CanvasRenderer implements Renderer {
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0)
   }
 
+  /** Ends the most recent `pushClip()`. */
   popClip(): void {
     this.ctx.restore()
   }
 
+  /** Finishes a frame. Canvas 2D needs nothing here. */
   end(): void {}
 
+  /** Frees what the renderer holds. Canvas 2D holds nothing to free. */
   destroy(): void {}
 
   /**

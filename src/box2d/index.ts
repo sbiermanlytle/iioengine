@@ -62,6 +62,7 @@ export { MAX_POLYGON_POINTS } from './shapes.js'
 /** Box2D's factory: the default export of `box2d3-wasm`, `box2d3-wasm/compat` or `box2d3-wasm/deluxe`. */
 export type Box2DFactory = (options?: Record<string, unknown>) => Promise<Box2DModule>
 
+/** Options for `box2d()`. */
 export interface Box2DOptions {
   /**
    * World gravity in world units per second². Defaults to `[0, -gravity]` in a side-scroller with

@@ -92,6 +92,7 @@ export interface Contact {
 export interface RayHit {
   /** The entity hit: its body's, or the tile `solids()` made ground from. Null for bodies iio did not make. */
   readonly entity: Entity | null
+  /** Where the ray hits, in world units. */
   readonly point: Vec2
   /** The surface's unit normal at the hit, facing the ray. */
   readonly normal: Vec2
@@ -101,6 +102,7 @@ export interface RayHit {
 
 /** A body being dragged by `physics.drag()`. */
 export interface Drag {
+  /** The entity whose body is being dragged. */
   readonly entity: Entity
   /** False once released, or once the body is gone. */
   readonly valid: boolean
@@ -118,7 +120,9 @@ export interface DragOptions {
   readonly spring?: Spring
 }
 
+/** Called by `onContact` with the entities tagged `a` and `b` (in that order) and where they touch. */
 export type ContactHandler = (a: Entity, b: Entity, contact: Contact) => void
+/** Called by `onContactEnd`, `onSensor` and `onSensorEnd` with the two entities, in the order the rule's tags give. */
 export type PairHandler = (a: Entity, b: Entity) => void
 
 /**
@@ -127,11 +131,13 @@ export type PairHandler = (a: Entity, b: Entity) => void
  * `valid` is false, reads return zero and changes do nothing.
  */
 export interface Body {
+  /** The entity the body belongs to. */
   readonly entity: Entity
   /** Whether the body still exists. */
   readonly valid: boolean
   /** The Box2D body's id, for Box2D calls iio does not wrap (ids need no freeing); null once it is gone. */
   readonly id: b2BodyId | null
+  /** The body's type. Setting it changes the Box2D body's type in place; throws on an unknown type. */
   type: BodyType
   /** World units per second. Setting it also sets the entity's `vel`. */
   get velocity(): Vec2
