@@ -220,3 +220,33 @@ describe('scene.onRemove listeners that remove or throw', () => {
     expect(scene.time).toBe(1)
   })
 })
+
+describe('scene.onRemove listeners that move entities', () => {
+  it('leaves an entity in one scene when a listener moves it elsewhere during a move', () => {
+    const original = new Scene()
+    const destination = new Scene()
+    const pool = new Scene()
+    const e = original.add({})
+    let updates = 0
+    e.onUpdate = () => updates++
+    original.onRemove((x) => pool.add(x))
+    destination.add(e)
+    const count = (s: Scene) => s.all().filter((x) => x === e).length
+    expect([count(original), count(destination), count(pool)]).toEqual([0, 0, 1])
+    expect(e.scene).toBe(pool)
+    for (const s of [original, destination, pool]) s.step(1 / 60)
+    expect(updates).toBe(1)
+  })
+
+  it('leaves an entity in one place when a listener moves it during a move out of the scene', () => {
+    const scene = new Scene()
+    const pool = new Scene()
+    const e = scene.add({})
+    scene.onRemove((x) => pool.add(x))
+    const outside = new Entity()
+    outside.add(e)
+    expect(e.scene).toBe(pool)
+    expect(outside.children).toEqual([])
+    expect(pool.entities).toEqual([e])
+  })
+})

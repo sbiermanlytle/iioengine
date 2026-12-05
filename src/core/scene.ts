@@ -114,7 +114,8 @@ export class Scene {
   /**
    * Calls `fn` once for each entity as it leaves the scene, descendants included: at the end of the
    * update it was removed in, straight away from `clear()`, or straight away when it moves to another
-   * scene or under a parent in none. Moves within the scene are not reported. Entities a listener
+   * scene or under a parent in none, once it has arrived (so `entity.scene` is already its new scene,
+   * or null). Moves within the scene are not reported. Entities a listener
    * removes are taken out in the same update. A listener that throws does not stop the others or
    * leave anything half done; its error is rethrown once the update, clear or move has finished.
    * Returns a function that stops it.
@@ -206,10 +207,13 @@ export class Scene {
 
   /** @internal */
   attach(e: Entity): void {
-    // Moving in from another scene counts as leaving that one. The move finishes before any
-    // listener error from leaving is rethrown, so the entity is never left between scenes.
-    const failure = e.scene && e.scene !== this ? e.scene.leave(e) : null
+    // Moving in from another scene counts as leaving that one. Its listeners hear about it only
+    // once the entity is fully in this scene, so a listener that moves it again starts from a
+    // consistent place; the first error one throws is rethrown after that.
+    const from = e.scene && e.scene !== this ? e.scene : null
+    const left = from ? from.takeOut(e) : []
     this.join(e)
+    const failure = from ? from.reportLeft(left) : null
     if (failure) throw failure.error
   }
 
@@ -248,12 +252,11 @@ export class Scene {
   }
 
   /**
-   * @internal An entity and its descendants leaving this scene without being removed: put under a
-   * parent in no scene, or added to another scene. They are all out before `onRemove` listeners
-   * hear about each; the first error a listener throws is returned for the caller to rethrow once
-   * the move is done.
+   * @internal Takes an entity and its descendants out of this scene without removing them, as they
+   * move under a parent in no scene or into another scene, and returns them. The caller finishes the
+   * move, then passes them to `reportLeft`.
    */
-  leave(e: Entity): Failure {
+  takeOut(e: Entity): Entity[] {
     const out: Entity[] = []
     const take = (x: Entity) => {
       if (x.scene !== this) return
@@ -262,7 +265,15 @@ export class Scene {
       for (const c of x.children) take(c)
     }
     take(e)
-    return this.report(out)
+    return out
+  }
+
+  /**
+   * @internal Tells `onRemove` listeners about entities `takeOut` returned, once their move is
+   * done. Returns the first error a listener threw, for the caller to rethrow.
+   */
+  reportLeft(entities: readonly Entity[]): Failure {
+    return this.report(entities)
   }
 
   /**
