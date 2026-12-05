@@ -164,7 +164,10 @@ export class Entity {
     this.children.push(e)
     // The child joins this entity's scene, or leaves its old one if this entity is in none.
     if (this.scene) this.scene.attach(e)
-    else e.scene?.leave(e)
+    else {
+      const failure = e.scene?.leave(e)
+      if (failure) throw failure.error
+    }
     return e
   }
 

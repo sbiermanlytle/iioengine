@@ -137,3 +137,68 @@ describe('scene.onRemove edge cases', () => {
     expect(gone).toEqual([])
   })
 })
+
+describe('scene.onRemove listeners that remove or throw', () => {
+  it('reports and takes out entities a listener removes, in the same update', () => {
+    const scene = new Scene()
+    const gone: string[] = []
+    const first = scene.add({ data: { name: 'first' } })
+    const companion = scene.add({ data: { name: 'companion' } })
+    scene.onRemove((e) => {
+      gone.push(e.data.name as string)
+      if (e === first) companion.remove()
+    })
+    first.remove()
+    scene.step(1 / 60)
+    expect(gone).toEqual(['first', 'companion'])
+    expect(scene.entities).toEqual([])
+    expect(companion.scene).toBeNull()
+  })
+
+  it('finishes moving an entity to another scene when a listener throws, then rethrows', () => {
+    const a = new Scene()
+    const b = new Scene()
+    const heard: Entity[] = []
+    a.onRemove(() => {
+      throw new Error('listener failed')
+    })
+    a.onRemove((e) => heard.push(e))
+    const e = a.add({ children: [{}] })
+    expect(() => b.add(e)).toThrow('listener failed')
+    expect(e.scene).toBe(b)
+    expect(e.children[0]!.scene).toBe(b)
+    expect(b.entities).toEqual([e])
+    expect(a.entities).toEqual([])
+    expect(heard).toEqual([e, e.children[0]])
+  })
+
+  it('finishes moving an entity under a parent in no scene when a listener throws', () => {
+    const scene = new Scene()
+    scene.onRemove(() => {
+      throw new Error('listener failed')
+    })
+    const e = scene.add({ children: [{}] })
+    const outside = new Entity()
+    expect(() => outside.add(e)).toThrow('listener failed')
+    expect(e.scene).toBeNull()
+    expect(e.children[0]!.scene).toBeNull()
+    expect(outside.children).toEqual([e])
+  })
+
+  it('finishes the update and every removal when a listener throws, then rethrows', () => {
+    const scene = new Scene()
+    let calls = 0
+    scene.onRemove(() => {
+      calls++
+      throw new Error('listener failed')
+    })
+    const a = scene.add({})
+    const b = scene.add({})
+    a.remove()
+    b.remove()
+    expect(() => scene.step(1)).toThrow('listener failed')
+    expect(calls).toBe(2)
+    expect(scene.entities).toEqual([])
+    expect(scene.time).toBe(1)
+  })
+})

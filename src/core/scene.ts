@@ -16,6 +16,9 @@ interface TimerEntry extends Timer {
   readonly fn: () => void
 }
 
+/** The first error a listener threw, held until the work that called it has finished. */
+type Failure = { readonly error: unknown } | null
+
 /** Allows for rounding when many small steps add up to a timer's interval. */
 const TIME_EPSILON = 1e-9
 
@@ -111,8 +114,10 @@ export class Scene {
   /**
    * Calls `fn` once for each entity as it leaves the scene, descendants included: at the end of the
    * update it was removed in, straight away from `clear()`, or straight away when it moves to another
-   * scene or under a parent in none. Moves within the scene are not reported. Returns a function
-   * that stops it.
+   * scene or under a parent in none. Moves within the scene are not reported. Entities a listener
+   * removes are taken out in the same update. A listener that throws does not stop the others or
+   * leave anything half done; its error is rethrown once the update, clear or move has finished.
+   * Returns a function that stops it.
    */
   onRemove(fn: (entity: Entity) => void): () => void {
     this.removeListeners.add(fn)
@@ -144,14 +149,17 @@ export class Scene {
     for (const e of list) if (!e.removed) e.update(dt)
     for (const fn of [...this.afterUpdate]) fn(dt)
     this.collisions.run(this.all())
-    this.flush()
+    const failure = this.flush()
     this.time += dt
+    // A removal listener that threw: the update has finished, so its error can surface now.
+    if (failure) throw failure.error
   }
 
   /** Removes every entity. */
   clear(): void {
     for (const e of this.entities) e.remove()
-    this.flush()
+    const failure = this.flush()
+    if (failure) throw failure.error
   }
 
   private addTimer(seconds: number, fn: () => void, repeat: boolean): Timer {
@@ -198,11 +206,17 @@ export class Scene {
 
   /** @internal */
   attach(e: Entity): void {
-    // Moving in from another scene counts as leaving that one.
-    if (e.scene && e.scene !== this) e.scene.leave(e)
+    // Moving in from another scene counts as leaving that one. The move finishes before any
+    // listener error from leaving is rethrown, so the entity is never left between scenes.
+    const failure = e.scene && e.scene !== this ? e.scene.leave(e) : null
+    this.join(e)
+    if (failure) throw failure.error
+  }
+
+  private join(e: Entity): void {
     e.scene = this
     if (e.removed) this.removals.push(e)
-    for (const c of e.children) this.attach(c)
+    for (const c of e.children) this.join(c)
   }
 
   /** @internal */
@@ -210,41 +224,69 @@ export class Scene {
     this.removals.push(e)
   }
 
-  private flush(): void {
-    const removals = this.removals
-    this.removals = []
-    for (const e of removals) {
-      const list = e.parent ? e.parent.children : this.entities
-      const i = list.indexOf(e)
-      if (i >= 0) list.splice(i, 1)
-      this.detach(e)
+  /**
+   * Takes out every queued removal, including ones `onRemove` listeners make while it runs, and
+   * returns the first error a listener threw.
+   */
+  private flush(): Failure {
+    let failure: Failure = null
+    while (this.removals.length) {
+      const removals = this.removals
+      this.removals = []
+      const out: Entity[] = []
+      for (const e of removals) {
+        const list = e.parent ? e.parent.children : this.entities
+        const i = list.indexOf(e)
+        if (i >= 0) list.splice(i, 1)
+        this.detach(e, out)
+      }
+      failure ??= this.report(out)
     }
+    return failure
   }
 
   /**
    * @internal An entity and its descendants leaving this scene without being removed: put under a
-   * parent in no scene, or added to another scene. `onRemove` listeners hear about each.
+   * parent in no scene, or added to another scene. They are all out before `onRemove` listeners
+   * hear about each; the first error a listener throws is returned for the caller to rethrow once
+   * the move is done.
    */
-  leave(e: Entity): void {
-    if (e.scene !== this) return
-    e.scene = null
-    this.reportRemoved(e)
-    for (const c of e.children) this.leave(c)
+  leave(e: Entity): Failure {
+    const out: Entity[] = []
+    const take = (x: Entity) => {
+      if (x.scene !== this) return
+      x.scene = null
+      out.push(x)
+      for (const c of x.children) take(c)
+    }
+    take(e)
+    return this.report(out)
   }
 
   /**
-   * Takes a removed entity and its descendants out of the scene; the descendants count as removed
-   * too. One already out (a child removed with its parent in the same update) is not reported again.
+   * Marks a removed entity and its descendants removed and out of the scene, adding each to `out`.
+   * One already out (a child removed with its parent in the same update) is skipped.
    */
-  private detach(e: Entity): void {
+  private detach(e: Entity, out: Entity[]): void {
     if (e.scene !== this) return
     e.removed = true
     e.scene = null
-    this.reportRemoved(e)
-    for (const c of e.children) this.detach(c)
+    out.push(e)
+    for (const c of e.children) this.detach(c, out)
   }
 
-  private reportRemoved(e: Entity): void {
-    for (const fn of [...this.removeListeners]) fn(e)
+  /** Tells `onRemove` listeners about each entity; one that throws does not stop the rest. */
+  private report(entities: readonly Entity[]): Failure {
+    let failure: Failure = null
+    for (const e of entities) {
+      for (const fn of [...this.removeListeners]) {
+        try {
+          fn(e)
+        } catch (error) {
+          failure ??= { error }
+        }
+      }
+    }
+    return failure
   }
 }
