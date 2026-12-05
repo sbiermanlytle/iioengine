@@ -48,6 +48,11 @@ export interface EntityOptions {
   readonly clip?: boolean
   readonly children?: readonly EntityOptions[]
   readonly onUpdate?: (entity: Entity, dt: number) => void
+  /**
+   * Whether `vel` and `spin` move the entity each update. Defaults to true; false hands `pos` and
+   * `rotation` to something else, such as a physics engine, which may still set `vel` for others to read.
+   */
+  readonly integrate?: boolean
   readonly data?: Record<string, unknown>
 }
 
@@ -66,6 +71,8 @@ export class Entity {
   readonly contacts: Vec2[] = []
   /** Radians per second. */
   spin = 0
+  /** See `EntityOptions.integrate`. */
+  integrate: boolean
   rotation: number
   /** The point the entity is drawn turning around, as an offset from `pos`. See `EntityOptions.pivot`. */
   pivot: readonly [number, number]
@@ -109,6 +116,7 @@ export class Entity {
     this.fixed = options.fixed ?? false
     this.clip = options.clip ?? false
     this.onUpdate = options.onUpdate ?? null
+    this.integrate = options.integrate ?? true
     this.data = { ...options.data }
     this.tags = new Set(options.tags)
     for (const child of options.children ?? []) this.add(child)
@@ -248,7 +256,7 @@ export class Entity {
     this.prev.rotation = this.rotation
   }
 
-  /** Runs behaviours and `onUpdate`, then moves by `vel` and `spin`. */
+  /** Runs behaviours and `onUpdate`, then moves by `vel` and `spin` unless `integrate` is false. */
   update(dt: number): void {
     for (const b of [...this.behaviors]) {
       const result = b.update?.(this, dt)
@@ -260,9 +268,11 @@ export class Entity {
     }
     this.onUpdate?.(this, dt)
     if (this.removed) return
-    this.pos.x += this.vel.x * dt
-    this.pos.y += this.vel.y * dt
-    this.rotation += this.spin * dt
+    if (this.integrate) {
+      this.pos.x += this.vel.x * dt
+      this.pos.y += this.vel.y * dt
+      this.rotation += this.spin * dt
+    }
     this.animTime += dt * this.animSpeed
   }
 }

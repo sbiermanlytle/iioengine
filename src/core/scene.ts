@@ -41,6 +41,8 @@ export class Scene {
   private removals: Entity[] = []
   private readonly listeners = new Set<(dt: number) => void>()
   private timers: TimerEntry[] = []
+  private readonly afterUpdate = new Set<(dt: number) => void>()
+  private readonly removeListeners = new Set<(entity: Entity) => void>()
   /** While a timer runs, the moment it fell due: "now" for timers it makes. */
   private firing: number | null = null
 
@@ -98,6 +100,24 @@ export class Scene {
   }
 
   /**
+   * Calls `fn` after every update's entity updates and before its collision rules, for systems that
+   * move entities themselves (a physics engine, say). Returns a function that stops it.
+   */
+  onAfterUpdate(fn: (dt: number) => void): () => void {
+    this.afterUpdate.add(fn)
+    return () => this.afterUpdate.delete(fn)
+  }
+
+  /**
+   * Calls `fn` for each entity as it leaves the scene, descendants included, at the end of the
+   * update it was removed in (or straight away from `clear()`). Returns a function that stops it.
+   */
+  onRemove(fn: (entity: Entity) => void): () => void {
+    this.removeListeners.add(fn)
+    return () => this.removeListeners.delete(fn)
+  }
+
+  /**
    * Calls `fn` every `seconds` of game time, starting `seconds` from now. A long update runs it as
    * many times as it fell due. Change the returned timer's `seconds` to speed it up or slow it down.
    */
@@ -110,13 +130,17 @@ export class Scene {
     return this.addTimer(seconds, fn, false)
   }
 
-  /** Advances the game by `dt` seconds: listeners, timers, entity updates, collisions, then removals. */
+  /**
+   * Advances the game by `dt` seconds: listeners, timers, entity updates, after-update listeners,
+   * collisions, then removals.
+   */
   step(dt: number): void {
     const list = this.all()
     for (const e of list) e.savePrev()
     for (const fn of [...this.listeners]) fn(dt)
     this.runTimers(this.time + dt)
     for (const e of list) if (!e.removed) e.update(dt)
+    for (const fn of [...this.afterUpdate]) fn(dt)
     this.collisions.run(this.all())
     this.flush()
     this.time += dt
@@ -197,6 +221,7 @@ export class Scene {
   private detach(e: Entity): void {
     e.removed = true
     e.scene = null
+    for (const fn of [...this.removeListeners]) fn(e)
     for (const c of e.children) this.detach(c)
   }
 }
