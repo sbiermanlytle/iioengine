@@ -172,22 +172,32 @@ point query.
 - **Two separate collision systems, by design, and enforced.** An entity with a physics body is
   Box2D's alone: its contacts come from `onContact`, `onContactEnd` and `onSensor`, never from
   `game.collide`. A warning would not be enough, since a matching rule would still call its handler
-  and its `block` response would still move the body. So entities get a `collides` field (default
-  `true`; a fifth core change, made in PR 2b), and iio's collision system skips any entity with
-  `collides: false`, as either side of every rule. `physics.body()` sets it to `false` on attach, so
-  tag rules never touch a body (see "Taking a body off" for what happens when it goes).
-  The collider itself stays in use for clicking. `box2d()` still warns once if a rule's tags match
-  a body, since that rule will never fire for it. Tested: a body tagged to match a `block` rule
-  against a wall is neither moved nor reported.
+  and its `block` response would still move the body. So the collision system gets an ignore list
+  (a fifth core change, made in PR 2b): `scene.collisions.ignore(entity)` returns a function that
+  takes it off again, and every rule skips ignored entities on either side. It counts, so two systems
+  ignoring the same entity do not undo each other. `physics.body()` puts
+  its entity on the list for as long as the body exists. The list belongs to physics and nothing
+  else, so no game setting can turn rules back on for a body, and no game setting needs restoring
+  afterwards. The collider stays in use for clicking. `box2d()` still warns once if a rule's tags
+  match a body, since that rule will never fire for it. Tested: a body tagged to match a `block`
+  rule against a wall is neither moved nor reported.
 - Removing an entity destroys its body and joints.
-- **Taking a body off restores the entity as it was.** On attach, `physics.body()` remembers the
-  entity's own `collides` and `collider` (the original object, before the rewrite above). When the
-  body goes but the entity stays (the behaviour is removed, or `physics.destroy()` runs), it puts
-  both back, so a game's own `collides: false` stays false and hit tests use the original upright
-  `box` or unturned circle offset again. If game code replaced the collider or changed `collides`
-  while the body was attached, its value is kept instead, since it was set on purpose. Tested:
-  attach and detach on an entity that started with `collides: false` and a rotated `box` leaves
-  both, and `entity.contains` at a corner point, exactly as before.
+- **The collider is the shape, live.** iio's hit tests read `entity.collider` as it is now, so the
+  Box2D shape must follow it. On attach, `physics.body()` remembers the collider as written (the
+  original) and installs the turning version (the rewrite above). Before each step it checks whether
+  `entity.collider` is still the object it installed; if game code has assigned a new one, it
+  destroys the body's Box2D shape, builds a new one from the new collider with the same density,
+  friction, restitution and sensor settings, installs the turning version of that, and remembers the
+  game's object as the new original. Assigning `null` removes the shape and leaves a shapeless body
+  (which Box2D allows) until a collider comes back. Mutating a collider object in place is not
+  noticed; colliders are written as new objects, as everywhere in iio. Tested: replacing a circle of
+  radius 1 with one of 0.1 makes a point at 0.5 miss both `entity.contains` and a Box2D point
+  query, from the next step.
+- **Taking a body off restores the collider.** When the body goes but the entity stays (the
+  behaviour is removed, or `physics.destroy()` runs), the entity leaves the ignore list and gets
+  back the current original collider: the game's own object as written, so hit tests use the
+  upright `box` or unturned circle offset again. Tested: attach and detach on an entity with a
+  rotated `box` leaves its collider, and `entity.contains` at a corner point, exactly as before.
 
 ### Small core changes it needs
 
@@ -202,15 +212,16 @@ Physics-agnostic, so a future backend or other systems can use them too:
    entities one by one, so `onRemove` alone would never free the Box2D world; physics frees the whole
    world here instead.
 
-All four are in #64. A fifth, `entity.collides` (default `true`; `false` makes iio's collision
-rules skip the entity), comes with PR 2b, since only physics needs it so far.
+All four are in #64. A fifth, `scene.collisions.ignore(entity)` (collision rules skip the entity
+until the returned function is called), comes with PR 2b, since only physics needs it so far.
 
 ## Work, as PRs
 
 1. **Core hooks**: the four changes above, with tests. Small (#64).
 2a. **`iioengine/box2d` package**: the entry point, optional peer dependency, build changes, the
    packaging test, and `box2d()` loading Box2D and creating the world (#65).
-2b. **Bodies**: `body()`, shapes from colliders and the collider rewrite, `entity.collides`,
+2b. **Bodies**: `body()`, shapes from colliders and the collider rewrite, following collider
+   changes, the collision ignore list,
    stepping and sync with world positions, `bodyOf()`, removal, freeing on `game.onDestroy`,
    `solids()`, and tests in Node against the real `box2d3-wasm`.
 3. **Contacts, joints and queries**: `onContact`, `onContactEnd`, `onSensor`, the joints, `drag()`,
