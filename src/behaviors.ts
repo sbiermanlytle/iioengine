@@ -41,6 +41,7 @@ export function spinAcceleration(a: number): Behavior {
   }
 }
 
+/** The behaviour `drift()` returns, with its velocity and acceleration open to change. */
 export interface DriftBehavior extends Behavior {
   /** This drift's own velocity in world units per second. Change it while the game runs. */
   readonly vel: Vec2
@@ -114,8 +115,11 @@ export function shrink(seconds: number, onDone?: (entity: Entity) => void): Beha
   }
 }
 
+/** An axis-aligned area of the world for `bounds()`, in world units. Edges count as inside. */
 export interface BoundsArea {
+  /** Smallest x and y inside the area. */
   readonly min: Vec2Like
+  /** Largest x and y inside the area. */
   readonly max: Vec2Like
 }
 
@@ -137,6 +141,7 @@ export function bounds(area: BoundsArea, onExit?: (entity: Entity) => void): Beh
   }
 }
 
+/** Target values for `tween()`: `x`, `y` and `z` set `pos`; `rotation` is in radians. */
 export type TweenProps = Partial<Record<'x' | 'y' | 'z' | 'rotation' | 'scale' | 'alpha', number>>
 
 function read(e: Entity, key: keyof TweenProps): number {
@@ -149,7 +154,10 @@ function write(e: Entity, key: keyof TweenProps, v: number): void {
   else e[key] = v
 }
 
-/** Animates position, rotation, scale or alpha to the given values over `seconds`. */
+/**
+ * Animates position, rotation, scale or alpha to the given values over `seconds`, eased with `ease`
+ * (`easeInOut` by default). At the end it calls `onDone`, if given, and ends; the entity stays.
+ */
 export function tween(to: TweenProps, seconds: number, ease: Ease = easeInOut, onDone?: (entity: Entity) => void): Behavior {
   const keys = Object.keys(to) as (keyof TweenProps)[]
   const from: TweenProps = {}
@@ -173,6 +181,7 @@ export function tween(to: TweenProps, seconds: number, ease: Ease = easeInOut, o
   }
 }
 
+/** Options for `bezier()`. Give exactly one of `speed` and `seconds`; `bezier()` throws otherwise. */
 export interface BezierOptions {
   /** World units per second along the curve. Give this or `seconds`. */
   readonly speed?: number
@@ -296,6 +305,7 @@ export function bezier(points: readonly Vec2Like[], options: BezierOptions): Beh
 /** Share of a frame's duration a backwards play starts at, so the frame shows before the one before it. */
 const BACKWARDS_START = 1 - 1e-6
 
+/** Options for `animator()` and `AnimatorBehavior.play`. */
 export interface PlayOptions {
   /**
    * Times to play the animation through before stopping on its last frame (its first when playing
@@ -312,6 +322,7 @@ export interface PlayOptions {
   readonly onComplete?: (entity: Entity) => void
 }
 
+/** The behaviour `animator()` returns, for playing and stepping its named animations. */
 export interface AnimatorBehavior<Name extends string = string> extends Behavior {
   /** The animation being shown, or null before the first `play`. */
   readonly current: Name | null
@@ -479,10 +490,13 @@ export interface CarControls {
 
 /** The parts of a road `carHandling` reads: bends push the car outwards, and grass slows it. */
 export interface CarRoad {
+  /** Half the road's width in world units; the car is off the road when `|pos.x|` is more. */
   readonly halfWidth: number
+  /** How fast the road turns at a distance along it, in radians per world unit. */
   curveAt(distance: number): number
 }
 
+/** Options for `carHandling()`. Only `controls` is required. */
 export interface CarHandlingOptions {
   /** Read once per update. */
   readonly controls: () => CarControls
@@ -507,6 +521,7 @@ export interface CarHandlingOptions {
   readonly offRoad?: number
 }
 
+/** The behaviour `carHandling()` returns, with the car's speed and whether it is off the road. */
 export interface CarHandlingBehavior extends Behavior {
   /** Forward speed in world units per second. */
   readonly speed: number
@@ -578,6 +593,7 @@ export interface PlatformerControls {
   readonly jump: boolean
 }
 
+/** Options for `platformer()`. Only `controls` is required. */
 export interface PlatformerOptions {
   /** Read once per update. */
   readonly controls: () => PlatformerControls
@@ -597,6 +613,7 @@ export interface PlatformerOptions {
   readonly maxSlope?: number
 }
 
+/** The behaviour `platformer()` returns, with whether the character is standing. */
 export interface PlatformerBehavior extends Behavior {
   /** Whether the entity was standing on something at its last update. */
   readonly grounded: boolean

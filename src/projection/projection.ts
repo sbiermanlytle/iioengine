@@ -7,6 +7,7 @@ import { checkScale } from '../math/scaleRange.js'
  * points back into the world, and what is drawn in front of what.
  */
 export interface Projection {
+  /** The view's name: `topDown`, `sideScroller`, `threeQuarter`, `isometric` or `road`. */
   readonly name: string
   /** Default sprite anchor for this view: centre for top-down, bottom-centre for isometric. */
   readonly anchor: readonly [number, number]
@@ -41,8 +42,9 @@ function zoomOf(v: CameraView): number {
   return checkScale('view zoom', v.zoom)
 }
 
+/** Options for `topDown()`. */
 export interface TopDownOptions {
-  /** Screen pixels per world unit at zoom 1, from 1e-6 to 1e6. */
+  /** Screen pixels per world unit at zoom 1, from 1e-6 to 1e6. Defaults to 32. */
   readonly unit?: number
 }
 
@@ -65,14 +67,17 @@ export function topDown(options: TopDownOptions = {}): Projection {
   }
 }
 
+/** Options for `sideScroller()`. */
 export interface SideScrollerOptions {
-  /** Screen pixels per world unit at zoom 1, from 1e-6 to 1e6. */
+  /** Screen pixels per world unit at zoom 1, from 1e-6 to 1e6. Defaults to 32. */
   readonly unit?: number
-  /** Downward acceleration in world units per second², for platformer behaviours. */
+  /** Downward acceleration in world units per second², for platformer behaviours. Defaults to 30. */
   readonly gravity?: number
 }
 
+/** The projection `sideScroller()` returns, carrying the gravity it was given. */
 export interface SideScrollerProjection extends Projection {
+  /** Downward acceleration in world units per second². `box2d()` uses it as its default gravity. */
   readonly gravity: number
 }
 
@@ -97,8 +102,9 @@ export function sideScroller(options: SideScrollerOptions = {}): SideScrollerPro
   }
 }
 
+/** Options for `threeQuarter()`. */
 export interface ThreeQuarterOptions {
-  /** Screen pixels per world unit at zoom 1, across and upwards, from 1e-6 to 1e6. */
+  /** Screen pixels per world unit at zoom 1, across and upwards, from 1e-6 to 1e6. Defaults to 32. */
   readonly unit?: number
   /**
    * How much of a unit of ground depth (y) shows on screen, from 0.05 to 1. Lower looks more side-on;
@@ -107,7 +113,9 @@ export interface ThreeQuarterOptions {
   readonly tilt?: number
 }
 
+/** The projection `threeQuarter()` returns. */
 export interface ThreeQuarterProjection extends Projection {
+  /** How much of a unit of ground depth (y) shows on screen. See `ThreeQuarterOptions.tilt`. */
   readonly tilt: number
 }
 
@@ -138,8 +146,9 @@ export function threeQuarter(options: ThreeQuarterOptions = {}): ThreeQuarterPro
   }
 }
 
+/** Options for `isometric()`. */
 export interface IsometricOptions {
-  /** Width and height in pixels of one ground tile's diamond at zoom 1, each from 1e-6 to 1e6. */
+  /** Width and height in pixels of one ground tile's diamond at zoom 1, each from 1e-6 to 1e6. Defaults to [64, 32]. */
   readonly tile?: readonly [number, number]
 }
 

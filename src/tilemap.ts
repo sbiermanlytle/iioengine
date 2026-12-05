@@ -2,20 +2,26 @@ import type { EntityOptions } from './core/entity.js'
 import type { Vec3Like, XY } from './math/vec.js'
 import type { Sprite } from './sprite.js'
 
+/** What one tile key in a `tilemap` makes. */
 export interface TileDef {
+  /** What the tile draws as. Each cell is 1 world unit square. */
   readonly sprite?: Sprite
   /** Gives the tile a 1×1 box collider and the `solid` tag. */
   readonly solid?: boolean
+  /** Tags for every tile of this kind. */
   readonly tags?: readonly string[]
+  /** Layer for tiles of this kind. Defaults to the map's `layer`. */
   readonly layer?: number
 }
 
+/** Options for `tilemap()`. `rows` and `tiles` are required. */
 export interface TilemapOptions {
   /**
    * One row per entry, top to bottom. A string row uses each character as a tile key
    * (`'#..#'`); an array row uses each item, with null for no tile.
    */
   readonly rows: readonly (string | readonly (string | number | null)[])[]
+  /** What each key makes. Keys that are not listed (and null) leave the cell empty. */
   readonly tiles: Readonly<Record<string, TileDef>>
   /** World position of the map's top-left corner, or its bottom-left corner when `yUp` is set. */
   readonly origin?: Vec3Like

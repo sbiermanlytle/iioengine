@@ -34,10 +34,15 @@ export type Shape2D =
   | { kind: 'poly'; x: number; y: number; points: readonly XY[] }
   | { kind: 'line'; x: number; y: number; points: readonly [XY, XY] }
 
+/** An axis-aligned box in world units, from its smallest to its largest x and y. */
 export interface Bounds {
+  /** Left edge (smallest x). */
   minX: number
+  /** Smallest y. */
   minY: number
+  /** Right edge (largest x). */
   maxX: number
+  /** Largest y. */
   maxY: number
 }
 
@@ -205,6 +210,7 @@ function ellipseMatrix(rx: number, ry: number, angle: number): [number, number, 
   return [rx * c, -ry * s, rx * s, ry * c]
 }
 
+/** The smallest axis-aligned box holding a placed shape. */
 export function boundsOf(s: Shape2D): Bounds {
   switch (s.kind) {
     case 'box':

@@ -7,10 +7,12 @@ import type { b2BodyId, b2JointDef, b2JointId, Box2DModule } from 'box2d3-wasm'
 import type { Entity } from '../core/entity.js'
 import type { XY } from '../math/vec.js'
 
+/** A 2D point or vector in world units, as an `{ x, y }` object or an `[x, y]` tuple. */
 export type VecInput = XY | readonly [number, number]
 
 /** A spring: `hertz` is how stiff (0 is off), `damping` how quickly it settles (1 does not overshoot). */
 export interface Spring {
+  /** Stiffness as a frequency in hertz; 0 turns the spring off. */
   readonly hertz: number
   /** Defaults to 0.7. */
   readonly damping?: number
@@ -21,6 +23,7 @@ interface JointBase {
   readonly collide?: boolean
 }
 
+/** Options for `physics.joint.revolute()`: a hinge the bodies turn about. */
 export interface RevoluteOptions extends JointBase {
   /** The world point the bodies turn about. Defaults to the first entity's position. */
   readonly at?: VecInput
@@ -32,6 +35,7 @@ export interface RevoluteOptions extends JointBase {
   readonly spring?: Spring
 }
 
+/** Options for `physics.joint.prismatic()`: a slider along one axis, with no turning between the bodies. */
 export interface PrismaticOptions extends JointBase {
   /** A world point on the line the bodies slide along. Defaults to the first entity's position. */
   readonly at?: VecInput
@@ -39,10 +43,13 @@ export interface PrismaticOptions extends JointBase {
   readonly axis?: VecInput
   /** Lowest and highest distance along the axis from where they start. */
   readonly limits?: readonly [number, number]
+  /** Slides the joint at `speed` world units per second, with at most `maxForce`. */
   readonly motor?: { readonly speed: number; readonly maxForce: number }
+  /** Pulls the joint back towards where it started along the axis. */
   readonly spring?: Spring
 }
 
+/** Options for `physics.joint.wheel()`: a wheel that turns freely on a springy suspension axis. */
 export interface WheelOptions extends JointBase {
   /** The wheel's centre in the world. Defaults to the first entity's (the wheel's) position. */
   readonly at?: VecInput
@@ -56,6 +63,7 @@ export interface WheelOptions extends JointBase {
   readonly spring?: Spring
 }
 
+/** Options for `physics.joint.distance()`: a rod, rope or spring between two points. */
 export interface DistanceOptions extends JointBase {
   /** The world point on the first body the rope or rod is tied to. Defaults to its position. */
   readonly from?: VecInput
@@ -72,6 +80,7 @@ export interface DistanceOptions extends JointBase {
   readonly spring?: Spring
 }
 
+/** Options for `physics.joint.weld()`: holds the bodies together at their current position and angle. */
 export interface WeldOptions extends JointBase {
   /** The world point the bodies are welded at. Defaults to the first entity's position. */
   readonly at?: VecInput
@@ -81,6 +90,10 @@ export interface WeldOptions extends JointBase {
   readonly angular?: Spring
 }
 
+/**
+ * Options for `physics.joint.motor()`: holds the second body where it is relative to the first, with
+ * limited force, so it can be pushed away and comes back.
+ */
 export interface MotorOptions extends JointBase {
   /** The most force it uses to hold the second body where it is relative to the first. Defaults to 1000. */
   readonly maxForce?: number
@@ -90,6 +103,7 @@ export interface MotorOptions extends JointBase {
   readonly spring?: Spring
 }
 
+/** Which kind of joint a `Joint` is. */
 export type JointKind = 'revolute' | 'prismatic' | 'wheel' | 'distance' | 'weld' | 'motor'
 
 /**
@@ -97,9 +111,13 @@ export type JointKind = 'revolute' | 'prismatic' | 'wheel' | 'distance' | 'weld'
  * It goes when either body goes; `valid` then turns false and changes do nothing.
  */
 export interface Joint {
+  /** Which kind of joint this is. */
   readonly kind: JointKind
+  /** The first entity, or null for the world. */
   readonly a: Entity | null
+  /** The second entity, or null for the world. */
   readonly b: Entity | null
+  /** Whether the joint still exists. */
   readonly valid: boolean
   /** The Box2D joint's id, for calls iio does not wrap; null once it is gone. */
   readonly id: b2JointId | null
@@ -107,47 +125,65 @@ export interface Joint {
   remove(): void
 }
 
+/** A hinge joint from `physics.joint.revolute()`. */
 export interface RevoluteJoint extends Joint {
   readonly kind: 'revolute'
-  /** The motor's speed in radians per second (with a `motor`). */
+  /** The motor's speed in radians per second (with a `motor`). Setting it wakes the bodies. */
   motorSpeed: number
-  /** The second body's angle relative to the first, from where they started. */
+  /** The second body's angle relative to the first, in radians from where they started. */
   readonly angle: number
 }
 
+/** A slider joint from `physics.joint.prismatic()`. */
 export interface PrismaticJoint extends Joint {
   readonly kind: 'prismatic'
+  /** The motor's speed in world units per second (with a `motor`). Setting it wakes the bodies. */
   motorSpeed: number
   /** How far the bodies have slid along the axis from where they started. */
   readonly translation: number
 }
 
+/** A wheel joint from `physics.joint.wheel()`. */
 export interface WheelJoint extends Joint {
   readonly kind: 'wheel'
+  /** The motor's speed in radians per second (with a `motor`). Setting it wakes the bodies. */
   motorSpeed: number
 }
 
+/** A distance joint from `physics.joint.distance()`. */
 export interface DistanceJoint extends Joint {
   readonly kind: 'distance'
-  /** The rest length. */
+  /** The rest length in world units. Setting it wakes the bodies. */
   length: number
 }
 
+/** A weld joint from `physics.joint.weld()`. */
 export interface WeldJoint extends Joint {
   readonly kind: 'weld'
 }
 
+/** A motor joint from `physics.joint.motor()`. */
 export interface MotorJoint extends Joint {
   readonly kind: 'motor'
 }
 
-/** `physics.joint`: makes joints between entities with bodies, or between one and the world (`null`). */
+/**
+ * `physics.joint`: makes joints between entities with bodies, or between one and the world (`null`).
+ * Each throws if both entities are null, if an entity has no body in this world, if `limits` are not
+ * `[lowest, highest]`, or if Box2D cannot make the joint.
+ */
 export interface JointMaker {
+  /** A hinge: the bodies turn about one point. */
   revolute(a: Entity | null, b: Entity | null, options?: RevoluteOptions): RevoluteJoint
+  /** A slider: the bodies move apart only along an axis, without turning. */
   prismatic(a: Entity | null, b: Entity | null, options?: PrismaticOptions): PrismaticJoint
+  /** A wheel on `body`: `wheel` turns freely and rides a sprung suspension along an axis. */
   wheel(wheel: Entity | null, body: Entity | null, options?: WheelOptions): WheelJoint
+  /** A rod, rope or spring between a point on each body. */
   distance(a: Entity | null, b: Entity | null, options?: DistanceOptions): DistanceJoint
+  /** Holds the bodies together as they are now, rigidly or softly. */
   weld(a: Entity | null, b: Entity | null, options?: WeldOptions): WeldJoint
+  /** Holds `b` where it is now relative to `a`, with limited force and torque. */
   motor(a: Entity | null, b: Entity | null, options?: MotorOptions): MotorJoint
 }
 

@@ -4,6 +4,7 @@
  *   import * as iio from 'iioengine'
  *   const game = iio.start(canvas, { projection: iio.topDown() })
  */
+/** The engine's version. */
 export const version = '2.0.0-alpha.0'
 
 export { start, Game, type GameOptions, type ClickHandler, type ClickOptions, type Overlay } from './core/game.js'

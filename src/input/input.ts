@@ -51,11 +51,13 @@ const EXTRA_BUTTONS = [
   { name: 'pointer:middle', button: 1, bit: 4 },
 ] as const
 
+/** Where the pointer is, and whether its main button is down. Read it from `input.pointer`. */
 export interface Pointer {
   /** CSS pixels from the canvas's top-left corner. */
   x: number
+  /** See `x`. */
   y: number
-  /** The point on the ground under the pointer. */
+  /** The point on the ground (z = 0) under the pointer, in world units. Updated at the start of each update. */
   readonly world: Vec3
   /**
    * The main button of a primary pointer is down. Other buttons and further touches do not count.
@@ -64,6 +66,7 @@ export interface Pointer {
   down: boolean
 }
 
+/** Which change `Input.on` listens for: an input going down (`press`) or coming up (`release`). */
 export type InputEvent = 'press' | 'release'
 
 /**
@@ -74,6 +77,7 @@ export type InputEvent = 'press' | 'release'
  * open the browser's context menu.
  */
 export class Input {
+  /** The primary pointer: its position and whether its main button is down. */
   readonly pointer: Pointer = { x: 0, y: 0, world: new Vec3(), down: false }
   /** Called once, on the first key or pointer press. Browsers only allow audio after one. */
   onFirstGesture: (() => void) | null = null
@@ -96,6 +100,10 @@ export class Input {
   private readonly cleanup: (() => void)[] = []
   private gestured = false
 
+  /**
+   * Listens for input on `element`, which receives the keys (it must be focusable) and pointer events.
+   * `toWorld` turns a CSS pixel position into the ground point for `pointer.world`. `Game` makes one.
+   */
   constructor(
     private readonly element: HTMLElement,
     private readonly toWorld: (screen: XY, out: Vec3) => void,
@@ -150,6 +158,7 @@ export class Input {
     return this
   }
 
+  /** Whether the key, button or action (any of its inputs) is held now. */
   isDown(name: string): boolean {
     return this.matches(name, (k) => this.down.has(k) || this.padDown.has(k))
   }
@@ -219,6 +228,7 @@ export class Input {
     this.released.clear()
   }
 
+  /** Stops listening for input. `Game.destroy()` calls this. */
   destroy(): void {
     for (const fn of this.cleanup) fn()
     this.cleanup.length = 0

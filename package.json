@@ -26,8 +26,13 @@
       ]
     }
   },
+  "bin": {
+    "iioengine": "bin/iioengine.mjs"
+  },
   "files": [
-    "dist"
+    "dist",
+    "bin",
+    "GUIDE.md"
   ],
   "sideEffects": false,
   "engines": {

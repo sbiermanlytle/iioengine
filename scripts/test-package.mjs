@@ -1,7 +1,8 @@
 // Checks the published package the way a game installs it: builds, packs the tarball, installs it
 // into an empty project without box2d3-wasm, and checks that Box2D is neither installed nor
 // referenced by the core entry, and that `iioengine/box2d` explains how to install it. Then it
-// installs box2d3-wasm and checks that `box2d()` loads it.
+// installs box2d3-wasm and checks that `box2d()` loads it, that GUIDE.md ships and its code
+// typechecks against the package, and that `npx iioengine agents` works.
 //
 //   npm run test:package               build, pack, install, check
 //   npm run test:package -- --no-build reuse the current dist/
@@ -109,6 +110,45 @@ void main()
     typecheck = String(e.stdout || e.message)
   }
   check(typecheck === '', `a CommonJS game typechecks with the core from require and Box2D from import()${typecheck ? `\n${typecheck}` : ''}`)
+
+  // The guide for coding agents ships at the path `npx iioengine agents` points them to.
+  const guide = join(pkg, 'GUIDE.md')
+  check(existsSync(guide), 'GUIDE.md is in the package')
+  check(
+    readFileSync(guide, 'utf8') === readFileSync(join(root, 'GUIDE.md'), 'utf8'),
+    'the installed GUIDE.md matches the repository',
+  )
+
+  // Every TypeScript block in the guide compiles against the installed package, as in a game.
+  const lines = readFileSync(guide, 'utf8').split('\n')
+  const snippets = []
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i] !== '```ts') continue
+    const start = i + 1
+    while (i + 1 < lines.length && lines[i + 1] !== '```') i++
+    const name = `guide-line-${start + 1}.ts`
+    writeFileSync(join(app, name), `${lines.slice(start, i + 1).join('\n')}\nexport {}\n`)
+    snippets.push(name)
+  }
+  let guideErrors = ''
+  try {
+    execFileSync(
+      process.execPath,
+      [tsc, '--ignoreConfig', '--noEmit', '--strict', '--noUncheckedIndexedAccess', '--skipLibCheck', '--module', 'esnext', '--moduleResolution', 'bundler', '--target', 'es2022', '--lib', 'es2022,dom,dom.iterable', ...snippets],
+      { cwd: app, encoding: 'utf8' },
+    )
+  } catch (e) {
+    guideErrors = String(e.stdout || e.message)
+  }
+  check(snippets.length > 0 && guideErrors === '', `the guide's ${snippets.length} TypeScript blocks typecheck against the package${guideErrors ? `\n${guideErrors}` : ''}`)
+
+  // `npx iioengine agents` runs from the installed package and points at the installed guide.
+  const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+  const agentsOut = execFileSync(npx, ['--no-install', 'iioengine', 'agents'], { cwd: app, encoding: 'utf8' })
+  const agentsMd = existsSync(join(app, 'AGENTS.md')) ? readFileSync(join(app, 'AGENTS.md'), 'utf8') : ''
+  check(agentsOut.includes('AGENTS.md: created') && agentsMd.includes('node_modules/iioengine/GUIDE.md'), 'npx iioengine agents writes AGENTS.md pointing at the guide')
+  check(!agentsOut.includes('is not there yet'), 'npx iioengine agents finds the installed guide')
+  check(existsSync(join(app, '.claude', 'skills', 'iioengine', 'SKILL.md')), 'npx iioengine agents writes the skill')
 } finally {
   rmSync(work, { recursive: true, force: true })
 }
