@@ -54,10 +54,21 @@ try {
 import * as iio from 'iioengine'
 import { box2d } from 'iioengine/box2d'
 if (typeof iio.sideScroller !== 'function') throw new Error('core entry did not load')
-const game = { projection: iio.sideScroller() }
+// A game without a canvas: a scene, a projection and the hooks physics uses.
+const scene = new iio.Scene()
+const game = {
+  projection: iio.sideScroller({ gravity: 10 }),
+  scene,
+  onAfterUpdate: (fn) => scene.onAfterUpdate(fn),
+  onRemove: (fn) => scene.onRemove(fn),
+  onDestroy: () => () => {},
+}
 try {
-  await box2d(game)
-  console.log('RESOLVED')
+  const physics = await box2d(game)
+  const crate = scene.add({ pos: [0, 5], collider: { box: [1, 1] }, behaviors: [physics.body()] })
+  for (let i = 0; i < 30; i++) scene.step(1 / 60)
+  physics.destroy()
+  console.log(crate.pos.y < 5 ? 'RESOLVED' : 'body did not fall')
 } catch (e) {
   console.log(String(e && e.message))
 }
@@ -70,7 +81,7 @@ try {
   const peer = JSON.parse(readFileSync(join(root, 'node_modules', 'box2d3-wasm', 'package.json'), 'utf8')).version
   run(['install', '--no-audit', '--no-fund', `box2d3-wasm@${peer}`], app)
   const installed = box2dResult()
-  check(installed === 'RESOLVED', `box2d() loads box2d3-wasm once it is installed (got: ${installed})`)
+  check(installed === 'RESOLVED', `box2d() loads box2d3-wasm once it is installed, and a body falls (got: ${installed})`)
 
   // A CommonJS TypeScript game: requires the core, imports the ES-only Box2D entry, and passes it
   // the core's Game. Both entries must describe Game with the same declarations.

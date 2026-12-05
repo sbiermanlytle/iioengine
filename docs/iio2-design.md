@@ -22,8 +22,8 @@ playable scene.
 - 3D. The racer is a pseudo-3D road made of scaled 2D sprites, not a 3D scene.
 - An editor or level-design tool.
 - Compatibility with iio 1 code. iio 1 stays available at the `v1.4.0` tag and in `archived-v1/`.
-- Rigid-body physics. Box2D-style simulation can be a plugin later; the core has collision
-  detection with simple responses.
+- Rigid-body physics in the core. The core has collision detection with simple responses; Box2D
+  physics is the optional `iioengine/box2d` entry point (see Physics below).
 
 ## The shape of the API
 
@@ -439,7 +439,7 @@ src/
   index.ts         the `iio` export
   box2d/           the optional `iioengine/box2d` entry point (Box2D physics)
 demos/             one demo per view, plus ports of iio 1 demos
-tests/             Vitest unit tests (math, collision, projections, loop)
+tests/             Vitest unit tests (math, collision, projections, loop, Box2D in Node)
 docs/
 ```
 
@@ -452,6 +452,43 @@ iioengine` does not install it, and a game that wants physics runs `npm install 
 shares common code between the two entries in one chunk. The UMD build is the core only.
 `npm run test:package` packs the package, installs it into an empty project and checks all of this.
 The plan is in [box2d-plan.md](box2d-plan.md).
+
+```ts
+const physics = await box2d(game, { gravity, subSteps, threads, factory })
+game.add({ collider: { box: [1, 1] }, behaviors: [physics.body({ type: 'dynamic', density: 1 })] })
+physics.solids('solid')            // static chain ground from tagged tiles
+physics.bodyOf(entity)             // the body handle, or null
+physics.destroy()                  // also run by game.destroy()
+```
+
+- `src/box2d/index.ts` loads Box2D and creates the world; `physics.ts` holds bodies, stepping and
+  syncing; `shapes.ts` turns colliders into Box2D shapes; `solids.ts` outlines merged tiles.
+- **Bodies are behaviours.** `physics.body()` records the entity, turns off `integrate`, puts the
+  entity on the collision system's ignore list, and swaps a `box` collider for the same rectangle as
+  a `poly` (and an offset `circle` for an equal-radii `ellipse`), which turn with `rotation`, so
+  iio's hit tests match the body at any angle. The Box2D body is created once the entity is in the game's scene, since only then are its
+  parents, and so its world position, known. Removing the behaviour, removing the entity or
+  destroying physics undoes all of it.
+- **Collider to shape.** `box` → offset box polygon, `circle` → circle, convex `poly` (up to 8
+  points) → polygon, `line` → segment, `ellipse` → 8-point polygon of equal area. Replacing
+  `entity.collider` rebuilds the shape before the next step.
+- **Each fixed update**, from `game.onAfterUpdate`: bodies whose behaviour is gone are taken off;
+  each body takes in what game code changed (a moved `pos` or `rotation` teleports a moving body,
+  a changed `vel` or `spin` sets its velocity; kinematic bodies always take `vel` and `spin`;
+  static bodies follow their entity's world position); the world steps with the game's `dt` and
+  `subSteps`; then every moving body's world position and angle are read, and written back parents
+  first, each `pos` relative to its parent as just written. `rotation` continues past ±π instead
+  of jumping, so drawing interpolates smoothly.
+- **Collision rules ignore bodies.** `scene.collisions.ignore(entity)` returns a function that
+  undoes it, counting callers; every rule skips ignored entities on both sides. Physics warns once
+  if a rule names a body's tag.
+- **`solids(tag)`** finds the tagged entities, merges their box colliders on a grid of their edges
+  and traces the outline with the solid side on the left (anticlockwise, holes clockwise), which
+  is the side Box2D's one-sided chains collide on. Each loop is one chain, so there are no inner
+  corners to snag on. Other colliders become static shapes of their own.
+- **Memory.** Every Box2D value iio creates is deleted straight after use, or reused (one scratch
+  vector and rotation per world). A test creates and removes thousands of bodies and checks the
+  wasm heap does not grow.
 
 The npm package is `iioengine` (iio 1 is `iioengine@1`). iio 2 is published as `2.0.0-alpha.*` under the `next` tag until it is stable.
 
