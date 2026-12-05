@@ -98,8 +98,11 @@ game.input.on('release', 'pointer', () => {
 })
 
 game.input.map({ burst: ['space', 'pad:a'], debug: ['d'], clear: ['r', 'pad:start'] })
+// A burst drops up to 12 at once, still never more than MAX_SHAPES in all.
 game.input.on('press', 'burst', () => {
-  for (let i = 0; i < 12; i++) drop()
+  const room = MAX_SHAPES - shapes().length
+  for (let i = 0; i < Math.min(12, room); i++) drop()
+  if (room <= 0) status.textContent = 'The box is full: throw some shapes out, or press R'
 })
 game.input.on('press', 'debug', () => {
   physics.debugDraw = physics.debugDraw ? false : { contacts: true }
