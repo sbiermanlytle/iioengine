@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { box2d, CREATE_FAILED_MESSAGE, INSTALL_MESSAGE, type Box2DFactory, type Box2DWorld } from '../src/box2d'
-import { isometric, sideScroller, topDown, type Game, type Projection } from '../src'
+import { box2d, CREATE_FAILED_MESSAGE, INSTALL_MESSAGE, type Box2DFactory, type Box2DWorld, type PhysicsGame } from '../src/box2d'
+import { isometric, Scene, sideScroller, topDown, type Projection } from '../src'
 
-/** `box2d()` reads only the game's projection, so these tests run in Node without a canvas. */
-function gameWith(projection: Projection): Game {
-  return { projection } as unknown as Game
+/** A game without a canvas, so these tests run in Node: a scene, a projection and the hooks physics uses. */
+function gameWith(projection: Projection): PhysicsGame {
+  const scene = new Scene()
+  return {
+    projection,
+    scene,
+    onAfterUpdate: (fn) => scene.onAfterUpdate(fn),
+    onRemove: (fn) => scene.onRemove(fn),
+    onDestroy: () => () => {},
+  }
 }
 
 describe('box2d()', () => {

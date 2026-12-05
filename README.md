@@ -111,18 +111,57 @@ npm install iioengine@next box2d3-wasm
 ```
 
 ```ts
+import * as iio from 'iioengine'
 import { box2d } from 'iioengine/box2d'
 
+const game = iio.start('#game', { projection: iio.sideScroller({ unit: 32 }) })
 const physics = await box2d(game)  // gravity from a side-scroller's projection, none in other views
-// ...
-physics.destroy()                  // frees the Box2D world when the game ends
+
+// A falling crate: physics is a behaviour, and the body's shape is the entity's collider.
+const crate = game.add({
+  pos: [4, 10],
+  sprite: iio.rect(1, '#d08770'),
+  collider: { box: [1, 1] },
+  behaviors: [physics.body({ density: 1, friction: 0.5, restitution: 0.2 })],
+})
+
+// Solid tiles become static ground, merged into chains so bodies slide along them smoothly.
+game.add(iio.tilemap({ rows, tiles: { '#': { sprite, solid: true } }, yUp: true }))
+physics.solids('solid')
+
+physics.bodyOf(crate)!.applyImpulse([0, 5])
 ```
+
+- **Bodies.** `physics.body(options)` takes `type` (`dynamic`, the default, `kinematic` or `static`),
+  `density`, `friction`, `restitution`, `linearDamping`, `angularDamping`, `gravityScale`,
+  `fixedRotation`, `bullet`, `sensor` and `enabled`. Give each entity its own.
+- **Shapes from colliders.** `box`, `circle`, convex `poly` (Box2D allows up to 8 points; more throws),
+  `line` (a segment) and `ellipse` (an 8-point polygon of the same area, so approximate), each with
+  its `offset`. While an entity has a body its `box` collider is swapped for the same rectangle as a
+  `poly`, and an offset `circle` for an equal-radii `ellipse`, so clicking turns with the body as
+  Box2D does. Assigning a new `collider` rebuilds the shape at the next step.
+- **Syncing.** The world steps once per fixed update, after entity updates and before collision
+  rules. Dynamic and kinematic bodies write `pos` (relative to the parent, parents first), `rotation`,
+  `vel` and `spin` back to the entity; kinematic bodies move by `vel` and `spin`; static bodies follow
+  their entity when it moves. Setting `pos`, `rotation`, `vel` or `spin` from game code passes the
+  change on to the body. `rotation` turns the same way as Box2D's angle in every view. `z` is left
+  alone, so physics works on the ground plane of any view.
+- **The body handle.** `physics.bodyOf(entity)` has `velocity`, `angularVelocity`, `applyForce`,
+  `applyImpulse`, `applyTorque`, `setTransform`, `awake`, `enabled` and `type`.
+- **Separate from `game.collide`.** Collision rules skip entities with bodies (iio warns once if a rule
+  names one); their contacts come from Box2D.
+- **Freeing.** Removing an entity destroys its body, removing the behaviour takes the body off and
+  gives the entity its own collider back, and destroying the game frees the whole world
+  (`physics.destroy()` does that sooner). iio deletes every Box2D value it makes.
+- **Without a canvas.** `box2d()` needs only a game's `projection`, `scene`, `onAfterUpdate`,
+  `onRemove` and `onDestroy`, so a server can run physics on an `iio.Scene`.
 
 `box2d()` loads Box2D's `compat` build when called (about 240 KB gzipped: 212 KB of wasm and 27 KB
 of JavaScript). `box2d(game, { threads: true })` uses the faster `deluxe` build on cross-origin
-isolated pages, and `box2d(game, { factory })` takes a Box2D factory loaded some other way, such as
-from a CDN. Without `box2d3-wasm` installed, `box2d()` rejects with a message saying to install it.
-Bodies, contacts and joints are still being built; the plan is in
+isolated pages, `box2d(game, { subSteps })` sets Box2D's sub-steps per update (4 by default), and
+`box2d(game, { factory })` takes a Box2D factory loaded some other way, such as from a CDN. Without
+`box2d3-wasm` installed, `box2d()` rejects with a message saying to install it. Contacts, joints,
+dragging, queries and debug drawing are still being built; the plan is in
 [docs/box2d-plan.md](docs/box2d-plan.md).
 
 ## Status
