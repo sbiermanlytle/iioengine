@@ -1,0 +1,11 @@
+{
+  // Declarations for `require('iioengine')`. They are the same files as dist/*.d.ts, emitted
+  // under dist/cjs-types/, where a package.json with "type": "commonjs" makes TypeScript read them
+  // as CommonJS to match dist/iio.umd.cjs. Only the core entry: `iioengine/box2d` is ES only.
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "dist/cjs-types"
+  },
+  "include": [],
+  "files": ["src/index.ts"]
+}

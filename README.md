@@ -138,14 +138,45 @@ parallax layers for side-scrollers.
 
 ## Developing
 
+Node 22.12 or later (22, 24 or 26+, the versions Vitest 5 supports).
+
 ```bash
 npm install
-npm run dev        # demos at http://localhost:5173/demos/
-npm test
-npm run typecheck
-npm run build
-npm run test:package   # packs and installs the package in an empty project
+npm run dev         # demos at http://localhost:5173/demos/
+npm run typecheck   # tsc over src, tests and demos
+npm run build       # dist/: ES build, UMD build and type declarations
 ```
+
+## Running the tests
+
+| Command | What it does |
+|---|---|
+| `npm test` | Runs every test in `tests/` once with Vitest. |
+| `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
+| `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
+| `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks both entries load, and that Box2D stays optional. |
+| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
+
+The tests run in Node; no browser is needed. Tests that touch the DOM (canvas, input, clicks)
+start with `// @vitest-environment happy-dom`, which runs them under
+[happy-dom](https://github.com/capricorn86/happy-dom); since happy-dom does not draw, they give
+the canvas a stand-in 2D context. The Box2D tests
+(`tests/box2d.test.ts`) run real physics with `box2d3-wasm`, which `npm install` adds as a dev
+dependency.
+
+Run one file, or the tests whose name matches a pattern:
+
+```bash
+npx vitest run tests/scene.test.ts
+npx vitest run tests/scene.test.ts -t "timers"
+```
+
+`npm run coverage` prints a summary (statements, branches, functions, lines) and writes an HTML
+and `lcov` report to `coverage/` (not committed): open `coverage/lcov-report/index.html` to see
+each file with its uncovered lines highlighted. For a per-file table in the terminal, run
+`npx vitest run --coverage --coverage.reporter=text`.
+
+`test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
 ## License
 
