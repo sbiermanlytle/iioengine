@@ -74,7 +74,8 @@ function drop(): void {
   })
 }
 
-const shapes = () => game.scene.entities.filter((e) => e.tags.has('shape'))
+// Removed entities stay in the scene's list until its next update, so leave them out of the count.
+const shapes = () => game.scene.entities.filter((e) => e.tags.has('shape') && !e.removed)
 
 // Rain until the box holds MAX_SHAPES; shapes thrown out of the box are removed, so it refills.
 game.every(0.25, () => {

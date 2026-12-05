@@ -79,7 +79,7 @@ let left = 0
 
 /** Racks ten coloured balls in a triangle pointing at the white ball. */
 function rack(): void {
-  for (const e of game.scene.entities.filter((e) => e.tags.has('object'))) e.remove()
+  for (const e of game.scene.entities.filter((e) => e.tags.has('object') && !e.removed)) e.remove()
   let i = 0
   const gap = BALL * 2 + 0.02
   for (let row = 0; row < 4; row++) {
