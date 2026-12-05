@@ -248,6 +248,10 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 
 `test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
+On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `coverage`, the build,
+`test:package` and `lint:package` on Node 22 and 24 for every pull request and push to `main`;
+pull requests need it green to merge.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). iio 1 in `archived-v1/` keeps its BSD 2-Clause license.
