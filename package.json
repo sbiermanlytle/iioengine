@@ -1,6 +1,6 @@
 {
   "name": "iioengine",
-  "version": "2.0.0-alpha.0",
+  "version": "2.0.0",
   "description": "A 2D game engine for top-down, side-scrolling, isometric and racing views.",
   "license": "MIT",
   "author": "Sebastian Bierman-Lytle",
@@ -31,6 +31,7 @@
   },
   "files": [
     "dist",
+    "CHANGELOG.md",
     "bin",
     "GUIDE.md"
   ],

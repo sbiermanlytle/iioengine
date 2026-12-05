@@ -271,28 +271,49 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 `test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
 On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `coverage`, the build,
-`test:package` and `lint:package` on Node 22 and 24 for every pull request and push to `main`;
-pull requests need it green to merge.
+`test:package`, `lint:package` and a dry run of the npm publish on Node 22 and 24 for every pull
+request and push to `main`; pull requests need it green to merge.
 
 ## Releasing
 
 Each version is an annotated `vX.Y.Z` tag on `main` and a GitHub Release from that tag; publishing
-the release is what publishes to npm.
+the release is what publishes to npm, from GitHub Actions, never from a laptop.
 
-> The release workflow, `.github/workflows/release.yml`, is not in the repository yet; it comes
-> with the 2.0.0 version bump. Until then, publishing a GitHub Release publishes nothing.
-
-1. Open a pull request that sets the version in `package.json`, `package-lock.json` and
-   `iio.version`, and moves the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under the new
-   version. Merge it once CI is green.
-2. Tag the merged commit and push the tag:
-   `git tag -a v2.0.0 -m "iio Engine 2.0.0" && git push origin v2.0.0`.
+1. Open a pull request that sets the version and dates the changelog:
+   `npm version 2.1.0 --no-git-tag-version` (updates `package.json` and `package-lock.json`), the
+   same version in `iio.version` in `src/index.ts`, and the `Unreleased` entries in
+   [CHANGELOG.md](CHANGELOG.md) moved under `## [2.1.0] - YYYY-MM-DD`, with its compare link.
+   Merge it once CI is green.
+2. Tag the merged commit on `main` and push the tag:
+   `git tag -a v2.1.0 -m "iio Engine 2.1.0" && git push origin v2.1.0`.
 3. Create the GitHub Release from the tag, with the changelog entry as its notes:
-   `gh release create v2.0.0 --title "iio Engine 2.0.0" --notes-file notes.md`.
-4. The release workflow (`.github/workflows/release.yml`) checks the tag matches `package.json`,
-   runs the same checks as CI, and runs `npm publish --provenance` through npm's trusted publishing
-   (no npm token in the repository).
-   Prereleases such as `2.1.0-rc.1` go out under the `next` tag; other versions become `latest`.
+   `gh release create v2.1.0 --title "iio Engine 2.1.0" --notes-file notes.md`.
+4. Publishing the release starts the [release workflow](.github/workflows/release.yml). Its first
+   job checks out `refs/tags/vX.Y.Z`, checks that the tag is `v` + the version in `package.json`,
+   still points at the commit the run started for (the one the provenance names) and is on `main`, runs the same checks as CI and packs the tarball. Its second job, the only one
+   that can request an OIDC token, installs nothing, checks out the commit the first job packed,
+   checks the tag still points at it, and publishes that tarball with
+   [`scripts/release.mjs`](scripts/release.mjs) (`npm publish --provenance --access public`)
+   through npm's trusted publishing: no npm token in the repository, and the npm page links the
+   package to the commit and workflow run that built it.
+
+Versions with a prerelease part, such as `2.1.0-rc.1`, go out under the `next` dist-tag
+(`npm install iioengine@next`); other versions become `latest`.
+
+The publish command is tested before a release: CI runs it with `--dry-run` on every pull request,
+and the release workflow can be run by hand (Actions → Release → Run workflow, "dry-run" ticked) to
+run every step of a release, npm login included, without publishing; if its log warns "This
+command requires you to be logged in", trusted publishing is not set up yet. If a release's workflow
+fails, fix the cause and re-run it; run by hand on the tag with "dry-run" unticked, it publishes that
+tag.
+
+**One-time setup on npmjs.com.** In the `iioengine` package's Settings → Trusted publishing, add a
+GitHub Actions publisher: user `sbiermanlytle`, repository `iioengine`, workflow `release.yml`, no
+environment. Then, under Publishing access, choose "Require two-factor authentication and disallow
+tokens"; trusted publishing still works. Trusted publishing needs npm 11.5.1 or later, which the
+workflow checks for. As a fallback only, a granular npm access token with publish rights for
+`iioengine` in the `NPM_TOKEN` repository secret is used when trusted publishing is not set up
+(and not at all once tokens are disallowed).
 
 ## License
 

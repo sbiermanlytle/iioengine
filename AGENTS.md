@@ -19,7 +19,7 @@ physics is the second entry point, `iioengine/box2d`. The design record is
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`index.html` + `main.ts`), listed in `demos/index.html` |
 | `docs/` | The design doc, plans, and the rules in `docs/architecture/` |
-| `scripts/` | `test-package.mjs` and `lint-package.mjs` |
+| `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
 | `archived-v1/` | iio 1, kept as it was. Never edit it |
 
 ## Commands
@@ -80,13 +80,15 @@ Read [`docs/architecture.md`](docs/architecture.md), then the files for what you
 ## Pull requests and releases
 
 - `main` takes pull requests only. CI (`.github/workflows/ci.yml`) runs typecheck, coverage, build,
-  `test:package` and `lint:package` on Node 22 and 24; `Test (Node 22)` and `Test (Node 24)` are
-  required checks, and a PR needs one approving review.
+  `test:package`, `lint:package` and a publish dry run on Node 22 and 24, through the shared
+  `.github/actions/check`; `Test (Node 22)` and `Test (Node 24)` are required checks, and a PR
+  needs one approving review.
 - One topic per PR. Say what changed and why, and list the checks you ran with their results.
 - A change people will notice goes in `CHANGELOG.md` under `## [Unreleased]`.
 - Releases: a PR bumps the version (`package.json`, `package-lock.json`, `version` in
   `src/index.ts`) and dates the changelog entry; then an annotated tag `vX.Y.Z` on `main` and a
-  GitHub Release from it, which publishes to npm. Agents don't tag, release or publish unless asked.
+  GitHub Release from it, whose workflow (`.github/workflows/release.yml`) publishes to npm.
+  Agents don't tag, release or publish unless asked.
 
 ## Skill
 

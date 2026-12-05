@@ -6,8 +6,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ## [Unreleased]
 
-The first release of iio 2, to be published as `2.0.0`: a rewrite of iio Engine in TypeScript. It
-is not compatible with iio 1, which stays in `archived-v1/` and on npm as `iioengine@1`.
+## [2.0.0] - 2026-12-05
+
+The first release of iio 2: a rewrite of iio Engine in TypeScript. It is not compatible with iio 1,
+which stays in `archived-v1/` and on npm as `iioengine@1`.
 
 ### Added
 
@@ -40,9 +42,12 @@ is not compatible with iio 1, which stays in `archived-v1/` and on npm as `iioen
   shapes come from colliders, synced with entities in every view; contacts and sensors by tag,
   joints, dragging, raycasts and area queries, and debug drawing. Games that don't import it don't
   install or bundle Box2D.
-- **Packaging:** an ES module and a UMD build with type declarations, no runtime dependencies,
-  and `engines.node` set to Node 22.12 or later on 22, Node 24, or Node 26 and
-  later (`^22.12.0 || ^24.0.0 || >=26.0.0`).
+- **Packaging:** an ES module and a UMD build with type declarations, this changelog, no runtime
+  dependencies, provenance on npm, and `engines.node` set to Node 22.12 or later on 22, Node 24,
+  or Node 26 and later (`^22.12.0 || ^24.0.0 || >=26.0.0`).
+- **A guide for coding agents** building games with iio, `GUIDE.md`, shipped in the package, and
+  `npx iioengine agents`, which points a game project's `AGENTS.md`, `CLAUDE.md` and a Claude Code
+  skill at it.
 - **Demos** for every view, Box2D rain-and-throw and billiards, and iio 1's demos rebuilt.
 
 ### Changed
@@ -55,4 +60,5 @@ is not compatible with iio 1, which stays in `archived-v1/` and on npm as `iioen
 
 iio 1, published on npm as `iioengine` 1.0.0 to 1.0.2. Its code is in `archived-v1/`.
 
-[Unreleased]: https://github.com/sbiermanlytle/iioengine/commits/main
+[Unreleased]: https://github.com/sbiermanlytle/iioengine/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/sbiermanlytle/iioengine/releases/tag/v2.0.0
