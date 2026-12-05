@@ -58,6 +58,8 @@ interface Pass {
  */
 export class CollisionSystem {
   private readonly rules = new Set<Rule>()
+  /** Entities every rule skips, with how many callers asked for each. */
+  private readonly ignored = new Map<Entity, number>()
   private readonly hash: SpatialHash<Entity>
   private readonly scratch = new Vec3()
 
@@ -70,6 +72,35 @@ export class CollisionSystem {
     const rule: Rule = { a, b, fn, response: options.response ?? 'none', ground: groundOf(options.ground) }
     this.rules.add(rule)
     return () => this.rules.delete(rule)
+  }
+
+  /**
+   * Makes every rule skip `entity`, on either side, until the returned function is called. Calls
+   * count: an entity two callers ignore stays ignored until both have called theirs. Calling a
+   * returned function again does nothing. Ignored entities keep their contacts cleared each update
+   * and their colliders for clicking.
+   */
+  ignore(entity: Entity): () => void {
+    this.ignored.set(entity, (this.ignored.get(entity) ?? 0) + 1)
+    let done = false
+    return () => {
+      if (done) return
+      done = true
+      const n = this.ignored.get(entity)! - 1
+      if (n > 0) this.ignored.set(entity, n)
+      else this.ignored.delete(entity)
+    }
+  }
+
+  /** Whether `ignore()` has taken `entity` out of every rule. */
+  isIgnored(entity: Entity): boolean {
+    return this.ignored.has(entity)
+  }
+
+  /** Whether some rule names one of the entity's tags, on either side, ignored or not. */
+  matches(entity: Entity): boolean {
+    for (const rule of this.rules) if (entity.has(rule.a) || entity.has(rule.b)) return true
+    return false
   }
 
   run(entities: readonly Entity[]): void {
@@ -142,7 +173,7 @@ export class CollisionSystem {
   }
 
   private active(e: Entity): boolean {
-    return !e.removed && e.collider !== null
+    return !e.removed && e.collider !== null && !this.ignored.has(e)
   }
 
   /** Moves `e` out by the push and removes the part of its velocity that points into the contact. */
