@@ -56,9 +56,11 @@ which stays in `archived-v1/` and on npm as `iioengine@1`.
   units and projections instead of canvas pixels, entities with behaviours instead of shape
   objects, and Box2D v3 (`box2d3-wasm`) instead of Box2DWeb.
 
-## 1.0.2 and earlier
+## 1.4.1 and earlier
 
-iio 1, published on npm as `iioengine` 1.0.0 to 1.0.2. Its code is in `archived-v1/`.
+iio 1, on npm as `iioengine` 1.2.2 to 1.4.1 under the `iio1` dist-tag (`npm install iioengine@1`
+installs 1.4.1), with git tags `v1.2.2` to `v1.4.1`. Its code is in `archived-v1/`. Versions 1.0.0 to
+1.0.2 on npm are an unrelated 2025 experiment, deprecated.
 
 [Unreleased]: https://github.com/sbiermanlytle/iioengine/compare/v2.0.0...HEAD
 [2.0.0]: https://github.com/sbiermanlytle/iioengine/releases/tag/v2.0.0
