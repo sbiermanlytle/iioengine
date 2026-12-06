@@ -315,4 +315,4 @@ workflow checks for. As a fallback only, a granular npm access token with publis
 
 ## License
 
-MIT. See [LICENSE](LICENSE). iio 1 in `archived-v1/` keeps its BSD 2-Clause license.
+MIT. See [LICENSE](LICENSE).
