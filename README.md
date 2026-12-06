@@ -8,7 +8,8 @@
 [![license](https://img.shields.io/npm/l/iioengine)](LICENSE)
 
 A 2D game engine for browser games. Includes a lightweight physics engine and optional Box2D
-integration. Free and open source under the MIT license.
+integration. Supports 5 camera perspectives: top-down, three-quarter, isometric, side-scrolling and
+a pseudo-3D racer. Free and open source under the MIT license.
 
 ![The same engine in five views: a map seen top-down, then switched to isometric; a three-quarter garden with a player walking behind a tree; a side-scrolling platformer; and a pseudo-3D racer](https://raw.githubusercontent.com/sbiermanlytle/iioengine/main/.github/assets/views.gif)
 
