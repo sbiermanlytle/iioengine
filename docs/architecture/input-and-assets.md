@@ -61,7 +61,10 @@ never assumes an image has loaded; demos `await` their assets before adding enti
 
 ## No media in git
 
-Don't commit images, audio or fonts. Demo and README media is hosted (on `cdn.iioinc.com`) and
-loaded by URL; demos may reuse files already in `archived-v1/`, as Scroll Shooter does, and can
+Don't commit images, audio or fonts. Demo media is hosted (on `cdn.iioinc.com`) and loaded by
+URL. The exception is the README's own image, `.github/assets/views.gif`: it lives in the repository
+so the README doesn't depend on a private CDN, is linked by its `raw.githubusercontent.com` URL so
+it shows on npm too, and is kept out of the npm package by `files`. Keep anything added there small.
+Demos may reuse files already in `archived-v1/`, as Scroll Shooter does, and can
 draw what they need with shapes or a canvas they paint (`demos/drawing/main.ts`). Only use media
 the project may publish: #56 removed iio 1's Mario demo for using another company's sprites.

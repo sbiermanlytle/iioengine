@@ -11,9 +11,7 @@ A 2D game engine for the browser that draws the same game from five views: top-d
 three-quarter, isometric, side-scrolling and a pseudo-3D racer. Written in TypeScript, with no
 runtime dependencies and optional Box2D physics.
 
-<!-- TODO(release): a short GIF of the five views (explore, garden, platformer, racer), hosted on
-     cdn.iioinc.com (never committed to git), goes here:
-     ![The same engine in five views](https://cdn.iioinc.com/iioengine/views.gif) -->
+![The same engine in five views: a map seen top-down, then switched to isometric; a three-quarter garden with a player walking behind a tree; a side-scrolling platformer; and a pseudo-3D racer](https://raw.githubusercontent.com/sbiermanlytle/iioengine/main/.github/assets/views.gif)
 
 ```bash
 npm install iioengine
@@ -237,7 +235,8 @@ npm run build       # dist/: ES build, UMD build and type declarations
 Issues and pull requests are welcome. A change comes with tests for what it does (see
 [Running the tests](#running-the-tests)), keeps the README, [the design doc](docs/iio2-design.md)
 and the demos true to the code, and adds no runtime dependencies. Images, audio and other media
-are hosted on `cdn.iioinc.com`, not committed. Pull requests go to `main` and need CI to pass.
+are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's own image in
+`.github/assets/`. Pull requests go to `main` and need CI to pass.
 
 ## Running the tests
 
