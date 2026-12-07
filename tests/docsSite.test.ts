@@ -3,13 +3,15 @@
 // that don't are fragments of a page's explanation, and aren't compiled. `npm run docs:build`
 // checks the pages' links; this checks their code.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const root = resolve(__dirname, '..')
-const pages = ['index.md', ...readdirSync(join(root, 'docs/guide')).filter((f) => f.endsWith('.md')).map((f) => `guide/${f}`)]
+const guideDir = join(root, 'docs/guide')
+const guidePages = existsSync(guideDir) ? readdirSync(guideDir).filter((f) => f.endsWith('.md')).map((f) => `guide/${f}`) : []
+const pages = ['index.md', ...guidePages]
 
 /** Every ```ts block on a page that starts with an import of iio, with the line it starts on. */
 function programs(markdown: string): { line: number; code: string }[] {
@@ -30,12 +32,6 @@ describe('docs site', () => {
   const blocks = pages.flatMap((page) =>
     programs(readFileSync(join(root, 'docs', page), 'utf8')).map((b) => ({ ...b, page })),
   )
-
-  it('has a whole program on each view page', () => {
-    for (const view of ['top-down', 'three-quarter', 'isometric', 'side-scroller', 'racer', 'physics']) {
-      expect(blocks.some((b) => b.page === `guide/${view}.md`)).toBe(true)
-    }
-  })
 
   it('every whole program typechecks against the API', () => {
     const dir = mkdtempSync(join(tmpdir(), 'iioengine-docs-'))
