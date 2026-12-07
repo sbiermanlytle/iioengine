@@ -46,12 +46,26 @@ export function externalizeScripts(html: string, base: string): { html: string; 
   return { html: out, files }
 }
 
-/** The inline scripts and inline event handlers (`onclick="..."`) left in `html`, for the check. */
+/** A start tag, with its attributes; attribute values may be quoted, unquoted or left out. */
+const START_TAG = /<[a-zA-Z][^\s/>]*((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?|\s*\/)*)\s*>/g
+
+/** One attribute of a start tag: its name and its value, without quotes. */
+const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
+
+/**
+ * The inline code left in `html` that a CSP without 'unsafe-inline' blocks, for the check: inline
+ * scripts, event handler attributes (`onclick="..."`, `onclick=go()`) and `javascript:` URLs.
+ */
 export function inlineCode(html: string): string[] {
   const found: string[] = []
   for (const [element, attributes = '', content = ''] of html.matchAll(SCRIPT)) {
     if (runsInline(attributes, content)) found.push(element.slice(0, 80))
   }
-  for (const [handler] of html.matchAll(/<[a-z][^>]*?\son[a-z]+\s*=\s*["'][^"']*/gi)) found.push(handler.slice(0, 80))
+  for (const [tag, attributes = ''] of html.matchAll(START_TAG)) {
+    for (const [, name = '', ...values] of attributes.matchAll(ATTRIBUTE)) {
+      const value = values.find((v) => v !== undefined) ?? ''
+      if (/^on/i.test(name) || /^\s*javascript:/i.test(value)) found.push(tag.slice(0, 80))
+    }
+  }
   return found
 }

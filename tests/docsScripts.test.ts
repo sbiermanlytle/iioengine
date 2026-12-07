@@ -38,7 +38,20 @@ describe('docs scripts', () => {
   it('finds inline scripts and event handlers a page has left', () => {
     expect(inlineCode(PAGE)).toHaveLength(2)
     expect(inlineCode('<button onclick="go()">Go</button>')).toHaveLength(1)
+    expect(inlineCode("<button onclick='go()'>Go</button>")).toHaveLength(1)
+    expect(inlineCode('<button onclick=go()>Go</button>')).toHaveLength(1)
+    expect(inlineCode('<img src=x.png ONERROR=go()>')).toHaveLength(1)
+    expect(inlineCode('<a title="a > b" href=/x onmouseover=go()>x</a>')).toHaveLength(1)
+    expect(inlineCode('<a href="javascript:go()">x</a>')).toHaveLength(1)
+    expect(inlineCode('<a href=JavaScript:go()>x</a>')).toHaveLength(1)
     expect(inlineCode('<script type="module">import "/a.js"</script>')).toHaveLength(1)
+  })
+
+  it('does not mistake text or attribute values for handlers', () => {
+    expect(inlineCode('<p>Set onclick=go() on the button.</p>')).toEqual([])
+    expect(inlineCode('<code>&lt;button onclick="go()"&gt;</code>')).toEqual([])
+    expect(inlineCode('<a title="say onclick=go()" href="/one">x</a>')).toEqual([])
+    expect(inlineCode('<div data-online="yes" class="online"></div>')).toEqual([])
   })
 
   it('refuses an inline import map, which cannot load from a file', () => {
