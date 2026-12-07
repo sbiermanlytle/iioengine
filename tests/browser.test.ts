@@ -70,6 +70,18 @@ describe('Game', () => {
     expect(canvas.isConnected).toBe(true)
   })
 
+  it('says whether it has been destroyed', () => {
+    stubCanvasContext()
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const game = new Game(el, { projection: topDown(), paused: true })
+    expect(game.destroyed).toBe(false)
+    game.destroy()
+    expect(game.destroyed).toBe(true)
+    game.resume()
+    expect(game.paused).toBe(true)
+  })
+
   it('tells resize listeners the new size when the canvas changes size', () => {
     stubCanvasContext()
     let observed: (() => void) | null = null

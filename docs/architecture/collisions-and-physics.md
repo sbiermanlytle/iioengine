@@ -52,6 +52,10 @@ loops over cells, tiles or Bézier pieces has a cap like this, and divisors are 
   this (#65).
 - Without Box2D installed, importing `iioengine/box2d` succeeds and `box2d()` rejects with
   `INSTALL_MESSAGE`.
+- `box2d()` awaits the import and the factory, and the game can be destroyed meanwhile (a page
+  unmounting it). After each await it checks, and creates no world for a destroyed game: one made
+  then would never be freed, since the game's `onDestroy` listeners have already run. It rejects
+  with `GAME_DESTROYED_MESSAGE` instead.
 - Physics plugs into the core through public hooks (`onAfterUpdate`, `onRemove`, `onDestroy`,
   `integrate`, `scene.collisions.ignore`), never through changes to core code for Box2D's sake.
 

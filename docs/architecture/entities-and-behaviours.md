@@ -34,7 +34,7 @@ behaviour, so it has `stop()` for a restarted race (#55).
 
 `update(entity, dt)` gets the fixed step in seconds. Speeds are world units per second, spins
 radians per second, so motion is the same at any frame rate. Never count frames (iio 1 did; the
-demos that port it convert, as `demos/scrollshooter/main.ts` says).
+demos that port it convert, as `demos/scrollshooter/demo.ts` says).
 
 ```ts
 // Don't
@@ -67,7 +67,7 @@ box). A behaviour returning `'done'` detaches only itself.
 ```ts
 // Don't
 const count = game.scene.entities.filter((e) => e.has('shape')).length
-// Do (demos/box2d/main.ts)
+// Do (demos/box2d/demo.ts)
 const shapes = () => game.scene.entities.filter((e) => e.tags.has('shape') && !e.removed)
 ```
 

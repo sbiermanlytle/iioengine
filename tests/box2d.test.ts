@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { box2d, CREATE_FAILED_MESSAGE, INSTALL_MESSAGE, type Box2DFactory, type Box2DWorld, type PhysicsGame } from '../src/box2d'
+import { describe, expect, it, vi } from 'vitest'
+import type { Box2DModule } from 'box2d3-wasm'
+import { box2d, CREATE_FAILED_MESSAGE, GAME_DESTROYED_MESSAGE, INSTALL_MESSAGE, type Box2DFactory, type Box2DWorld, type PhysicsGame } from '../src/box2d'
 import { isometric, Scene, sideScroller, topDown, type Projection } from '../src'
 
 /** A game without a canvas, so these tests run in Node: a scene, a projection and the hooks physics uses. */
@@ -11,6 +12,31 @@ function gameWith(projection: Projection): PhysicsGame {
     onAfterUpdate: (fn) => scene.onAfterUpdate(fn),
     onRemove: (fn) => scene.onRemove(fn),
     onDestroy: () => () => {},
+  }
+}
+
+/** A canvas-free game that can be destroyed, running its `onDestroy` listeners as `Game` does. */
+function destroyableGame(): PhysicsGame & { destroy(): void; readonly listeners: Set<() => void> } {
+  const scene = new Scene()
+  const listeners = new Set<() => void>()
+  let destroyed = false
+  return {
+    projection: topDown(),
+    scene,
+    listeners,
+    get destroyed() {
+      return destroyed
+    },
+    onAfterUpdate: (fn) => scene.onAfterUpdate(fn),
+    onRemove: (fn) => scene.onRemove(fn),
+    onDestroy: (fn) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+    destroy() {
+      destroyed = true
+      for (const fn of [...listeners]) fn()
+    },
   }
 }
 
@@ -98,6 +124,55 @@ describe('box2d()', () => {
     const physics = await box2d(gameWith(topDown()), { threads: true })
     expect(physics.module.b2World_IsValid(physics.worldId)).toBe(true)
     physics.destroy()
+  })
+
+  it('creates no world when the game is destroyed while the factory is pending', async () => {
+    const { default: real } = await import('box2d3-wasm/compat')
+    const module = await real()
+    const create = vi.spyOn(module, 'b2CreateWorld')
+    let resolve: (m: Box2DModule) => void = () => {}
+    const factory: Box2DFactory = () => new Promise((r) => (resolve = r))
+    const game = destroyableGame()
+
+    const loading = box2d(game, { factory })
+    game.destroy()
+    resolve(module)
+    await expect(loading).rejects.toThrow(GAME_DESTROYED_MESSAGE)
+    expect(create).not.toHaveBeenCalled()
+    // Nothing is left listening to the game, and the module still has every world slot free.
+    expect(game.listeners.size).toBe(0)
+    const world = await box2d(gameWith(topDown()), { factory: async () => module })
+    expect(module.b2World_IsValid(world.worldId)).toBe(true)
+    world.destroy()
+  })
+
+  it('creates no world when the game is destroyed while Box2D is imported', async () => {
+    const game = destroyableGame()
+    const loading = box2d(game)
+    game.destroy()
+    await expect(loading).rejects.toThrow(GAME_DESTROYED_MESSAGE)
+    expect(game.listeners.size).toBe(0)
+  })
+
+  it('loads nothing for a game that is already destroyed', async () => {
+    const game = destroyableGame()
+    game.destroy()
+    let calls = 0
+    const factory: Box2DFactory = async () => {
+      calls++
+      throw new Error('should not load')
+    }
+    await expect(box2d(game, { factory })).rejects.toThrow(GAME_DESTROYED_MESSAGE)
+    expect(calls).toBe(0)
+  })
+
+  it('stops listening to the game once the world is made', async () => {
+    const game = destroyableGame()
+    const physics = await box2d(game)
+    // Only the world's own listener, which frees it with the game.
+    expect(game.listeners.size).toBe(1)
+    game.destroy()
+    expect(physics.destroyed).toBe(true)
   })
 
   it('names the package to install in its error', () => {

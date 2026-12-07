@@ -763,7 +763,7 @@ export function mountGame(el: HTMLElement): () => void {
   `GameOptions`, `ShapeStyle`, `BodyOptions`, ...) list every option with its units and default.
   Read these rather than guessing an option name.
 - **The README**: `node_modules/iioengine/README.md`, an overview of every feature.
-- **The demos** (not in the package; one `main.ts` each):
+- **The demos** (not in the package; one `demo.ts` each):
   <https://github.com/sbiermanlytle/iioengine/tree/main/demos>. `explore` (top-down and isometric),
   `garden` (three-quarter), `platformer`, `racer`, `minesweeper`, `tictactoe`, `snake`, `life`,
   `scrollshooter`, `box2d` and `billiards` (physics), `shapes`, `drawing`, `motion`.

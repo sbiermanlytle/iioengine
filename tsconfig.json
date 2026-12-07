@@ -10,7 +10,12 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    // Demos import the package by name, as a game would; these point the names at the working tree.
+    "paths": {
+      "iioengine": ["./src/index.ts"],
+      "iioengine/box2d": ["./src/box2d/index.ts"]
+    }
   },
   "include": ["src", "tests", "demos", "vite.config.ts", "vite.umd.config.ts"]
 }

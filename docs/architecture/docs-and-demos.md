@@ -53,11 +53,38 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
 
 ## One folder per demo
 
-Each demo is `demos/<name>/index.html` plus `demos/<name>/main.ts`, importing the engine from
-`../../src` so `npm run dev` serves the working tree. A new demo gets a line in `demos/index.html`
-(what it shows, in one sentence) and, if it shows a feature, a mention in the README. Demos are type
-checked (`npm run typecheck` includes `demos/`), so a demo broken by an API change fails the
-build.
+Each demo is a folder in `demos/`:
+
+- `demo.ts` exports `start(el, options)`, which mounts the demo in any element and returns a handle
+  at once: the `game`, a `ready` promise, and `destroy()`, safe at any point in startup. The
+  options are `preview`, `onStatus` and `describedBy`. iioengine.com copies these files from each
+  release tag, so `demo.ts` stands alone: it imports only `'iioengine'` and `'iioengine/box2d'`
+  (which `vite.config.ts` and `tsconfig.json` point at `src/`, so `npm run dev` serves the working
+  tree) and declares its own option types.
+- `index.html` and `main.ts` are the page, and `main.ts` only calls `mount(start)` from
+  `demos/page.ts`.
+
+A new demo gets an entry in `demos/catalog.json` (folder, the site's slug, name, the canvas's
+`label`, a one-sentence summary, its controls, and whether it needs Box2D), which
+`demos/index.html` and iioengine.com both read, and, if it shows a feature, a mention in the
+README. `tests/demos.test.ts` keeps the catalog and the folders in step. Demos are type checked
+(`npm run typecheck` includes `demos/`), so a demo broken by an API change fails the build.
+
+## Demos start, preview and stop cleanly
+
+A demo is mounted and unmounted by pages it does not control, so:
+
+- `start()` does its asynchronous work (`box2d()`, `assets.load`) after returning the handle, and
+  checks `game.destroyed` after each `await`, building nothing more once the game is gone. A
+  rejection because the game was destroyed (`box2d()`'s `GAME_DESTROYED_MESSAGE`) resolves `ready`
+  quietly; only a real failure rejects it. `ready` races the load against the game's `onDestroy`,
+  so it settles on `destroy()` even if a fetch never answers.
+- With `preview: true` the canvas takes no focus and is out of the tab order, no help text is
+  drawn, and the demo plays itself (a pilot, random moves) or idles in a way that reads at 200
+  pixels across, zooming out if it has to. `?preview` on a demo page's URL shows it.
+- `tests/demos.test.ts` starts and destroys every demo under happy-dom, with `preview` on and off
+  and before it has finished starting; `tests/demosStalled.test.ts` destroys each while its loading
+  never finishes.
 
 ## Demos are accessible
 
@@ -65,11 +92,8 @@ Every demo follows `demos/snake/` (from the #46 review):
 
 - `iio.start(..., { label: '<Name> demo' })` gives the canvas its accessible name (`Game` adds
   `role="application"` and `tabindex` when the page has not);
-- a visually hidden `<p id="controls">` in `index.html` describes the controls, and `main.ts` sets
-  `game.canvas.setAttribute('aria-describedby', 'controls')`;
-- a visually hidden `<p id="status" aria-live="polite">` that `main.ts` writes game events to
-  (score, game over), since the canvas is only pixels;
+- a visually hidden `<p id="controls">` in `index.html` describes the controls, and `demo.ts` sets
+  the canvas's `aria-describedby` to the `describedBy` id `main.ts` passes;
+- a visually hidden `<p id="status" aria-live="polite">` that `main.ts` writes the demo's
+  `onStatus` events to (score, game over), since the canvas is only pixels;
 - help text drawn on the canvas fits a phone-width screen (#70).
-
-Known gap: `colorgrid`, `drawing`, `motion`, `shapes` and `snow` have the `controls` paragraph but
-do not set `aria-describedby`.

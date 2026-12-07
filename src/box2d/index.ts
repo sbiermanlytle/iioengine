@@ -190,12 +190,23 @@ export const CREATE_FAILED_MESSAGE =
   'Box2D could not create a physics world. It allows only so many worlds at once: destroy ones you ' +
   'no longer need with `physics.destroy()`. Box2D logs its reason to the console.'
 
+/**
+ * The message `box2d()` rejects with when the game is destroyed before Box2D has loaded (or was
+ * already destroyed). No world is created. Code that starts physics while the page may tear the
+ * game down, such as a demo mounted in a page, checks `game.destroyed` after the rejection and
+ * stops quietly.
+ */
+export const GAME_DESTROYED_MESSAGE =
+  'iio box2d: the game was destroyed before Box2D finished loading, so no physics world was created.'
+
 /** The largest magnitude a 32-bit float holds; Box2D stores vectors in these. */
 const FLOAT32_MAX = 3.4028234663852886e38
 
 /**
  * Loads Box2D and creates a world for `game`, stepping with it and freed when it is destroyed. Rejects if Box2D cannot be imported, if `gravity` is
  * not finite in Box2D's 32-bit floats, `subSteps` is not a whole number of at least 1, or if Box2D refuses to create the world.
+ * If the game is destroyed before Box2D has loaded, it creates no world and rejects with
+ * `GAME_DESTROYED_MESSAGE`.
  *
  * ```ts
  * import { box2d } from 'iioengine/box2d'
@@ -208,8 +219,21 @@ export async function box2d(game: PhysicsGame, options: Box2DOptions = {}): Prom
   if (!Number.isInteger(subSteps) || subSteps < 1) {
     throw new RangeError(`box2d subSteps must be a whole number of at least 1, got ${subSteps}`)
   }
-  const factory = options.factory ?? (await importFactory(options.threads === true))
-  const module = await factory()
+  // The game may be destroyed while Box2D loads; a world made after that would never be freed.
+  let gone = game.destroyed === true
+  const stopWatching = game.onDestroy(() => {
+    gone = true
+  })
+  let module: Box2DModule
+  try {
+    if (gone) throw new Error(GAME_DESTROYED_MESSAGE)
+    const factory = options.factory ?? (await importFactory(options.threads === true))
+    if (gone) throw new Error(GAME_DESTROYED_MESSAGE)
+    module = await factory()
+    if (gone) throw new Error(GAME_DESTROYED_MESSAGE)
+  } finally {
+    stopWatching()
+  }
 
   const def = module.b2DefaultWorldDef()
   const g = new module.b2Vec2(gravity.x, gravity.y)

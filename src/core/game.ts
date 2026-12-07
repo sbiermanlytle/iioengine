@@ -167,7 +167,7 @@ export class Game {
   private readonly pixelRatio: number | undefined
   /** Click handlers by input name, with the function that stops listening to that input. */
   private readonly clicks = new Map<string, { readonly entries: Set<ClickEntry>; readonly stop: () => void }>()
-  private destroyed = false
+  private isDestroyed = false
 
   /**
    * Creates a game on a canvas, a container element (iio adds a canvas filling it) or a CSS selector,
@@ -233,6 +233,14 @@ export class Game {
   /** Whether the loop is stopped: by `pause()`, `options.paused`, or `destroy()`. */
   get paused(): boolean {
     return !this.loop.running
+  }
+
+  /**
+   * Whether `destroy()` has run. Code that awaits something while starting a game (assets, Box2D)
+   * checks it afterwards, since the page may have destroyed the game in the meantime.
+   */
+  get destroyed(): boolean {
+    return this.isDestroyed
   }
 
   /** Adds an entity (or creates one from options) to the scene and returns it. See `Scene.add`. */
@@ -431,7 +439,7 @@ export class Game {
 
   /** Starts the loop again. Does nothing after `destroy()`. */
   resume(): void {
-    if (!this.destroyed) this.loop.start()
+    if (!this.isDestroyed) this.loop.start()
   }
 
   /**
@@ -439,8 +447,8 @@ export class Game {
    * canvas the caller passed in to the attributes and styles it had.
    */
   destroy(): void {
-    if (this.destroyed) return
-    this.destroyed = true
+    if (this.isDestroyed) return
+    this.isDestroyed = true
     // A listener that throws does not stop the others or the teardown; its error is rethrown after.
     let failure: { error: unknown } | null = null
     for (const fn of [...this.destroyListeners]) {
@@ -644,7 +652,7 @@ export class Game {
     const changed = width !== this.camera.width || height !== this.camera.height
     this.camera.width = width
     this.camera.height = height
-    if (this.destroyed) return
+    if (this.isDestroyed) return
     if (changed) for (const fn of [...this.resizeListeners]) fn(width, height)
     this.render(1)
   }

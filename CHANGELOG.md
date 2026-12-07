@@ -11,6 +11,24 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - **A docs site**, for docs.iioengine.com, built from `docs/` with VitePress, with an API reference
   generated from the code by TypeDoc. It also serves `llms.txt`, `llms-full.txt`, each page as
   Markdown, and `GUIDE.md`.
+- `game.destroyed`, whether `destroy()` has run, for code that awaits something while starting a
+  game.
+- `GAME_DESTROYED_MESSAGE` from `iioengine/box2d`: the error `box2d()` rejects with when the game is
+  destroyed while Box2D loads.
+- Every demo is a module, `demos/<name>/demo.ts`, exporting `start(el, { preview, onStatus,
+  describedBy })`. It returns a handle at once (`game`, `ready`, `destroy()`), so a page can mount,
+  preview and unmount a demo at any point in its startup. In preview mode a demo takes no focus,
+  draws no help text and plays itself. Demos import `'iioengine'` and `'iioengine/box2d'`, so a
+  copy runs unchanged against the package.
+- `demos/catalog.json` lists the demos with their names, summaries, controls and whether they need
+  Box2D; `demos/index.html` is built from it.
+
+### Fixed
+
+- `box2d()` no longer creates a physics world for a game destroyed while Box2D was loading; that
+  world was never freed. It now rejects with `GAME_DESTROYED_MESSAGE` instead.
+- The Color Grid, Drawing, Motion, Shapes and Snow demos describe their canvas with the page's
+  controls paragraph (`aria-describedby`), as the others do.
 
 ## [2.0.0] - 2026-12-05
 

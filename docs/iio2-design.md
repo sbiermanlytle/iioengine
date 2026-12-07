@@ -77,6 +77,7 @@ game.input
 game.assets
 game.pause() / game.resume()
 game.destroy()           // stops the loop, removes listeners, frees textures
+game.destroyed           // whether destroy() has run
 ```
 
 A `Game` owns its loop, renderer, camera, input and assets. There is no global list of games and no
@@ -438,7 +439,8 @@ src/
   tilemap.ts       iio.tilemap()
   index.ts         the `iio` export
   box2d/           the optional `iioengine/box2d` entry point (Box2D physics)
-demos/             one demo per view, plus ports of iio 1 demos and the Box2D demos (box2d, billiards)
+demos/             one demo per view, plus ports of iio 1 demos and the Box2D demos (box2d, billiards);
+                   each a module, demo.ts, with start(el, options), listed in catalog.json
 tests/             Vitest unit tests (math, collision, projections, loop, Box2D in Node)
 docs/
 ```
@@ -455,6 +457,7 @@ The plan is in [box2d-plan.md](box2d-plan.md).
 
 ```ts
 const physics = await box2d(game, { gravity, subSteps, threads, factory })
+// Rejects with GAME_DESTROYED_MESSAGE, creating no world, if the game is destroyed while Box2D loads.
 game.add({ collider: { box: [1, 1] }, behaviors: [physics.body({ type: 'dynamic', density: 1 })] })
 physics.solids('solid')            // static chain ground from tagged tiles
 physics.bodyOf(entity)             // the body handle, or null
