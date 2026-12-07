@@ -5,24 +5,14 @@
   docs/tutorials/<name>/step-<n>.ts, or a demo's demos/<folder>/demo.ts ("demos/snake/demo"). The
   module is loaded only when the reader presses Run, so a page of steps costs nothing until then,
   and the canvas takes keyboard focus only when asked to. One game runs at a time: running another
-  stops this one.
+  stops this one. The starting and stopping are in liveDemo.ts.
 
   It loads the module from a file of the site's own (a chunk of the build), so it works under the
   docs' Content-Security-Policy, which allows no inline scripts.
 -->
-<script lang="ts">
-/** The LiveDemo whose game is running, on any page, so starting another stops it. */
-let current: { stop(): void } | null = null
-</script>
-
 <script setup lang="ts">
 import { onBeforeUnmount, ref, useId } from 'vue'
-
-/** The part of a step's or demo's `start()` options and handle this uses. */
-type Start = (
-  el: HTMLElement,
-  options: { preview?: boolean; onStatus?: (message: string) => void; describedBy?: string },
-) => { readonly ready: Promise<void>; destroy(): void }
+import { LiveDemoRunner, type Load } from './liveDemo'
 
 const props = withDefaults(
   defineProps<{
@@ -37,10 +27,10 @@ const props = withDefaults(
 )
 
 // Lazy: each module is its own chunk, fetched on Run. Only the demos a tutorial ends with.
-const modules: Record<string, () => Promise<{ start: Start }>> = {}
+const modules: Record<string, Load> = {}
 const found = {
-  ...import.meta.glob<{ start: Start }>('../../tutorials/*/step-*.ts'),
-  ...import.meta.glob<{ start: Start }>('../../../demos/{tictactoe,snake,platformer,explore}/demo.ts'),
+  ...import.meta.glob<Awaited<ReturnType<Load>>>('../../tutorials/*/step-*.ts'),
+  ...import.meta.glob<Awaited<ReturnType<Load>>>('../../../demos/{tictactoe,snake,platformer,explore}/demo.ts'),
 }
 for (const [path, load] of Object.entries(found)) {
   const key = path.replace(/^(\.\.\/)+/, '').replace(/\.ts$/, '')
@@ -48,15 +38,19 @@ for (const [path, load] of Object.entries(found)) {
 }
 
 const id = useId()
-const self = { stop }
 const mount = ref<HTMLElement | null>(null)
 const running = ref(false)
 const status = ref('')
 const failed = ref(false)
-let handle: ReturnType<Start> | null = null
+const runner = new LiveDemoRunner({
+  running: (value) => (running.value = value),
+  status: (message, error) => {
+    status.value = message
+    failed.value = error
+  },
+})
 
-async function run(): Promise<void> {
-  stop()
+function run(): void {
   const load = modules[props.src.replace(/^docs\//, '')]
   const el = mount.value
   if (!load || !el) {
@@ -64,33 +58,10 @@ async function run(): Promise<void> {
     status.value = `No module ${props.src}.`
     return
   }
-  current?.stop()
-  current = self
-  running.value = true
-  failed.value = false
-  status.value = ''
-  try {
-    const { start } = await load()
-    if (current !== self) return
-    handle = start(el, {
-      onStatus: (message) => (status.value = message),
-      ...(props.controls ? { describedBy: `${id}-controls` } : {}),
-    })
-    await handle.ready
-  } catch (error) {
-    failed.value = true
-    status.value = 'This example did not load.'
-    console.error(error)
-  }
+  void runner.run(load, el, props.controls ? `${id}-controls` : undefined)
 }
 
-function stop(): void {
-  handle?.destroy()
-  handle = null
-  running.value = false
-  if (current === self) current = null
-}
-
+const stop = () => runner.stop()
 onBeforeUnmount(stop)
 </script>
 

@@ -50,7 +50,10 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   has no page.
 - `<LiveDemo src="...">` (`docs/.vitepress/theme/LiveDemo.vue`) runs a module that exports
   `start(el, options)` in the page when the reader presses Run: a tutorial step or a demo. It loads
-  the module as a file of the build, so it needs no inline script.
+  the module as a file of the build, so it needs no inline script. Starting and stopping live in
+  `liveDemo.ts`, tested by `tests/liveDemo.test.ts`: one game at a time, a load overtaken by a
+  Restart or Stop starts nothing, and the canvas is described by the controls text whether or not
+  the module applies `describedBy`.
 - The theme takes iioengine.com's colours from Leviathan's `kamino/src/iio-sites/brand.css` and
   `engine-theme.css`; change it when those change.
 
