@@ -49,7 +49,9 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
 - The pages carry no inline scripts, since docs.iioengine.com's CSP allows only the site's own
   files and no hashes. The build moves VitePress's inline scripts into content-named files
   (`docs/.vitepress/externalScripts.ts`) and fails if a page still has inline code, such as an
-  inline `<script>` in `head` or an `onclick`: load scripts from `docs/public/` instead.
+  inline `<script>` in `head` or an `onclick`: load scripts from `docs/public/` instead. Inline
+  module scripts, import maps and scripts that mention `import` can't be moved without changing
+  what they do, so the build refuses them.
 - A new page goes in the sidebar in `docs/.vitepress/config.ts`; the build fails if a sidebar link
   has no page.
 - The theme takes iioengine.com's colours from Leviathan's `kamino/src/iio-sites/brand.css` and

@@ -30,9 +30,30 @@ describe('docs scripts', () => {
     expect(a.html).toBe(`<script src="/docs/${a.files[0]!.path}"></script>`)
   })
 
-  it('leaves scripts with a src, empty scripts and data scripts alone', () => {
-    const html = '<script src="/a.js"></script><script> </script><script type="application/json">{}</script>'
+  it('leaves scripts with a src, empty scripts and data blocks alone', () => {
+    const html = [
+      '<script src="/a.js"></script>',
+      '<script></script>',
+      '<script type="application/json">{}</script>',
+      '<script type="text/x-template"><button>Hi</button></script>',
+      '<script type="text/javascript; charset=utf-8">go()</script>', // not a JavaScript type: a data block
+      '<script language="vbscript">go()</script>',
+    ].join('')
     expect(externalizeScripts(html, '/')).toEqual({ html, files: [] })
+  })
+
+  it('moves classic scripts of every JavaScript type, and keeps the rest of the page as it was', () => {
+    const page = '<p>a &amp; b</p><script type=" TEXT/JavaScript ">go()</script><br/><script language="JavaScript">go()</script>'
+    const { html, files } = externalizeScripts(page, '/')
+    expect(files.map((f) => f.code)).toEqual(['go()', 'go()'])
+    expect(html).toBe(
+      `<p>a &amp; b</p><script type=" TEXT/JavaScript " src="/${files[0]!.path}"></script><br/><script language="JavaScript" src="/${files[0]!.path}"></script>`,
+    )
+  })
+
+  it('leaves out the attributes an inline script ignores, so the moved one runs as it did', () => {
+    const { html, files } = externalizeScripts('<script defer async integrity="sha256-x" data-x="a&quot;b">go()</script>', '/')
+    expect(html).toBe(`<script data-x="a&quot;b" src="/${files[0]!.path}"></script>`)
   })
 
   it('finds inline scripts and event handlers a page has left', () => {
@@ -51,6 +72,11 @@ describe('docs scripts', () => {
     expect(inlineCode('<a href=" \njavascript:go()">x</a>')).toHaveLength(1)
     expect(inlineCode('<form action="javascript:go()"></form>')).toHaveLength(1)
     expect(inlineCode('<script type="module">import "/a.js"</script>')).toHaveLength(1)
+    expect(inlineCode('<script type="speculationrules">{}</script>')).toHaveLength(1)
+    expect(inlineCode('<template><img src=x onerror=go()></template>')).toHaveLength(1)
+    expect(inlineCode('<iframe srcdoc="<script>go()</script>"></iframe>')).toHaveLength(1)
+    expect(inlineCode('<svg><script>go()</script></svg>')).toHaveLength(1)
+    expect(inlineCode('<svg><a xlink:href="javascript:go()"><text>x</text></a></svg>')).toHaveLength(1)
   })
 
   it('does not mistake text or attribute values for handlers', () => {
@@ -67,6 +93,10 @@ describe('docs scripts', () => {
     expect(inlineCode('<script src="/a.js">"<img onerror=go()>"</script>')).toEqual([])
     expect(inlineCode('<style>a[title="<img onerror=go()>"]{}</style>')).toEqual([])
     expect(inlineCode('<!-- <button onclick=go()> -->')).toEqual([])
+    expect(inlineCode('<textarea><img onerror=go()></textarea>')).toEqual([])
+    expect(inlineCode('<title><a href=javascript:go()>Example</a></title>')).toEqual([])
+    expect(inlineCode('<script type="text/x-template"><button onclick=go()>Hi</button></script>')).toEqual([])
+    expect(inlineCode('<svg><script href="/a.js"></script></svg>')).toEqual([])
     // An executable inline script is still reported, once.
     expect(inlineCode('<script>"<img onerror=go()>"</script>')).toHaveLength(1)
   })
@@ -78,12 +108,18 @@ describe('docs scripts', () => {
   })
 
   it('refuses a script whose relative imports would resolve from assets/', () => {
-    expect(() => externalizeScripts('<script type="module">import "./feature.js"</script>', '/')).toThrow(/imports/)
-    expect(() => externalizeScripts('<script type=module>go()</script>', '/')).toThrow(/imports/)
-    expect(() => externalizeScripts('<script>import("./feature.js")</script>', '/')).toThrow(/imports/)
+    expect(() => externalizeScripts('<script type="module">import "./feature.js"</script>', '/')).toThrow(/module script/)
+    expect(() => externalizeScripts('<script type=module>go()</script>', '/')).toThrow(/module script/)
+    expect(() => externalizeScripts('<script>import("./feature.js")</script>', '/')).toThrow(/may import/)
+    expect(() => externalizeScripts('<script>import/*comment*/("./feature.js")</script>', '/')).toThrow(/may import/)
+    expect(() => externalizeScripts('<script>import\n("./feature.js")</script>', '/')).toThrow(/may import/)
+    // Telling a call from a mention would take a JavaScript parser, so a mention is refused too.
+    expect(() => externalizeScripts('<script>log("import(")</script>', '/')).toThrow(/may import/)
   })
 
-  it('refuses an inline import map, which cannot load from a file', () => {
-    expect(() => externalizeScripts('<script type="importmap">{"imports":{}}</script>', '/')).toThrow(/import map/)
+  it('refuses scripts that cannot load from a file', () => {
+    expect(() => externalizeScripts('<script type="importmap">{"imports":{}}</script>', '/')).toThrow(/importmap script/)
+    expect(() => externalizeScripts('<script type="speculationrules">{}</script>', '/')).toThrow(/speculationrules script/)
+    expect(() => externalizeScripts('<svg><script>go()</script></svg>', '/')).toThrow(/SVG script/)
   })
 })

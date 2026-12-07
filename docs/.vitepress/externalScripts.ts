@@ -4,34 +4,15 @@
 // without metaChunk its page hash map). These functions move each into a file named by its
 // content and load it from the same place in the page, so it still runs in the same order and
 // before paint, and check that no page is left with inline code.
+//
+// Pages are read with parse5, a parser that follows the HTML standard, so what counts as a tag, an
+// attribute or a script is what a browser sees: character references are decoded, and the text in
+// <textarea>, <title>, scripts and comments is not markup.
 import { createHash } from 'node:crypto'
+import { parse, type DefaultTreeAdapterTypes } from 'parse5'
 
-/** A `<script>` element: its attributes and its content. */
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
-
-/** What the browser never reads as markup: script and style contents, and comments. */
-const NOT_MARKUP = /<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>|<!--[\s\S]*?-->/gi
-
-/** A start tag, with its attributes; attribute values may be quoted, unquoted or left out. */
-const START_TAG = /<[a-zA-Z][^\s/>]*((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?|\s*\/)*)\s*>/g
-
-/** One attribute of a start tag: its name and its value, without quotes. */
-const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
-
-/** `type`s whose content is data, not code; the CSP doesn't apply to them. */
-const DATA_TYPES = new Set(['application/json', 'application/ld+json', 'text/plain', 'text/template'])
-
-/** Attributes that hold a URL a `javascript:` scheme would run from. */
-const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'data'])
-
-/**
- * The named character references that stand for ASCII punctuation or whitespace, which could spell
- * out a `javascript:` scheme. No named reference stands for an ASCII letter.
- */
-const NAMED: Record<string, string> = {
-  tab: '\t', newline: '\n', colon: ':', amp: '&', quot: '"', apos: "'", lt: '<', gt: '>',
-  sol: '/', bsol: '\\', num: '#', excl: '!', lpar: '(', rpar: ')', semi: ';', period: '.', comma: ',',
-}
+type Element = DefaultTreeAdapterTypes.Element
+type ParentNode = DefaultTreeAdapterTypes.ParentNode
 
 /** A script file to write into the site, at `path` relative to the output folder. */
 export interface ScriptFile {
@@ -39,32 +20,65 @@ export interface ScriptFile {
   readonly code: string
 }
 
-/** Decodes the character references in an attribute value that matter to the checks here. */
-function decode(value: string): string {
-  return value.replace(/&(?:#x([0-9a-f]+)|#([0-9]+)|([a-z]+));?/gi, (ref, hex?: string, dec?: string, name?: string) => {
-    if (hex !== undefined || dec !== undefined) {
-      const code = hex !== undefined ? parseInt(hex, 16) : parseInt(dec!, 10)
-      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '�'
-    }
-    return NAMED[name!.toLowerCase()] ?? ref
-  })
-}
+/** The HTML standard's JavaScript MIME types: a script whose type is one of these is classic. */
+const JAVASCRIPT_TYPES = new Set([
+  'application/ecmascript', 'application/javascript', 'application/x-ecmascript', 'application/x-javascript',
+  'text/ecmascript', 'text/javascript', 'text/javascript1.0', 'text/javascript1.1', 'text/javascript1.2',
+  'text/javascript1.3', 'text/javascript1.4', 'text/javascript1.5', 'text/jscript', 'text/livescript',
+  'text/x-ecmascript', 'text/x-javascript',
+])
 
-/** A start tag's attributes, by lower-case name, with their values decoded. */
-function attributesOf(attributes: string): Map<string, string> {
-  const out = new Map<string, string>()
-  for (const [, name = '', ...values] of attributes.matchAll(ATTRIBUTE)) {
-    const key = name.toLowerCase()
-    if (!out.has(key)) out.set(key, decode(values.find((v) => v !== undefined) ?? ''))
+/** Attributes that hold a URL a `javascript:` scheme would run from. */
+const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'data'])
+
+/**
+ * Attributes a browser ignores on an inline script but would act on once the script has a `src`:
+ * `async` and `defer` would change when it runs, and `integrity` would check the file. A moved
+ * script leaves them out, so it runs as it did inline.
+ */
+const INLINE_ONLY_IGNORED = new Set(['async', 'defer', 'integrity'])
+
+const SVG = 'http://www.w3.org/2000/svg'
+
+/** Every element under `node`, in document order, the contents of `<template>`s included. */
+function* elements(node: ParentNode): Generator<Element> {
+  for (const child of node.childNodes) {
+    if (!('tagName' in child)) continue
+    yield child
+    if (child.tagName === 'template') yield* elements((child as DefaultTreeAdapterTypes.Template).content)
+    yield* elements(child)
   }
-  return out
 }
 
-/** Whether a script with these attributes and content runs inline (a CSP without hashes blocks it). */
-function runsInline(attributes: Map<string, string>, content: string): boolean {
-  if (attributes.has('src') || content.trim() === '') return false
-  const type = attributes.get('type')?.trim().toLowerCase()
-  return !type || !DATA_TYPES.has(type)
+const attribute = (el: Element, name: string): string | undefined => el.attrs.find((a) => a.name === name)?.value
+
+const text = (el: Element): string => el.childNodes.map((n) => ('value' in n && n.nodeName === '#text' ? n.value : '')).join('')
+
+/**
+ * What a `<script>` does, by the HTML standard's rules ("prepare the script element"): nothing
+ * inline (it has a `src`, or no text), run as a classic script or a module, import modules, give
+ * speculation rules, or nothing at all, being a data block (JSON, a template).
+ */
+function scriptKind(el: Element): 'none' | 'classic' | 'module' | 'importmap' | 'speculationrules' | 'data' {
+  // An SVG script loads from `href`; an HTML one only from `src`.
+  const source = el.namespaceURI === SVG ? el.attrs.some((a) => a.name === 'href') : attribute(el, 'src') !== undefined
+  if (source || text(el) === '') return 'none'
+  const type = attribute(el, 'type')
+  const language = attribute(el, 'language')
+  let name: string
+  if (type !== undefined) {
+    if (type === '') return 'classic'
+    name = type
+  } else if (language !== undefined) {
+    if (language === '') return 'classic'
+    name = `text/${language}`
+  } else {
+    return 'classic'
+  }
+  name = name.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '').toLowerCase()
+  if (JAVASCRIPT_TYPES.has(name)) return 'classic'
+  if (name === 'module' || name === 'importmap' || name === 'speculationrules') return name
+  return 'data'
 }
 
 /** Whether a URL attribute's value is a `javascript:` URL, as the browser's URL parser reads it. */
@@ -76,53 +90,69 @@ function isJavaScriptUrl(value: string): boolean {
   }
 }
 
+const escapeAttribute = (value: string): string => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+
 /**
- * Replaces every inline script in `html` with one that loads the same code from
+ * Replaces every inline classic script in `html` with one that loads the same code from
  * `<base>assets/inline.<hash>.js`, keeping its other attributes, and returns the files to write.
- * The same code always gets the same file, so pages share them and browsers cache them.
+ * The same code always gets the same file, so pages share them and browsers cache them. The rest
+ * of the page is left exactly as it was.
  *
- * A moved script's relative imports would resolve from `assets/` instead of the page, so an
- * inline module script, or a script that calls `import()`, is refused rather than moved: put it in
- * a file of its own in `docs/public/`. So is an import map, which can't load from a file.
+ * Some inline scripts can't be moved without changing what they do, so they fail the build
+ * instead: put them in a file of their own in `docs/public/`.
+ * - A module, or a classic script that may call `import()`: its relative imports would resolve from
+ *   `assets/` instead of the page. Any script that mentions `import` at all is refused, since
+ *   telling a call from a comment or a string would take a JavaScript parser.
+ * - An import map or speculation rules, which can't load from a file, and an SVG script.
  */
 export function externalizeScripts(html: string, base: string): { html: string; files: ScriptFile[] } {
   const files: ScriptFile[] = []
-  const out = html.replace(SCRIPT, (element, attributes: string, content: string) => {
-    const attrs = attributesOf(attributes)
-    if (!runsInline(attrs, content)) return element
-    const type = attrs.get('type')?.trim().toLowerCase()
-    if (type === 'importmap') throw new Error('iio docs: an inline import map cannot be moved to a file')
-    if (type === 'module' || /\bimport\s*\(/.test(content)) {
+  const edits: { start: number; end: number; replacement: string }[] = []
+  for (const el of elements(parse(html, { sourceCodeLocationInfo: true }))) {
+    if (el.tagName !== 'script') continue
+    const kind = scriptKind(el)
+    if (kind === 'none' || kind === 'data') continue
+    const code = text(el)
+    const where = html.slice(el.sourceCodeLocation!.startOffset, el.sourceCodeLocation!.startOffset + 80)
+    if (el.namespaceURI === SVG) throw new Error(`iio docs: an inline SVG script cannot be moved to a file: ${where}`)
+    if (kind !== 'classic') throw new Error(`iio docs: an inline ${kind} script cannot be moved to a file: ${where}`)
+    if (/\bimport\b/.test(code)) {
       throw new Error(
-        `iio docs: an inline script that imports cannot be moved to a file, since its relative imports would resolve from assets/ instead of the page: ${element.slice(0, 80)}`,
+        `iio docs: an inline script that may import cannot be moved to a file, since its relative imports would resolve from assets/ instead of the page: ${where}`,
       )
     }
-    const hash = createHash('sha256').update(content).digest('hex').slice(0, 16)
-    const path = `assets/inline.${hash}.js`
-    files.push({ path, code: content })
-    return `<script${attributes} src="${base}${path}"></script>`
-  })
+    const path = `assets/inline.${createHash('sha256').update(code).digest('hex').slice(0, 16)}.js`
+    files.push({ path, code })
+    const attributes = el.attrs
+      .filter((a) => !INLINE_ONLY_IGNORED.has(a.name))
+      .map((a) => (a.value === '' ? ` ${a.name}` : ` ${a.name}="${escapeAttribute(a.value)}"`))
+      .join('')
+    const { startOffset, endOffset } = el.sourceCodeLocation!
+    edits.push({ start: startOffset, end: endOffset, replacement: `<script${attributes} src="${base}${path}"></script>` })
+  }
+  let out = html
+  for (const { start, end, replacement } of edits.reverse()) out = out.slice(0, start) + replacement + out.slice(end)
   return { html: out, files }
 }
 
 /**
  * The inline code left in `html` that a CSP without 'unsafe-inline' blocks, for the check: inline
- * scripts, event handler attributes (`onclick="..."`, `onclick=go()`) and `javascript:` URLs.
- * Script and style contents and comments aren't markup, so text there that looks like a tag is
- * not checked.
+ * scripts that would run, event handler attributes (`onclick`), `javascript:` URLs, and the same
+ * in an iframe's `srcdoc`.
  */
 export function inlineCode(html: string): string[] {
   const found: string[] = []
-  for (const [element, attributes = '', content = ''] of html.matchAll(SCRIPT)) {
-    if (runsInline(attributesOf(attributes), content)) found.push(element.slice(0, 80))
-  }
-  for (const [tag, attributes = ''] of html.replace(NOT_MARKUP, '').matchAll(START_TAG)) {
-    for (const [name, value] of attributesOf(attributes)) {
+  for (const el of elements(parse(html))) {
+    const tag = `<${el.tagName}${el.attrs.map((a) => ` ${a.prefix ? `${a.prefix}:` : ''}${a.name}="${a.value}"`).join('')}>`.slice(0, 80)
+    if (el.tagName === 'script' && !['none', 'data'].includes(scriptKind(el))) found.push(tag)
+    for (const { name, value } of el.attrs) {
       if (name.startsWith('on') || (URL_ATTRIBUTES.has(name) && isJavaScriptUrl(value))) {
-        found.push(tag.slice(0, 80))
+        found.push(tag)
         break
       }
     }
+    const srcdoc = el.tagName === 'iframe' ? attribute(el, 'srcdoc') : undefined
+    if (srcdoc) found.push(...inlineCode(srcdoc).map((code) => `${tag} srcdoc: ${code}`))
   }
   return found
 }
