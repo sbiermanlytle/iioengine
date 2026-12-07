@@ -8,6 +8,9 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Added
 
+- **A docs site**, for docs.iioengine.com, built from `docs/` with VitePress, with an API reference
+  generated from the code by TypeDoc. It also serves `llms.txt`, `llms-full.txt`, each page as
+  Markdown, and `GUIDE.md`.
 - `game.destroyed`, whether `destroy()` has run, for code that awaits something while starting a
   game.
 - `GAME_DESTROYED_MESSAGE` from `iioengine/box2d`: the error `box2d()` rejects with when the game is

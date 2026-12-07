@@ -1,0 +1,168 @@
+/* The Agency FB webfont's license notice, which the license requires in the served CSS. It starts
+   with /*! so the minifier keeps it. */
+/*!
+ * @license
+ * MyFonts Webfont Build ID 3867246, 2020-12-16T11:57:38-0500
+ *
+ * The fonts listed in this notice are subject to the End User License
+ * Agreement(s) entered into by the website owner. All other parties are
+ * explicitly restricted from using the Licensed Webfonts(s).
+ *
+ * You may obtain a valid license at the URLs below.
+ *
+ * Webfont: Agency FB Regular by Font Bureau
+ * URL: https://www.myfonts.com/collections/font-bureau-foundry
+
+ * © 2026 MyFonts Inc. */
+
+/* iioengine.com's look on VitePress's default theme: its colours, its texture and Agency FB for
+   headings, set through the default theme's CSS variables so upgrades stay easy.
+
+   The values are copied from Leviathan's kamino/src/iio-sites/brand.css (the iio palette) and
+   engine-theme.css (iioengine.com's dark look, built from it). Change them together: when the iio
+   palette changes there, change it here.
+
+   Dark is iioengine.com's own look and the default. Light uses the palette's light neutrals, with
+   the blue and green darkened to read on white, as the iio sites do. */
+
+/* Agency FB Regular, the iio mark's typeface, from the media CDN every iio site shares. It has only
+   the Regular weight, so text set in it stays at 400 rather than getting a synthesized bold. The
+   CDN's CORS list must name docs.iioengine.com, since fonts load with CORS. */
+@font-face {
+  font-family: 'Agency FB';
+  src: url('https://cdn.iioinc.com/iio-sites/fonts/agency-fb-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* brand.css, the values the docs use. */
+:root {
+  --iio-blue: #00baff;
+  --iio-blue-ink: #04121a;
+  --iio-blue-deep: #0077a8;
+  --iio-link-green: #65b042;
+  --iio-link-green-deep: #3b7a1e;
+
+  --iio-light-page: #ffffff;
+  --iio-light-raised: #fafafa;
+  --iio-light-deep: #f4f4f5;
+  --iio-light-surface: #ededee;
+  --iio-light-ink: #121214;
+  --iio-light-muted: #5f6166;
+  --iio-light-line: #e3e3e5;
+
+  --iio-engine-page: #0a0a0c;
+  --iio-engine-deep: #050507;
+  --iio-engine-raised: #141418;
+  --iio-engine-card: #111114;
+  --iio-engine-surface: #1c1c22;
+  --iio-engine-ink: #efefef;
+  --iio-engine-text: #d8d8d8;
+  --iio-engine-muted: #aeaeae;
+  --iio-engine-line: #2a2a30;
+
+  --iio-texture-dark: url('https://cdn.iioinc.com/iio-sites/bg.jpg');
+
+  --iio-font-display: 'Agency FB', 'Arial Narrow', sans-serif;
+  --iio-font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --iio-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+/* Light. */
+:root {
+  --vp-c-bg: var(--iio-light-page);
+  --vp-c-bg-alt: var(--iio-light-raised);
+  --vp-c-bg-elv: var(--iio-light-page);
+  --vp-c-bg-soft: var(--iio-light-deep);
+  --vp-c-text-1: var(--iio-light-ink);
+  --vp-c-text-2: var(--iio-light-muted);
+  --vp-c-divider: var(--iio-light-line);
+  --vp-c-border: var(--iio-light-line);
+  --vp-c-gutter: var(--iio-light-surface);
+
+  --vp-c-brand-1: var(--iio-blue-deep);
+  --vp-c-brand-2: #00699a;
+  --vp-c-brand-3: var(--iio-blue-deep);
+  --vp-c-brand-soft: rgba(0, 119, 168, 0.12);
+  --iio-link: var(--iio-link-green-deep);
+
+  --vp-font-family-base: var(--iio-font-sans);
+  --vp-font-family-mono: var(--iio-font-mono);
+}
+
+/* Dark: iioengine.com (engine-theme.css). */
+.dark {
+  --vp-c-bg: var(--iio-engine-page);
+  --vp-c-bg-alt: var(--iio-engine-deep);
+  --vp-c-bg-elv: var(--iio-engine-raised);
+  --vp-c-bg-soft: var(--iio-engine-surface);
+  --vp-c-text-1: var(--iio-engine-ink);
+  --vp-c-text-2: var(--iio-engine-muted);
+  --vp-c-divider: var(--iio-engine-line);
+  --vp-c-border: var(--iio-engine-line);
+  --vp-c-gutter: var(--iio-engine-deep);
+
+  --vp-c-brand-1: var(--iio-blue);
+  --vp-c-brand-2: #33c8ff;
+  --vp-c-brand-3: var(--iio-blue);
+  --vp-c-brand-soft: rgba(0, 186, 255, 0.16);
+  --iio-link: var(--iio-link-green);
+
+  --vp-code-block-bg: var(--iio-engine-card);
+  --vp-nav-bg-color: var(--iio-engine-deep);
+  --vp-sidebar-bg-color: var(--iio-engine-deep);
+}
+
+/* Filled buttons: iio blue with dark text, as on iioengine.com. */
+.dark {
+  --vp-button-brand-text: var(--iio-blue-ink);
+  --vp-button-brand-hover-text: var(--iio-blue-ink);
+  --vp-button-brand-active-text: var(--iio-blue-ink);
+}
+
+/* iioengine.com's near-black weave behind the page. */
+.dark body {
+  background: var(--iio-engine-page) var(--iio-texture-dark) 50% 0 repeat;
+}
+
+.dark .VPContent,
+.dark .VPFooter {
+  background: transparent;
+}
+
+/* Links in running text are iio Engine's green; the rest of the UI (nav, sidebar, outline, search)
+   keeps iio blue. */
+.vp-doc a:not(.header-anchor) {
+  color: var(--iio-link);
+}
+
+.vp-doc a:not(.header-anchor):hover {
+  color: var(--vp-c-brand-1);
+}
+
+/* Headings in Agency FB, at its one weight. Its letters run small, so they are set a little larger. */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.VPHero .name,
+.VPHero .text {
+  font-family: var(--iio-font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.vp-doc h1 {
+  font-size: 44px;
+  line-height: 48px;
+}
+
+.vp-doc h2 {
+  font-size: 32px;
+  line-height: 40px;
+}
+
+.vp-doc h3 {
+  font-size: 24px;
+  line-height: 32px;
+}

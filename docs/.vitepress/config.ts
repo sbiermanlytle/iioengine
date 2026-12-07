@@ -1,0 +1,120 @@
+// docs.iioengine.com: the guide pages in docs/ and the API reference TypeDoc writes into docs/api/
+// (`npm run docs:build` runs TypeDoc first). The contributor docs beside them (the design doc,
+// plans and architecture rules) stay out of the site.
+import { existsSync } from 'node:fs'
+import { copyFile, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, type DefaultTheme } from 'vitepress'
+import llmstxt from 'vitepress-plugin-llms'
+
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const { version, description } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
+  version: string
+  description: string
+}
+const apiSidebar = JSON.parse(
+  await readFile(fileURLToPath(new URL('../api/typedoc-sidebar.json', import.meta.url)), 'utf8'),
+) as DefaultTheme.SidebarItem[]
+
+const REPO = 'https://github.com/sbiermanlytle/iioengine'
+const KIT = 'https://cdn.iioinc.com/iio-sites'
+
+const guide: DefaultTheme.SidebarItem[] = [
+  {
+    text: 'Introduction',
+    items: [{ text: 'Getting started', link: '/' }],
+  },
+  {
+    text: 'More',
+    items: [
+      { text: 'Changelog', link: '/changelog' },
+      { text: 'API reference', link: '/api/' },
+    ],
+  },
+]
+
+// VitePress checks links in pages but not in the sidebar, so check those here: a guide page that
+// is renamed or removed fails the build.
+for (const { link } of guide.flatMap((group) => group.items ?? [])) {
+  if (!link || link.startsWith('/api/')) continue
+  const page = link === '/' ? 'index.md' : `${link.slice(1)}.md`
+  if (!existsSync(join(root, 'docs', page))) throw new Error(`iio docs: the sidebar links to ${link}, which has no ${page}`)
+}
+
+export default defineConfig({
+  title: 'iio Engine Docs',
+  description,
+  lang: 'en',
+  cleanUrls: true,
+  // The site data and page hash map go in a script file rather than inline in every page, so the
+  // docs' Content-Security-Policy needs fewer inline-script hashes.
+  metaChunk: true,
+  appearance: 'dark',
+  lastUpdated: false,
+  srcExclude: ['iio2-design.md', '*-plan.md', 'architecture.md', 'architecture/**', 'package.json'],
+  sitemap: { hostname: 'https://docs.iioengine.com' },
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${KIT}/favicon.svg` }],
+    [
+      'link',
+      { rel: 'preload', href: `${KIT}/fonts/agency-fb-regular.woff2`, as: 'font', type: 'font/woff2', crossorigin: '' },
+    ],
+    // Google Analytics, only on docs.iioengine.com (see public/analytics.js).
+    ['script', { src: '/analytics.js', defer: '' }],
+  ],
+  themeConfig: {
+    nav: [
+      { text: 'Guide', link: '/', activeMatch: '^/($|guide/|changelog)' },
+      { text: 'API', link: '/api/', activeMatch: '^/api/' },
+      {
+        text: `v${version}`,
+        items: [
+          { text: 'Changelog', link: '/changelog' },
+          { text: 'npm', link: 'https://www.npmjs.com/package/iioengine' },
+          { text: 'iio 1 docs', link: 'https://v14.iioengine.com' },
+        ],
+      },
+      { text: 'iioengine.com', link: 'https://iioengine.com' },
+    ],
+    // The guide first: llms.txt lists the pages in this order.
+    sidebar: {
+      '/': guide,
+      '/api/': [{ text: 'API reference', link: '/api/', items: apiSidebar }],
+    },
+    socialLinks: [{ icon: 'github', link: REPO }],
+    search: { provider: 'local' },
+    outline: { level: [2, 3] },
+    footer: {
+      message: 'Released under the MIT license.',
+      copyright: `Copyright © 2013–${new Date().getFullYear()} Sebastian Bierman-Lytle`,
+    },
+  },
+  vite: {
+    // The local search index is one chunk of about 600 KB, loaded only when search opens.
+    build: { chunkSizeWarningLimit: 1000 },
+    plugins: [
+      llmstxt({
+        domain: 'https://docs.iioengine.com',
+        // index.md is Getting started, not an empty home page.
+        excludeIndexPage: false,
+        description: 'A 2D game engine for browser games, in TypeScript.',
+        details: `Version ${version}. The guide that ships in the npm package, written for coding agents, is at https://docs.iioengine.com/GUIDE.md.`,
+      }),
+    ],
+    resolve: {
+      // The header's title is the iio block, as on iioengine.com (theme/NavBarTitle.vue), in
+      // place of the default theme's.
+      alias: [
+        {
+          find: /^.*\/VPNavBarTitle\.vue$/,
+          replacement: fileURLToPath(new URL('./theme/NavBarTitle.vue', import.meta.url)),
+        },
+      ],
+    },
+  },
+  // The agents' guide that ships in the package, served at /GUIDE.md from the one copy at the root.
+  async buildEnd(site) {
+    await copyFile(join(root, 'GUIDE.md'), join(site.outDir, 'GUIDE.md'))
+  },
+})

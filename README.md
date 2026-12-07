@@ -232,7 +232,11 @@ npm install
 npm run dev         # demos at http://localhost:5173/demos/
 npm run typecheck   # tsc over src, tests and demos
 npm run build       # dist/: ES build, UMD build and type declarations
+npm run docs:dev    # the docs site, with its API reference generated from the code
 ```
+
+The docs site, docs.iioengine.com, is in [`docs/`](docs/): VitePress guide pages and a TypeDoc API
+reference, built by `npm run docs:build` into `docs/.vitepress/dist/`.
 
 ## Contributing
 
@@ -274,7 +278,8 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 `test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
 On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `coverage`, the build,
-`test:package`, `lint:package` and a dry run of the npm publish on Node 22 and 24 for every pull
+`test:package`, `lint:package`, the docs build (`docs:build`, which fails on a dead link or a TypeDoc
+warning) and a dry run of the npm publish on Node 22 and 24 for every pull
 request and push to `main`; pull requests need it green to merge.
 
 ## Releasing
@@ -299,6 +304,9 @@ the release is what publishes to npm, from GitHub Actions, never from a laptop.
    [`scripts/release.mjs`](scripts/release.mjs) (`npm publish --provenance --access public`)
    through npm's trusted publishing: no npm token in the repository, and the npm page links the
    package to the commit and workflow run that built it.
+
+5. Deploy the docs: in Leviathan, Actions → Deploy iio docs, version `2.1.0`. It builds
+   docs.iioengine.com from the tag (`npm ci && npm run docs:build`) and uploads it.
 
 Versions with a prerelease part, such as `2.1.0-rc.1`, go out under the `next` dist-tag
 (`npm install iioengine@next`); other versions become `latest`.
