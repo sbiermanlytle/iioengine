@@ -2,11 +2,12 @@
 // (`npm run docs:build` runs TypeDoc first). The contributor docs beside them (the design doc,
 // plans and architecture rules) stay out of the site.
 import { existsSync } from 'node:fs'
-import { copyFile, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
+import { externalizeScripts, inlineCode } from './externalScripts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const { version, description } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
@@ -47,8 +48,8 @@ export default defineConfig({
   description,
   lang: 'en',
   cleanUrls: true,
-  // The site data and page hash map go in a script file rather than inline in every page, so the
-  // docs' Content-Security-Policy needs fewer inline-script hashes.
+  // The site data and page hash map go in one script file rather than inline in every page, where
+  // they would change with every build. transformHtml below moves the rest out of the pages.
   metaChunk: true,
   appearance: 'dark',
   lastUpdated: false,
@@ -113,8 +114,28 @@ export default defineConfig({
       ],
     },
   },
-  // The agents' guide that ships in the package, served at /GUIDE.md from the one copy at the root.
+  // The docs' Content-Security-Policy allows no inline scripts, so each one VitePress writes into a
+  // page (the dark-mode check, among others) is moved into a file and loaded from the same place
+  // (externalScripts.ts).
+  async transformHtml(html, _page, { siteConfig }) {
+    const { html: out, files } = externalizeScripts(html, siteConfig.site.base)
+    for (const file of files) {
+      const path = join(siteConfig.outDir, file.path)
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, file.code)
+    }
+    return out
+  },
   async buildEnd(site) {
+    // The agents' guide that ships in the package, served at /GUIDE.md from the one copy at the root.
     await copyFile(join(root, 'GUIDE.md'), join(site.outDir, 'GUIDE.md'))
+
+    // No page may be left with inline code: the CSP would block it.
+    const pages = (await readdir(site.outDir, { recursive: true })).filter((f) => f.endsWith('.html'))
+    const left = []
+    for (const page of pages) {
+      for (const code of inlineCode(await readFile(join(site.outDir, page), 'utf8'))) left.push(`${page}: ${code}`)
+    }
+    if (left.length) throw new Error(`iio docs: inline scripts the CSP would block:\n${left.join('\n')}`)
   },
 })
