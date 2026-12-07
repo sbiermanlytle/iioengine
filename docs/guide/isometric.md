@@ -68,6 +68,11 @@ game.camera.moveTo([SIZE / 2, SIZE / 2])
 Each entity sorts by its position, so a building that covers several tiles can draw behind
 something that stands in front of part of it. Sorting by each entity's whole footprint is to come.
 
+## Tutorial
+
+[Isometric explorer](../tutorials/isometric-explorer) builds the `explore` demo step by step: one
+game drawn top-down and isometric, `flat` shapes, and swapping `game.projection` while it runs.
+
 ## Demo
 
 [`explore`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/explore): one game drawn

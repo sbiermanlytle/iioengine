@@ -113,6 +113,11 @@ Background layers that scroll at a fraction of the camera's speed are to come as
 now, move background entities in `onUpdate` by a fraction of `game.camera.pos`, and give them low
 layers.
 
+## Tutorial
+
+[Platformer](../tutorials/platformer) builds the `platformer` demo step by step: the tile map, the
+`platformer()` behaviour, ground, and the camera's `follow` and `bounds`.
+
 ## Demos
 
 - [`platformer`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/platformer): the

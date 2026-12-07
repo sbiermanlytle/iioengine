@@ -144,6 +144,12 @@ Turn-based games don't need `onUpdate` at all: change the state in input handler
 sprites there. For a game that steps on a grid (snake, falling blocks), use
 `game.every(seconds, tick)`, and set the timer's `seconds` to speed it up.
 
+## Tutorials
+
+- [Quick start](../tutorials/quick-start): a player walking among spinning coins, with a camera.
+- [Tic-tac-toe](../tutorials/tic-tac-toe): a board game played with clicks, step by step.
+- [Snake](../tutorials/snake): a game stepped by a timer, step by step.
+
 ## Demos
 
 - [`explore`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/explore): one game drawn

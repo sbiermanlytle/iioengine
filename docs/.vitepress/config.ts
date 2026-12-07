@@ -30,6 +30,17 @@ const guide: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: 'Tutorials',
+    items: [
+      { text: 'All tutorials', link: '/tutorials/' },
+      { text: 'Quick start', link: '/tutorials/quick-start' },
+      { text: 'Tic-tac-toe', link: '/tutorials/tic-tac-toe' },
+      { text: 'Snake', link: '/tutorials/snake' },
+      { text: 'Platformer', link: '/tutorials/platformer' },
+      { text: 'Isometric explorer', link: '/tutorials/isometric-explorer' },
+    ],
+  },
+  {
     text: 'Views',
     items: [
       { text: 'Top-down', link: '/guide/top-down' },
@@ -66,7 +77,7 @@ const guide: DefaultTheme.SidebarItem[] = [
 // is renamed or removed fails the build.
 for (const { link } of guide.flatMap((group) => group.items ?? [])) {
   if (!link || link.startsWith('/api/')) continue
-  const page = link === '/' ? 'index.md' : `${link.slice(1)}.md`
+  const page = link.endsWith('/') ? `${link.slice(1)}index.md` : `${link.slice(1)}.md`
   if (!existsSync(join(root, 'docs', page))) throw new Error(`iio docs: the sidebar links to ${link}, which has no ${page}`)
 }
 
@@ -94,6 +105,7 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/', activeMatch: '^/($|guide/|changelog)' },
+      { text: 'Tutorials', link: '/tutorials/', activeMatch: '^/tutorials/' },
       { text: 'API', link: '/api/', activeMatch: '^/api/' },
       {
         text: `v${version}`,
@@ -131,9 +143,12 @@ export default defineConfig({
       }),
     ],
     resolve: {
-      // The header's title is the iio block, as on iioengine.com (theme/NavBarTitle.vue), in
-      // place of the default theme's.
       alias: [
+        // Tutorial steps and demos import the package by name, as a game would (LiveDemo.vue runs
+        // them); this points it at the working tree, as the root's vite.config.ts does.
+        { find: /^iioengine$/, replacement: join(root, 'src/index.ts') },
+        // The header's title is the iio block, as on iioengine.com (theme/NavBarTitle.vue), in
+        // place of the default theme's.
         {
           find: /^.*\/VPNavBarTitle\.vue$/,
           replacement: fileURLToPath(new URL('./theme/NavBarTitle.vue', import.meta.url)),

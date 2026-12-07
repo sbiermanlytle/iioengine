@@ -25,6 +25,14 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - `demos/catalog.json` lists the demos with their names, summaries, controls and whether they need
   Box2D; `demos/index.html` is built from it.
 
+### Docs
+
+- **Tutorials** on the docs site: Quick start, Tic-tac-toe, Snake, Platformer and Isometric
+  explorer, each built a step at a time, with every step's code on the page and running below it.
+  Each game's last step is its demo's `demo.ts`. The view guides link to their tutorials.
+- The Tic-Tac-Toe demo takes clicks with `game.onClick` on its nine squares, as its tutorial
+  teaches, instead of finding the square under the pointer itself.
+
 ### Fixed
 
 - `box2d()` no longer creates a physics world for a game destroyed while Box2D was loading; that

@@ -62,10 +62,10 @@ export function start(el: HTMLElement, options: DemoOptions = {}): DemoHandle {
     return LINES.find((l) => board[l[0]] && board[l[0]] === board[l[1]] && board[l[0]] === board[l[2]]) ?? null
   }
 
-  /** Plays the square at (c, r) for whoever's turn it is, as a click does. */
+  /** Plays the square at (c, r) for whoever's turn it is, as a click does. After a game, starts another. */
   function play(c: number, r: number): void {
     if (over) return reset()
-    if (c < 0 || c > 2 || r < 0 || r > 2 || board[r * 3 + c]) return
+    if (board[r * 3 + c]) return
     const mark = xTurn ? 'X' : 'O'
     board[r * 3 + c] = mark
     game.add({
@@ -97,10 +97,12 @@ export function start(el: HTMLElement, options: DemoOptions = {}): DemoHandle {
     }
   }
 
-  game.input.on('press', 'pointer', () => {
-    const [c, r] = iio.cellAt(game.input.pointer.world)
-    play(c, r)
-  })
+  // Nine squares to click, each one unit square. They have a collider and no sprite: clicks find
+  // them, and nothing is drawn.
+  for (let i = 0; i < 9; i++) {
+    game.add({ pos: [(i % 3) + 0.5, Math.floor(i / 3) + 0.5], collider: { box: [1, 1] }, tags: ['square'] })
+  }
+  game.onClick('square', (square) => play(Math.floor(square.pos.x), Math.floor(square.pos.y)))
 
   // A preview plays a random free square each move, and a new game a moment after one ends.
   if (preview) {
