@@ -10,7 +10,6 @@ instead of picking one.
 | `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
 | `docs/iio2-design.md` | The design record: interfaces, views, update order, physics | an interface, an option, the update order or the layout changes |
-| `docs/*-plan.md` | Plans for work in progress | the plan changes; update its status as PRs land |
 | `docs/architecture/` | These rules | a review catches the same thing twice, or a rule turns out wrong |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |
 
@@ -43,7 +42,9 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   `import * as iio from 'iioengine'` is a whole program: keep it one that typechecks.
 - The changelog page includes `CHANGELOG.md`, and the build copies `GUIDE.md` to `/GUIDE.md`: don't
   copy either into `docs/`.
-- The design doc, `docs/*-plan.md` and `docs/architecture/` are for engine contributors. The site
+- Plans for upcoming work don't go in this repository; once the work lands, what lasts goes into the
+  design doc, these rules, the README or the changelog.
+- The design doc and `docs/architecture/` are for engine contributors. The site
   leaves them out (`srcExclude` in `docs/.vitepress/config.ts`), so a page links to them on
   GitHub.
 - The pages carry no inline scripts, since docs.iioengine.com's CSP allows only the site's own

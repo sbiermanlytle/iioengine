@@ -2,7 +2,7 @@
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
 instead of picking one. See also [iio2-design.md](../iio2-design.md#collisions) and its Physics
-section, and [box2d-plan.md](../box2d-plan.md).
+section.
 
 Core collisions: `src/collision/collider.ts` (shapes and `overlap`), `spatialHash.ts`,
 `collisionSystem.ts` (rules and responses). Box2D: `src/box2d/`.

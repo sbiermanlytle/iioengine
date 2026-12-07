@@ -21,7 +21,7 @@ helps.
 | [input-and-assets.md](architecture/input-and-assets.md) | Input names and mapping, focus, pointer buttons, clicks, assets, audio unlock, where media lives | change input, clicking, the asset loader or sound, or add media |
 | [public-api-and-versioning.md](architecture/public-api-and-versioning.md) | `src/index.ts`, typed options, errors, the host page, semver, the changelog, packaging | add or change anything a game can call, or `package.json` |
 | [testing.md](architecture/testing.md) | What must be tested, Node and happy-dom, the Box2D tests, the coverage floor, package checks | write any code |
-| [docs-and-demos.md](architecture/docs-and-demos.md) | README, design doc and plans, demos and their accessibility | change behaviour the docs describe, or add or change a demo |
+| [docs-and-demos.md](architecture/docs-and-demos.md) | README, design doc, demos and their accessibility | change behaviour the docs describe, or add or change a demo |
 | [code-style.md](architecture/code-style.md) | Strict TypeScript, `.js` imports, file names, comments, imports | write any code |
 
 A new feature usually touches world-and-projections, testing and docs-and-demos together.
