@@ -230,13 +230,14 @@ Node 22.12 or later (22, 24 or 26+, the versions Vitest 5 supports).
 ```bash
 npm install
 npm run dev         # demos at http://localhost:5173/demos/
-npm run typecheck   # tsc over src, tests and demos
+npm run typecheck   # tsc over src, tests, demos and the tutorials' steps
 npm run build       # dist/: ES build, UMD build and type declarations
 npm run docs:dev    # the docs site, with its API reference generated from the code
 ```
 
-The docs site, docs.iioengine.com, is in [`docs/`](docs/): VitePress guide pages and a TypeDoc API
-reference, built by `npm run docs:build` into `docs/.vitepress/dist/`.
+The docs site, docs.iioengine.com, is in [`docs/`](docs/): VitePress guide pages, tutorials that
+run each step in the page, and a TypeDoc API reference, built by `npm run docs:build` into
+`docs/.vitepress/dist/`.
 
 ## Contributing
 

@@ -30,7 +30,7 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 |---|---|
 | `npm test` | Every test once (`npx vitest run tests/scene.test.ts -t "timers"` for one) |
 | `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
-| `npm run typecheck` | `tsc` over `src`, `tests` and `demos` |
+| `npm run typecheck` | `tsc` over `src`, `tests`, `demos` and `docs/tutorials` |
 | `npm run build` | `dist/`: ES build of both entries, UMD build of the core, declarations |
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |
 | `npm run lint:package` | `publint` and Are the Types Wrong for both entries |

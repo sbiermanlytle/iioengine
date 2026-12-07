@@ -17,5 +17,5 @@
       "iioengine/box2d": ["./src/box2d/index.ts"]
     }
   },
-  "include": ["src", "tests", "demos", "vite.config.ts", "vite.umd.config.ts"]
+  "include": ["src", "tests", "demos", "docs/tutorials", "vite.config.ts", "vite.umd.config.ts"]
 }

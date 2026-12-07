@@ -48,8 +48,27 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   GitHub.
 - A new page goes in the sidebar in `docs/.vitepress/config.ts`; the build fails if a sidebar link
   has no page.
+- `<LiveDemo src="...">` (`docs/.vitepress/theme/LiveDemo.vue`) runs a module that exports
+  `start(el, options)` in the page when the reader presses Run: a tutorial step or a demo. It loads
+  the module as a file of the build, so it needs no inline script.
 - The theme takes iioengine.com's colours from Leviathan's `kamino/src/iio-sites/brand.css` and
   `engine-theme.css`; change it when those change.
+
+## Tutorials
+
+`docs/tutorials/<name>.md` builds a game a step at a time. Each step is a whole program in
+`docs/tutorials/<name>/step-<n>.ts`, exporting `start(el, options)` as a demo does; the page shows
+it with VitePress's code import (`<<< ./snake/step-2.ts`) and runs it below with `<LiveDemo>`. The
+steps are type checked (`npm run typecheck` includes `docs/tutorials/`), so an API change that
+breaks one fails the PR.
+
+- A tutorial that ends as a demo shows and runs that demo's `demo.ts` as its last step, imported by
+  path, never copied: change the demo and the tutorial's last step changes with it. When a demo
+  changes, check that the steps before it and the page's words still lead up to it.
+- Each tutorial links its view's guide page and its demo on iioengine.com, and the guide page links
+  back. `tests/tutorials.test.ts` checks this, runs every step, and checks that the page shows and
+  runs every step in order.
+- Keep steps short: each adds one thing, and the page says why.
 
 ## One folder per demo
 
