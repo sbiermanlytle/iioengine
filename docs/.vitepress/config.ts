@@ -23,11 +23,38 @@ const KIT = 'https://cdn.iioinc.com/iio-sites'
 const guide: DefaultTheme.SidebarItem[] = [
   {
     text: 'Introduction',
-    items: [{ text: 'Getting started', link: '/' }],
+    items: [
+      { text: 'Getting started', link: '/' },
+      { text: 'Concepts', link: '/guide/concepts' },
+    ],
+  },
+  {
+    text: 'Views',
+    items: [
+      { text: 'Top-down', link: '/guide/top-down' },
+      { text: 'Three-quarter', link: '/guide/three-quarter' },
+      { text: 'Isometric', link: '/guide/isometric' },
+      { text: 'Side-scroller', link: '/guide/side-scroller' },
+      { text: 'Racer', link: '/guide/racer' },
+    ],
+  },
+  {
+    text: 'Building a game',
+    items: [
+      { text: 'Entities and drawing', link: '/guide/entities' },
+      { text: 'Behaviours', link: '/guide/behaviours' },
+      { text: 'Collisions', link: '/guide/collisions' },
+      { text: 'Input', link: '/guide/input' },
+      { text: 'Assets and sound', link: '/guide/assets' },
+      { text: 'Camera', link: '/guide/camera' },
+      { text: 'Physics with Box2D', link: '/guide/physics' },
+    ],
   },
   {
     text: 'More',
     items: [
+      { text: 'Coding agents', link: '/guide/coding-agents' },
+      { text: 'Coming from iio 1', link: '/guide/iio1' },
       { text: 'Changelog', link: '/changelog' },
       { text: 'API reference', link: '/api/' },
     ],
