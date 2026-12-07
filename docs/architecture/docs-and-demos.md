@@ -54,12 +54,14 @@ A demo is mounted and unmounted by pages it does not control, so:
 - `start()` does its asynchronous work (`box2d()`, `assets.load`) after returning the handle, and
   checks `game.destroyed` after each `await`, building nothing more once the game is gone. A
   rejection because the game was destroyed (`box2d()`'s `GAME_DESTROYED_MESSAGE`) resolves `ready`
-  quietly; only a real failure rejects it.
+  quietly; only a real failure rejects it. `ready` races the load against the game's `onDestroy`,
+  so it settles on `destroy()` even if a fetch never answers.
 - With `preview: true` the canvas takes no focus and is out of the tab order, no help text is
   drawn, and the demo plays itself (a pilot, random moves) or idles in a way that reads at 200
   pixels across, zooming out if it has to. `?preview` on a demo page's URL shows it.
 - `tests/demos.test.ts` starts and destroys every demo under happy-dom, with `preview` on and off
-  and before it has finished starting.
+  and before it has finished starting; `tests/demosStalled.test.ts` destroys each while its loading
+  never finishes.
 
 ## Demos are accessible
 

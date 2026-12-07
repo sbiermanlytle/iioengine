@@ -62,7 +62,9 @@ export function start(el: HTMLElement, options: ScrollShooterOptions = {}): Demo
   fit(game.width, game.height)
 
   const base = options.assetBase ?? CDN_ASSETS
-  const ready = game.assets
+  // Settles when the game is destroyed, so `ready` does too even if loading never finishes.
+  const unmounted = new Promise<void>((resolve) => game.onDestroy(resolve))
+  const loaded = game.assets
     .load({
       starSmall: `${base}/images/starSmall.png`,
       starBig: `${base}/images/starBig.png`,
@@ -85,6 +87,7 @@ export function start(el: HTMLElement, options: ScrollShooterOptions = {}): Demo
         if (!game.destroyed) throw error
       },
     )
+  const ready = Promise.race([loaded, unmounted])
   return { game, ready, destroy: () => game.destroy() }
 }
 

@@ -43,7 +43,9 @@ export function start(el: HTMLElement, options: DemoOptions = {}): DemoHandle {
   else game.canvas.focus()
 
   // Top-down: no gravity.
-  const ready = box2d(game).then(
+  // Settles when the game is destroyed, so `ready` does too even if loading never finishes.
+  const unmounted = new Promise<void>((resolve) => game.onDestroy(resolve))
+  const loaded = box2d(game).then(
     (physics) => {
       if (!game.destroyed) build(game, physics, options)
     },
@@ -52,6 +54,7 @@ export function start(el: HTMLElement, options: DemoOptions = {}): DemoHandle {
       if (!game.destroyed) throw error
     },
   )
+  const ready = Promise.race([loaded, unmounted])
   return { game, ready, destroy: () => game.destroy() }
 }
 
