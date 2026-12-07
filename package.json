@@ -1,7 +1,7 @@
 {
   "name": "iioengine",
   "version": "2.0.0",
-  "description": "A 2D game engine for top-down, side-scrolling, isometric and racing views.",
+  "description": "A 2D game engine for browser games, with a lightweight physics engine, optional Box2D integration and 5 camera perspectives: top-down, three-quarter, isometric, side-scrolling and a pseudo-3D racer.",
   "license": "MIT",
   "author": "Sebastian Bierman-Lytle",
   "type": "module",
