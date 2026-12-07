@@ -52,8 +52,17 @@ describe('docs scripts', () => {
   })
 
   it('leaves out the attributes an inline script ignores, so the moved one runs as it did', () => {
-    const { html, files } = externalizeScripts('<script defer async integrity="sha256-x" data-x="a&quot;b">go()</script>', '/')
-    expect(html).toBe(`<script data-x="a&quot;b" src="/${files[0]!.path}"></script>`)
+    const { html, files } = externalizeScripts(
+      '<script id="x" defer async blocking="render" crossorigin="anonymous" referrerpolicy="no-referrer" fetchpriority="high" integrity="sha256-x" charset="iso-8859-1" nomodule data-x="a&quot;b">go()</script>',
+      '/',
+    )
+    expect(html).toBe(`<script id="x" nomodule data-x="a&quot;b" src="/${files[0]!.path}"></script>`)
+  })
+
+  it('writes the code as it was, for the page to decode as UTF-8 with no charset of its own', () => {
+    const { html, files } = externalizeScripts('<script charset="iso-8859-1">const word = "café"</script>', '/')
+    expect(files[0]!.code).toBe('const word = "café"')
+    expect(html).toBe(`<script src="/${files[0]!.path}"></script>`)
   })
 
   it('finds inline scripts and event handlers a page has left', () => {

@@ -122,7 +122,7 @@ export default defineConfig({
     for (const file of files) {
       const path = join(siteConfig.outDir, file.path)
       await mkdir(dirname(path), { recursive: true })
-      await writeFile(path, file.code)
+      await writeFile(path, file.code, 'utf8')
     }
     return out
   },

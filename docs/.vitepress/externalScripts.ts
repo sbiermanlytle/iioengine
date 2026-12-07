@@ -32,11 +32,14 @@ const JAVASCRIPT_TYPES = new Set([
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'data'])
 
 /**
- * Attributes a browser ignores on an inline script but would act on once the script has a `src`:
- * `async` and `defer` would change when it runs, and `integrity` would check the file. A moved
- * script leaves them out, so it runs as it did inline.
+ * The `<script>` attributes the HTML standard applies only to a script with a `src`: how and when
+ * it is fetched (`async`, `defer`, `blocking`, `crossorigin`, `referrerpolicy`, `fetchpriority`),
+ * checked (`integrity`) and decoded (the obsolete `charset`). An inline script ignores them all,
+ * so a moved script leaves them out and runs as it did inline: in place, and decoded as UTF-8, the
+ * encoding its file is written in and the page's own. `type`, `language` and `nomodule` mean the
+ * same either way and are kept, as are attributes that aren't about the script, such as `id`.
  */
-const INLINE_ONLY_IGNORED = new Set(['async', 'defer', 'integrity'])
+const INLINE_ONLY_IGNORED = new Set(['async', 'defer', 'blocking', 'crossorigin', 'referrerpolicy', 'fetchpriority', 'integrity', 'charset'])
 
 const SVG = 'http://www.w3.org/2000/svg'
 
