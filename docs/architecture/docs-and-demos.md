@@ -8,6 +8,7 @@ instead of picking one.
 | File | What it is | Change it when |
 |---|---|---|
 | `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
+| `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
 | `docs/iio2-design.md` | The design record: interfaces, views, update order, physics | an interface, an option, the update order or the layout changes |
 | `docs/*-plan.md` | Plans for work in progress | the plan changes; update its status as PRs land |
 | `docs/architecture/` | These rules | a review catches the same thing twice, or a rule turns out wrong |
@@ -27,6 +28,28 @@ present tense.
 
 Write the docs in plain words, present tense, about the code as it is; development history goes in
 commits and PR descriptions, not in docs or comments.
+
+## The docs site
+
+`docs/` is a VitePress site and an npm workspace of its own (`docs/package.json`), so TypeDoc can
+run on TypeScript 6 while the engine builds with TypeScript 7. `npm run docs:dev` serves it and
+`npm run docs:build` builds it; CI runs the build, so a dead link, a broken `{@link}` in a doc
+comment, or an exported type that uses one the API doesn't export fails the PR.
+
+- The API reference (`docs/api/`) is generated from `src/index.ts` and `src/box2d/index.ts` and is
+  not committed. Document an export by its doc comment, not on a guide page.
+- The guide pages adapt the README, `GUIDE.md` and the design doc for people. When one of those
+  changes, change the page that says the same thing. Code on a page that starts with
+  `import * as iio from 'iioengine'` is a whole program: keep it one that typechecks.
+- The changelog page includes `CHANGELOG.md`, and the build copies `GUIDE.md` to `/GUIDE.md`: don't
+  copy either into `docs/`.
+- The design doc, `docs/*-plan.md` and `docs/architecture/` are for engine contributors. The site
+  leaves them out (`srcExclude` in `docs/.vitepress/config.ts`), so a page links to them on
+  GitHub.
+- A new page goes in the sidebar in `docs/.vitepress/config.ts`; the build fails if a sidebar link
+  has no page.
+- The theme takes iioengine.com's colours from Leviathan's `kamino/src/iio-sites/brand.css` and
+  `engine-theme.css`; change it when those change.
 
 ## One folder per demo
 

@@ -6,6 +6,14 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **A docs site**, for docs.iioengine.com, built from `docs/` with VitePress: getting started (with
+  jsDelivr for pages without a build step), concepts, a page for each view, entities, behaviours,
+  collisions, input, assets, the camera, Box2D, coding agents and coming from iio 1, plus an API
+  reference generated from the code by TypeDoc. It also serves `llms.txt`, `llms-full.txt`, each
+  page as Markdown, and `GUIDE.md`.
+
 ## [2.0.0] - 2026-12-05
 
 The first release of iio 2: a rewrite of iio Engine in TypeScript. It is not compatible with iio 1,

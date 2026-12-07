@@ -1,0 +1,24 @@
+{
+  // The API reference. TypeDoc reads both entry points and writes Markdown pages, with a sidebar
+  // for VitePress, into api/ (not committed). It runs on TypeScript 6, this workspace's own: the
+  // engine builds with TypeScript 7, which has no compiler API for TypeDoc to use.
+  "$schema": "https://typedoc-plugin-markdown.org/schema.json",
+  "entryPoints": ["../src/index.ts", "../src/box2d/index.ts"],
+  "tsconfig": "./tsconfig.typedoc.json",
+  "out": "./api",
+  "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme", "./typedoc-module-names.mjs"],
+  "docsRoot": ".",
+  "readme": "none",
+  "hideBreadcrumbs": true,
+  // "Defined in" links to the line on GitHub, at the commit the docs were built from.
+  "sourceLinkTemplate": "https://github.com/sbiermanlytle/iioengine/blob/{gitRevision}/{path}#L{line}",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  // Any warning (a broken {@link}, a public type that uses one the API doesn't export) fails the
+  // build, and with it CI.
+  "treatWarningsAsErrors": true,
+  "validation": { "notExported": true, "invalidLink": true, "rewrittenLink": true },
+  // Private aliases that public types use. Exporting them would change the API; the pages show
+  // them by name.
+  "intentionallyNotExported": ["AudioPath", "Point"]
+}
