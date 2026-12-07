@@ -18,7 +18,7 @@ physics is the second entry point, `iioengine/box2d`. The design record is
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`index.html` + `main.ts`), listed in `demos/index.html` |
-| `docs/` | The design doc, plans, and the rules in `docs/architecture/` |
+| `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), plus the design doc, plans and the rules in `docs/architecture/`, which the site leaves out |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
 | `archived-v1/` | iio 1, kept as it was. Never edit it |
 
@@ -35,17 +35,19 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |
 | `npm run lint:package` | `publint` and Are the Types Wrong for both entries |
 | `npm run dev` | The demos at `http://localhost:5173/demos/` |
+| `npm run docs:dev` | The docs site at `http://localhost:5173/`, with the API reference generated first |
+| `npm run docs:build` | The docs site into `docs/.vitepress/dist/`; fails on a dead link or a TypeDoc warning |
 
 Before opening a PR, run `npm run typecheck`, `npm run coverage` and `npm run build`; run
 `test:package` and `lint:package` too when you touch `package.json`, `src/index.ts`, `src/box2d/`
-or the build config.
+or the build config, and `docs:build` when you touch `docs/` or the doc comments of exports.
 
 ## Rules every change follows
 
 The reasons and examples are in the files below.
 
 1. Tests come with every change; a bug fix comes with a test that fails without it.
-2. The README, `docs/iio2-design.md` and `demos/index.html` stay true in the same PR; what is not built says "to come".
+2. The README, the docs site's pages, `docs/iio2-design.md` and `demos/index.html` stay true in the same PR; what is not built says "to come".
 3. No runtime `dependencies`. Box2D (`box2d3-wasm`) is an optional peer, imported only under `src/box2d/`.
 4. No new images, audio or fonts in git; media goes on `cdn.iioinc.com` (demos may reuse `archived-v1/` files). The one exception is README media in `.github/assets/`, which is not in the npm package.
 5. One behaviour object per entity, never shared: behaviours keep state.
@@ -80,7 +82,7 @@ Read [`docs/architecture.md`](docs/architecture.md), then the files for what you
 ## Pull requests and releases
 
 - `main` takes pull requests only. CI (`.github/workflows/ci.yml`) runs typecheck, coverage, build,
-  `test:package`, `lint:package` and a publish dry run on Node 22 and 24, through the shared
+  `test:package`, `lint:package`, `docs:build` and a publish dry run on Node 22 and 24, through the shared
   `.github/actions/check`; `Test (Node 22)` and `Test (Node 24)` are required checks, and a PR
   needs one approving review.
 - One topic per PR. Say what changed and why, and list the checks you ran with their results.

@@ -1,0 +1,20 @@
+{
+  "name": "iioengine-docs",
+  "private": true,
+  "description": "docs.iioengine.com: the VitePress site and its TypeDoc API reference. A workspace of its own so TypeDoc can use TypeScript 6, while the engine builds with TypeScript 7.",
+  "type": "module",
+  "scripts": {
+    "api": "typedoc",
+    "dev": "npm run api && vitepress dev",
+    "build": "npm run api && vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typedoc-vitepress-theme": "^1.1.4",
+    "typescript": "~6.0.3",
+    "vitepress": "^1.6.4",
+    "vitepress-plugin-llms": "^1.15.0"
+  }
+}

@@ -1,8 +1,9 @@
 # Every check a change has to pass, shared by the CI workflow (ci.yml) and the release workflow
 # (release.yml) so a release is tested exactly as pull requests are. Expects the repository checked
-# out and Node set up; leaves the built package in dist/ and the coverage report in coverage/.
+# out and Node set up; leaves the built package in dist/, the coverage report in coverage/ and the
+# docs site in docs/.vitepress/dist/.
 name: Check
-description: Install, typecheck, test with coverage, build, and test and lint the packed package.
+description: Install, typecheck, test with coverage, build, test and lint the packed package, and build the docs.
 runs:
   using: composite
   steps:
@@ -17,4 +18,8 @@ runs:
     - run: npm run test:package -- --no-build
       shell: bash
     - run: npm run lint:package -- --no-build
+      shell: bash
+    # The docs site (docs.iioengine.com): TypeDoc's API reference, then VitePress. A dead link, a
+    # broken {@link} or an exported type missing from the docs fails it.
+    - run: npm run docs:build
       shell: bash

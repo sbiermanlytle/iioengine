@@ -64,7 +64,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "test:package": "node scripts/test-package.mjs",
-    "lint:package": "node scripts/lint-package.mjs"
+    "lint:package": "node scripts/lint-package.mjs",
+    "docs:dev": "npm run dev -w docs --",
+    "docs:build": "npm run build -w docs"
   },
   "peerDependencies": {
     "box2d3-wasm": "^6.0.0"
@@ -83,5 +85,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
-  }
+  },
+  "workspaces": [
+    "docs"
+  ]
 }
