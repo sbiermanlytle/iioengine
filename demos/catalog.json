@@ -1,0 +1,210 @@
+{
+  "demos": [
+    {
+      "folder": "explore",
+      "slug": "explore",
+      "name": "Explore",
+      "label": "Explore demo",
+      "summary": "Walk a map collecting coins, and switch between the top-down and isometric views with the same game code.",
+      "controls": [
+        { "input": "Arrow keys or W A S D", "action": "Walk" },
+        { "input": "P", "action": "Switch between the top-down and isometric views" },
+        { "input": "Click", "action": "Ping a tile" }
+      ],
+      "box2d": false,
+      "iio1": false
+    },
+    {
+      "folder": "platformer",
+      "slug": "platformer",
+      "name": "Platformer",
+      "label": "Platformer demo",
+      "summary": "Run and jump to the flag in the side-scroller view, using the `platformer()` behaviour.",
+      "controls": [
+        { "input": "Arrow keys or A and D", "action": "Run" },
+        { "input": "Space, W or the up arrow", "action": "Jump" },
+        { "input": "R", "action": "Restart" }
+      ],
+      "box2d": false,
+      "iio1": false
+    },
+    {
+      "folder": "garden",
+      "slug": "garden",
+      "name": "Garden",
+      "label": "Garden demo",
+      "summary": "The three-quarter top-down view, where walls show their fronts and you can walk behind trees. Q and E tilt the camera.",
+      "controls": [
+        { "input": "Arrow keys or W A S D", "action": "Walk and find the gems" },
+        { "input": "Q and E", "action": "Tilt the view" },
+        { "input": "Click", "action": "Ping the ground" }
+      ],
+      "box2d": false,
+      "iio1": false
+    },
+    {
+      "folder": "racer",
+      "slug": "racer",
+      "name": "Racer",
+      "label": "Racer demo",
+      "summary": "Three laps of a pseudo-3D track with bends, hills and traffic, using the `road` projection and `carHandling`.",
+      "controls": [
+        { "input": "Up arrow or W", "action": "Accelerate" },
+        { "input": "Down arrow or S", "action": "Brake" },
+        { "input": "Left and right arrows, or A and D", "action": "Steer" },
+        { "input": "R", "action": "Restart" }
+      ],
+      "box2d": false,
+      "iio1": false
+    },
+    {
+      "folder": "shapes",
+      "slug": "shapes",
+      "name": "Shapes",
+      "label": "Collision shapes demo",
+      "summary": "Every collider shape (box, circle, ellipse, turning polygons, a line) blocking a ball, and lighting up when clicked. V switches to isometric.",
+      "controls": [
+        { "input": "Arrow keys or W A S D", "action": "Move the ball" },
+        { "input": "Click or tap a shape", "action": "Light it up" },
+        { "input": "V", "action": "Switch between the top-down and isometric views" }
+      ],
+      "box2d": false,
+      "iio1": false
+    },
+    {
+      "folder": "drawing",
+      "slug": "drawing",
+      "name": "Drawing",
+      "label": "Drawing demo",
+      "summary": "Gradients, shadows, dashed lines, ellipses, clipping and image options. Space switches between the top-down and isometric views.",
+      "controls": [{ "input": "Space", "action": "Switch between the top-down and isometric views" }],
+      "box2d": false,
+      "iio1": false
+    },
+    {
+      "folder": "motion",
+      "slug": "motion",
+      "name": "Motion",
+      "label": "Motion demo",
+      "summary": "A ship on a Bézier path, a lamp swinging about its hook, a gear speeding up, and a beacon to play backwards, stop, step or hide the gear.",
+      "controls": [
+        { "input": "Space", "action": "Play the beacon backwards once" },
+        { "input": "S", "action": "Stop or resume the beacon" },
+        { "input": "Left and right arrows", "action": "Step the beacon's frames while it is stopped" },
+        { "input": "H", "action": "Hide or show the gear" }
+      ],
+      "box2d": false,
+      "iio1": false
+    },
+    {
+      "folder": "billiards",
+      "slug": "billiards",
+      "name": "Billiards",
+      "label": "Billiards demo",
+      "summary": "Box2D physics in the top-down view, with no gravity. Pull back from the white ball and let go to shoot; pockets are sensors.",
+      "controls": [
+        { "input": "Press on the white ball, pull back and release", "action": "Shoot" },
+        { "input": "R", "action": "Rack the balls again" },
+        { "input": "D", "action": "Show Box2D's debug drawing" }
+      ],
+      "box2d": true,
+      "iio1": false
+    },
+    {
+      "folder": "box2d",
+      "slug": "box2d",
+      "name": "Box2D",
+      "label": "Box2D demo",
+      "summary": "Shapes rain into a box; grab and throw them. Needs `box2d3-wasm`, through `iioengine/box2d`.",
+      "controls": [
+        { "input": "Press and drag a shape", "action": "Grab and throw it" },
+        { "input": "Space", "action": "Drop a burst of shapes" },
+        { "input": "D", "action": "Show Box2D's debug drawing" },
+        { "input": "R", "action": "Clear the box" }
+      ],
+      "box2d": true,
+      "iio1": true
+    },
+    {
+      "folder": "scrollshooter",
+      "slug": "scroll-shooter",
+      "name": "Scroll Shooter",
+      "label": "Scroll Shooter demo",
+      "summary": "Fly through a meteor field and blast it apart.",
+      "controls": [
+        { "input": "Arrow keys or W A S D", "action": "Fly the ship" },
+        { "input": "Space", "action": "Fire" },
+        { "input": "M", "action": "Mute or unmute the sound" }
+      ],
+      "box2d": false,
+      "iio1": true
+    },
+    {
+      "folder": "snake",
+      "slug": "snake",
+      "name": "Snake",
+      "label": "Snake demo",
+      "summary": "Steer to the food and grow, faster with every bite.",
+      "controls": [{ "input": "Arrow keys or W A S D", "action": "Steer the snake" }],
+      "box2d": false,
+      "iio1": true
+    },
+    {
+      "folder": "minesweeper",
+      "slug": "minesweeper",
+      "name": "Minesweeper",
+      "label": "Minesweeper demo",
+      "summary": "Clear the grid; right click to flag.",
+      "controls": [
+        { "input": "Click a square", "action": "Uncover it" },
+        { "input": "Right click, or F over a square", "action": "Flag it" }
+      ],
+      "box2d": false,
+      "iio1": true
+    },
+    {
+      "folder": "colorgrid",
+      "slug": "color-grid",
+      "name": "Color Grid",
+      "label": "Color Grid demo",
+      "summary": "Squares shrink away and return in new colours.",
+      "controls": [],
+      "box2d": false,
+      "iio1": true
+    },
+    {
+      "folder": "life",
+      "slug": "conways-game-of-life",
+      "name": "Conway's Game of Life",
+      "label": "Conway's Game of Life demo",
+      "summary": "From a pulsar, or click to seed your own.",
+      "controls": [
+        { "input": "Space or P", "action": "Pause or run" },
+        { "input": "Right arrow", "action": "Step one generation while paused" },
+        { "input": "Click", "action": "Seed a cell" }
+      ],
+      "box2d": false,
+      "iio1": true
+    },
+    {
+      "folder": "snow",
+      "slug": "snow",
+      "name": "Snow",
+      "label": "Snow demo",
+      "summary": "Hundreds of drifting snowflakes.",
+      "controls": [],
+      "box2d": false,
+      "iio1": true
+    },
+    {
+      "folder": "tictactoe",
+      "slug": "tic-tac-toe",
+      "name": "Tic-Tac-Toe",
+      "label": "Tic-Tac-Toe demo",
+      "summary": "Two players, one screen.",
+      "controls": [{ "input": "Click a square", "action": "Place X or O" }],
+      "box2d": false,
+      "iio1": true
+    }
+  ]
+}

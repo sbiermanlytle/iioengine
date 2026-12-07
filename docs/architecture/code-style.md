@@ -21,8 +21,9 @@ function first<T>(list: readonly T[]): T | undefined { return list[0] }
 
 - Relative imports in `src/` end in `.js` (`from '../math/vec.js'`). The declarations are built
   with NodeNext (`tsconfig.build.json`), which rejects a relative import without its extension, so
-  `dist/index.d.ts` resolves for every consumer (#47). Tests and demos import `'../src'` and are not
-  built, so they don't need it.
+  `dist/index.d.ts` resolves for every consumer (#47). Tests import `'../src'`, and demos import
+  `'iioengine'` and `'iioengine/box2d'` (which `vite.config.ts` and `tsconfig.json` point at `src/`);
+  neither is built, so they don't need it.
 - Types are imported with `import type` (or `type` on the name), as `verbatimModuleSyntax`
   requires.
 - Imports go at the top of the file. The only dynamic `import()` in `src/` is Box2D's, so the core

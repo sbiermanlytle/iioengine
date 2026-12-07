@@ -24,55 +24,28 @@
   <body>
     <main>
       <h1>iio 2 demos</h1>
-      <ul>
-        <li>
-          <a href="./explore/">Explore</a>: walk a map collecting coins, and switch between the top-down and
-          isometric views with the same game code.
-        </li>
-        <li>
-          <a href="./platformer/">Platformer</a>: run and jump to the flag in the side-scroller view,
-          using the <code>platformer()</code> behaviour.
-        </li>
-        <li>
-          <a href="./garden/">Garden</a>: the three-quarter top-down view, where walls show their fronts
-          and you can walk behind trees. Q and E tilt the camera.
-        </li>
-        <li>
-          <a href="./racer/">Racer</a>: three laps of a pseudo-3D track with bends, hills and traffic,
-          using the <code>road</code> projection and <code>carHandling</code>.
-        </li>
-        <li>
-          <a href="./shapes/">Shapes</a>: every collider shape (box, circle, ellipse, turning polygons,
-          a line) blocking a ball, and lighting up when clicked. V switches to isometric.
-        </li>
-        <li>
-          <a href="./drawing/">Drawing</a>: gradients, shadows, dashed lines, ellipses, clipping and image
-          options. Space switches between the top-down and isometric views.
-        </li>
-        <li>
-          <a href="./billiards/">Billiards</a>: Box2D physics in the top-down view, with no gravity.
-          Pull back from the white ball and let go to shoot; pockets are sensors.
-        </li>
-      </ul>
+      <ul id="new"></ul>
       <h2>iio 1 demos, rebuilt</h2>
-      <ul>
-        <li>
-          <a href="./box2d/">Box2D</a>: shapes rain into a box; grab and throw them. Needs
-          <code>box2d3-wasm</code>, through <code>iioengine/box2d</code>.
-        </li>
-        <li><a href="./scrollshooter/">Scroll Shooter</a>: fly through a meteor field and blast it apart.</li>
-        <li><a href="./snake/">Snake</a>: steer to the food and grow, faster with every bite.</li>
-        <li><a href="./minesweeper/">Minesweeper</a>: clear the grid; right click to flag.</li>
-        <li><a href="./colorgrid/">Color Grid</a>: squares shrink away and return in new colours.</li>
-        <li><a href="./life/">Conway's Game of Life</a>: from a pulsar, or click to seed your own.</li>
-        <li><a href="./snow/">Snow</a>: hundreds of drifting snowflakes.</li>
-        <li>
-          <a href="./motion/">Motion</a>: a ship on a Bézier path, a lamp swinging about its hook, a gear
-          speeding up, and a beacon to play backwards (space), stop (S), step (arrow keys) or hide the gear (H).
-        </li>
-        <li><a href="./tictactoe/">Tic-Tac-Toe</a>: two players, one screen.</li>
-      </ul>
+      <ul id="iio1"></ul>
       <p>iio 1 demos are in <code>archived-v1/demos</code>.</p>
     </main>
+    <script type="module">
+      // The list comes from catalog.json, which iioengine.com reads too.
+      import catalog from './catalog.json'
+
+      for (const demo of catalog.demos) {
+        const item = document.createElement('li')
+        const link = document.createElement('a')
+        link.href = `./${demo.folder}/`
+        link.textContent = demo.name
+        item.append(link, ': ')
+        // `code` in a summary is shown as code.
+        demo.summary.split('`').forEach((part, i) => {
+          if (i % 2 === 0) item.append(part)
+          else item.appendChild(document.createElement('code')).textContent = part
+        })
+        document.getElementById(demo.iio1 ? 'iio1' : 'new').append(item)
+      }
+    </script>
   </body>
 </html>

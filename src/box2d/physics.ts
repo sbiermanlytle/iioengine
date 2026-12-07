@@ -34,7 +34,7 @@ import { outline, type Rect } from './solids.js'
  * `Scene`. `onDraw` is only needed for `debugDraw`.
  */
 export type PhysicsGame = Pick<Game, 'projection' | 'scene' | 'onAfterUpdate' | 'onRemove' | 'onDestroy'> &
-  Partial<Pick<Game, 'onDraw'>>
+  Partial<Pick<Game, 'onDraw' | 'destroyed'>>
 
 /**
  * `dynamic` bodies move under forces and collisions. `kinematic` bodies move only by their entity's

@@ -44,16 +44,19 @@ iio ships as an ES module with type declarations, plus a UMD build (`dist/iio.um
 ## Demos
 
 The demos are in [`demos/`](demos/); run them with `npm run dev` from a clone (see
-[Developing](#developing)).
+[Developing](#developing)). Each is a module, `demos/<name>/demo.ts`, whose `start(el, options)`
+mounts it in any element and returns a handle to destroy it, so a page can embed it or run it as a
+small self-playing preview. [`demos/catalog.json`](demos/catalog.json) lists them with their
+controls.
 
 | Demo | Shows |
 |---|---|
-| [`explore`](demos/explore/main.ts) | One game drawn top-down and isometric, switching while it runs |
-| [`garden`](demos/garden/main.ts) | The three-quarter view, walking behind trees, tilting the camera |
-| [`platformer`](demos/platformer/main.ts) | The side-scroller and the `platformer()` behaviour |
-| [`racer`](demos/racer/main.ts) | The pseudo-3D `road` projection and `carHandling()` |
-| [`shapes`](demos/shapes/main.ts), [`drawing`](demos/drawing/main.ts), [`motion`](demos/motion/main.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
-| [`box2d`](demos/box2d/main.ts), [`billiards`](demos/billiards/main.ts) | Box2D physics in the side-scroller and top-down views |
+| [`explore`](demos/explore/demo.ts) | One game drawn top-down and isometric, switching while it runs |
+| [`garden`](demos/garden/demo.ts) | The three-quarter view, walking behind trees, tilting the camera |
+| [`platformer`](demos/platformer/demo.ts) | The side-scroller and the `platformer()` behaviour |
+| [`racer`](demos/racer/demo.ts) | The pseudo-3D `road` projection and `carHandling()` |
+| [`shapes`](demos/shapes/demo.ts), [`drawing`](demos/drawing/demo.ts), [`motion`](demos/motion/demo.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
+| [`box2d`](demos/box2d/demo.ts), [`billiards`](demos/billiards/demo.ts) | Box2D physics in the side-scroller and top-down views |
 
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe. The design, with the reasons behind it, is in
@@ -161,7 +164,8 @@ game.input.on('release', 'pointer', () => grab?.release())
 - **Loading.** `box2d()` loads Box2D's single-threaded `compat` build; `{ threads: true }` uses the
   faster `deluxe` build on cross-origin isolated pages, and `{ factory }` takes Box2D loaded some
   other way. Without `box2d3-wasm` installed, `box2d()` rejects with a message saying to install it.
-  Vite serves and bundles the wasm with no extra configuration. Removing an entity or destroying
+  If the game is destroyed while Box2D loads, `box2d()` creates no world and rejects with
+  `GAME_DESTROYED_MESSAGE`; check `game.destroyed` after awaiting it. Vite serves and bundles the wasm with no extra configuration. Removing an entity or destroying
   the game frees its Box2D values.
 
 The full API and its design are in [docs/iio2-design.md](docs/iio2-design.md#physics-optional) and
