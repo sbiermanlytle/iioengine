@@ -33,6 +33,12 @@ describe('docs site', () => {
     programs(readFileSync(join(root, 'docs', page), 'utf8')).map((b) => ({ ...b, page })),
   )
 
+  it('has a whole program on each view page', () => {
+    for (const view of ['top-down', 'three-quarter', 'isometric', 'side-scroller', 'racer', 'physics']) {
+      expect(blocks.some((b) => b.page === `guide/${view}.md`)).toBe(true)
+    }
+  })
+
   it('every whole program typechecks against the API', () => {
     const dir = mkdtempSync(join(tmpdir(), 'iioengine-docs-'))
     try {
