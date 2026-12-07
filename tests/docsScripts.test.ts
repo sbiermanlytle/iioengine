@@ -44,6 +44,12 @@ describe('docs scripts', () => {
     expect(inlineCode('<a title="a > b" href=/x onmouseover=go()>x</a>')).toHaveLength(1)
     expect(inlineCode('<a href="javascript:go()">x</a>')).toHaveLength(1)
     expect(inlineCode('<a href=JavaScript:go()>x</a>')).toHaveLength(1)
+    // Character references and the tabs and newlines the URL parser drops don't hide the scheme.
+    expect(inlineCode('<a href=java&#x09;script:alert(1)>x</a>')).toHaveLength(1)
+    expect(inlineCode('<a href="java&Tab;script&colon;go()">x</a>')).toHaveLength(1)
+    expect(inlineCode('<a href="&#106;avascript:go()">x</a>')).toHaveLength(1)
+    expect(inlineCode('<a href=" \njavascript:go()">x</a>')).toHaveLength(1)
+    expect(inlineCode('<form action="javascript:go()"></form>')).toHaveLength(1)
     expect(inlineCode('<script type="module">import "/a.js"</script>')).toHaveLength(1)
   })
 
@@ -52,6 +58,29 @@ describe('docs scripts', () => {
     expect(inlineCode('<code>&lt;button onclick="go()"&gt;</code>')).toEqual([])
     expect(inlineCode('<a title="say onclick=go()" href="/one">x</a>')).toEqual([])
     expect(inlineCode('<div data-online="yes" class="online"></div>')).toEqual([])
+    expect(inlineCode('<span title="javascript: the language">x</span>')).toEqual([])
+    expect(inlineCode('<a href="/guide/javascript">x</a>')).toEqual([])
+  })
+
+  it('does not read script, style or comment contents as markup', () => {
+    expect(inlineCode('<script type="application/json">{"example":"<img onerror=go()>"}</script>')).toEqual([])
+    expect(inlineCode('<script src="/a.js">"<img onerror=go()>"</script>')).toEqual([])
+    expect(inlineCode('<style>a[title="<img onerror=go()>"]{}</style>')).toEqual([])
+    expect(inlineCode('<!-- <button onclick=go()> -->')).toEqual([])
+    // An executable inline script is still reported, once.
+    expect(inlineCode('<script>"<img onerror=go()>"</script>')).toHaveLength(1)
+  })
+
+  it('reads type and src as attributes, not as parts of other names', () => {
+    expect(externalizeScripts('<script data-type="application/json">go()</script>', '/').files).toHaveLength(1)
+    expect(externalizeScripts('<script data-src="/a.js">go()</script>', '/').files).toHaveLength(1)
+    expect(externalizeScripts('<script type=" Application/JSON ">{}</script>', '/').files).toEqual([])
+  })
+
+  it('refuses a script whose relative imports would resolve from assets/', () => {
+    expect(() => externalizeScripts('<script type="module">import "./feature.js"</script>', '/')).toThrow(/imports/)
+    expect(() => externalizeScripts('<script type=module>go()</script>', '/')).toThrow(/imports/)
+    expect(() => externalizeScripts('<script>import("./feature.js")</script>', '/')).toThrow(/imports/)
   })
 
   it('refuses an inline import map, which cannot load from a file', () => {
