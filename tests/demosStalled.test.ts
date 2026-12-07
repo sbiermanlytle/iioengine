@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Game } from '../src'
 import catalog from '../demos/catalog.json'
 
 // A page may unmount a demo while its Box2D or assets are still loading, and a load can stall (a
@@ -23,11 +24,13 @@ describe.each(catalog.demos.map((d) => d.folder))('demos/%s', (folder) => {
     vi.spyOn((await import('../src')).Assets.prototype, 'load').mockReturnValue(new Promise(() => {}))
 
     const { start } = (await import(`../demos/${folder}/demo.ts`)) as {
-      start(el: HTMLElement, options?: { preview?: boolean }): { ready: Promise<void>; destroy(): void }
+      start(el: HTMLElement, options?: { preview?: boolean }): { game: Game; ready: Promise<void>; destroy(): void }
     }
     const el = document.createElement('div')
     document.body.appendChild(el)
     const handle = start(el, { preview: true })
+    // No frames: the stub canvas draws nothing, and gradients need a real one.
+    handle.game.pause()
     // Let startup reach the stalled step (Box2D's factory is called once its import resolves).
     await new Promise((resolve) => setTimeout(resolve, 0))
     handle.destroy()
