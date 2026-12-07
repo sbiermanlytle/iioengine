@@ -18,7 +18,7 @@ physics is the second entry point, `iioengine/box2d`. The design record is
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
-| `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), plus the design doc, plans and the rules in `docs/architecture/`, which the site leaves out |
+| `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), plus the design doc and the rules in `docs/architecture/`, which the site leaves out (plans for upcoming work don't live in this repository) |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
 | `archived-v1/` | iio 1, kept as it was. Never edit it |
 

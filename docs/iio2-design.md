@@ -354,7 +354,7 @@ Each fixed update runs: `savePrev` on every entity, `onUpdate` listeners, timers
 (behaviours, `onUpdate`, then `vel` and `spin` unless `integrate` is false), `onAfterUpdate`
 listeners, collision rules, then removals, when `onRemove` listeners hear about each entity leaving.
 `game.onDestroy` runs once as the game is destroyed. These are what an optional system such as
-physics (`docs/box2d-plan.md`) plugs into: it steps after entity updates, owns the positions of
+physics (see Physics (optional) below) plugs into: it steps after entity updates, owns the positions of
 entities with `integrate: false`, and frees its own objects on removal and destroy.
 
 ## The four views
@@ -453,7 +453,17 @@ iioengine` does not install it, and a game that wants physics runs `npm install 
 `box2d(game)` imports it only when called, so the core entry never references it, and the ES build
 shares common code between the two entries in one chunk. The UMD build is the core only.
 `npm run test:package` packs the package, installs it into an empty project and checks all of this.
-The plan is in [box2d-plan.md](box2d-plan.md).
+
+**Why `box2d3-wasm`** (chosen in December 2026): it is Erin Catto's Box2D v3 compiled to WebAssembly,
+maintained, typed and MIT-licensed, and it runs in Node, so the integration is tested against the
+real engine. Box2D v3 stacks and settles far more stably than v2, handles fast objects better and is
+much faster. The alternatives were older: `planck` (an actively maintained TypeScript port of Box2D
+v2, the best plain-JavaScript option), `phaser-box2d` (a Box2D v3.0 port, unmaintained),
+`@box2d/core` and `box2d-wasm` (v2.4, stale), and iio 1's `box2dweb` (v2.1, GPL). Its costs are
+handled here: it loads asynchronously, so only `box2d()` is async; its C values must be freed, which
+`src/box2d/` does so games never see them; it has one maintainer, so the API is iio's own and a
+`planck` backend could stand in without changing games; and its threaded build needs a
+cross-origin-isolated page, so `compat` is the default.
 
 ```ts
 const physics = await box2d(game, { gravity, subSteps, threads, factory })
