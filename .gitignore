@@ -1,5 +1,6 @@
 node_modules
 dist
+*.tgz
 .DS_Store
 coverage
 # The docs site's generated API reference, build and cache (npm run docs:build)

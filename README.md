@@ -58,6 +58,10 @@ controls.
 | [`shapes`](demos/shapes/demo.ts), [`drawing`](demos/drawing/demo.ts), [`motion`](demos/motion/demo.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
 | [`box2d`](demos/box2d/demo.ts), [`billiards`](demos/billiards/demo.ts) | Box2D physics in the side-scroller and top-down views |
 
+To start from a whole game instead, `iioengine/templates/platformer` plays a platformer from a
+manifest of images and settings, drawing shapes for whatever has no image; see
+[GUIDE.md](GUIDE.md#a-platformer-from-a-manifest).
+
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe. The design, with the reasons behind it, is in
 [docs/iio2-design.md](docs/iio2-design.md).
@@ -229,7 +233,7 @@ Node 22.12 or later (22, 24 or 26+, the versions Vitest 5 supports).
 ```bash
 npm install
 npm run dev         # demos at http://localhost:5173/demos/
-npm run typecheck   # tsc over src, tests, demos and the tutorials' steps
+npm run typecheck   # tsc over src, templates, tests, demos and the tutorials' steps
 npm run build       # dist/: ES build, UMD build and type declarations
 npm run docs:dev    # the docs site, with its API reference generated from the code
 ```
@@ -253,8 +257,8 @@ are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's
 | `npm test` | Runs every test in `tests/` once with Vitest. |
 | `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
 | `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
-| `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks both entries load, and that Box2D stays optional. |
-| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
+| `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks every entry loads, and that Box2D stays optional. |
+| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine`, `iioengine/box2d` and `iioengine/templates/platformer`). |
 
 The tests run in Node; no browser is needed. Tests that touch the DOM (canvas, input, clicks)
 start with `// @vitest-environment happy-dom`, which runs them under

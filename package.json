@@ -17,12 +17,19 @@
     "./box2d": {
       "types": "./dist/box2d/index.d.ts",
       "import": "./dist/box2d.js"
+    },
+    "./templates/platformer": {
+      "types": "./dist/templates/platformer/index.d.ts",
+      "import": "./dist/templates/platformer.js"
     }
   },
   "typesVersions": {
     "*": {
       "box2d": [
         "./dist/box2d/index.d.ts"
+      ],
+      "templates/platformer": [
+        "./dist/templates/platformer/index.d.ts"
       ]
     }
   },
@@ -57,7 +64,7 @@
   ],
   "scripts": {
     "dev": "vite --open /demos/",
-    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build --config vite.umd.config.ts && tsc -p tsconfig.build.json && tsc -p tsconfig.templates.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",

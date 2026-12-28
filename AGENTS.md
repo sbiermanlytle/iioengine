@@ -16,6 +16,7 @@ physics is the second entry point, `iioengine/box2d`. The design record is
 |---|---|
 | `src/` | The engine: `core/` (Game, Scene, Entity, Loop, Camera), `projection/`, `collision/`, `render/`, `input/`, `assets/`, `math/`, `behaviors.ts`, `sprite.ts`, `tilemap.ts`, `index.ts` (the public API) |
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
+| `templates/` | Whole games to start from, one folder each, published as `iioengine/templates/<name>`; they import `'iioengine'` by name |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
 | `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), plus the design doc and the rules in `docs/architecture/`, which the site leaves out (plans for upcoming work don't live in this repository) |
@@ -30,16 +31,16 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 |---|---|
 | `npm test` | Every test once (`npx vitest run tests/scene.test.ts -t "timers"` for one) |
 | `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
-| `npm run typecheck` | `tsc` over `src`, `tests`, `demos` and `docs/tutorials` |
-| `npm run build` | `dist/`: ES build of both entries, UMD build of the core, declarations |
+| `npm run typecheck` | `tsc` over `src`, `templates`, `tests`, `demos` and `docs/tutorials` |
+| `npm run build` | `dist/`: ES build of every entry, UMD build of the core, declarations |
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |
-| `npm run lint:package` | `publint` and Are the Types Wrong for both entries |
+| `npm run lint:package` | `publint` and Are the Types Wrong for every entry |
 | `npm run dev` | The demos at `http://localhost:5173/demos/` |
 | `npm run docs:dev` | The docs site at `http://localhost:5173/`, with the API reference generated first |
 | `npm run docs:build` | The docs site into `docs/.vitepress/dist/`; fails on a dead link or a TypeDoc warning |
 
 Before opening a PR, run `npm run typecheck`, `npm run coverage` and `npm run build`; run
-`test:package` and `lint:package` too when you touch `package.json`, `src/index.ts`, `src/box2d/`
+`test:package` and `lint:package` too when you touch `package.json`, `src/index.ts`, `src/box2d/`, `templates/`
 or the build config, and `docs:build` when you touch `docs/` or the doc comments of exports.
 
 ## Rules every change follows

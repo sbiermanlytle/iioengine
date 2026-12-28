@@ -47,6 +47,26 @@ try {
   }
   check(existsSync(join(dist, 'box2d.js')), 'dist/box2d.js is present')
   check(existsSync(join(dist, 'box2d', 'index.d.ts')), 'dist/box2d/index.d.ts is present')
+  check(existsSync(join(dist, 'templates', 'platformer', 'index.d.ts')), 'dist/templates/platformer/index.d.ts is present')
+
+  // The platformer template loads without Box2D and draws with the installed engine, not a copy.
+  writeFileSync(
+    join(app, 'template.mjs'),
+    `
+import * as iio from 'iioengine'
+import { DEFAULT_SETTINGS, start } from 'iioengine/templates/platformer'
+try {
+  // No page here: the engine's own error for a missing element shows start() reaches it.
+  start(null, { version: 1, images: [] })
+} catch (e) {
+  console.log(DEFAULT_SETTINGS.level.length > 0 && typeof iio.start === 'function' ? e.message : 'no settings')
+}
+`,
+  )
+  const template = execFileSync(process.execPath, ['template.mjs'], { cwd: app, encoding: 'utf8' }).trim()
+  check(template.startsWith('iio: no element matches'), `iioengine/templates/platformer loads (got: ${template})`)
+  const templateJs = readFileSync(join(dist, 'templates', 'platformer.js'), 'utf8')
+  check(!templateJs.includes('class ') && templateJs.length < 40_000, 'dist/templates/platformer.js does not carry a copy of the engine')
 
   // Node resolves the package from the app, as a game would.
   writeFileSync(

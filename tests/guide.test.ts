@@ -1,6 +1,6 @@
 // GUIDE.md ships in the package for agents building games, so every TypeScript block in it must
 // compile against the real API. Each ```ts block is written out as its own module, with
-// `iioengine` and `iioengine/box2d` pointing at the sources, and compiled with strict settings.
+// `iioengine` and its other entry points pointing at the sources, and compiled with strict settings.
 // `npm run test:package` compiles them again against the installed package.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -60,6 +60,7 @@ describe('GUIDE.md', () => {
             paths: {
               iioengine: [join(root, 'src/index.ts')],
               'iioengine/box2d': [join(root, 'src/box2d/index.ts')],
+              'iioengine/templates/platformer': [join(root, 'templates/platformer/index.ts')],
             },
           },
           files,

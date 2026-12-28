@@ -439,6 +439,8 @@ src/
   tilemap.ts       iio.tilemap()
   index.ts         the `iio` export
   box2d/           the optional `iioengine/box2d` entry point (Box2D physics)
+templates/         whole games published as `iioengine/templates/<name>`: platformer, from a manifest of images
+                   and settings
 demos/             one demo per view, plus ports of iio 1 demos and the Box2D demos (box2d, billiards);
                    each a module, demo.ts, with start(el, options), listed in catalog.json
 tests/             Vitest unit tests (math, collision, projections, loop, Box2D in Node)

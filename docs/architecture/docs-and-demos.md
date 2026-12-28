@@ -35,8 +35,8 @@ run on TypeScript 6 while the engine builds with TypeScript 7. `npm run docs:dev
 `npm run docs:build` builds it; CI runs the build, so a dead link, a broken `{@link}` in a doc
 comment, or an exported type that uses one the API doesn't export fails the PR.
 
-- The API reference (`docs/api/`) is generated from `src/index.ts` and `src/box2d/index.ts` and is
-  not committed. Document an export by its doc comment, not on a guide page.
+- The API reference (`docs/api/`) is generated from `src/index.ts`, `src/box2d/index.ts` and each
+  template's `index.ts`, and is not committed. Document an export by its doc comment, not on a guide page.
 - The guide pages adapt the README, `GUIDE.md` and the design doc for people. When one of those
   changes, change the page that says the same thing. Code on a page that starts with
   `import * as iio from 'iioengine'` is a whole program: keep it one that typechecks.

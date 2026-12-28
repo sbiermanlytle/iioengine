@@ -113,6 +113,19 @@ Background layers that scroll at a fraction of the camera's speed are to come as
 now, move background entities in `onUpdate` by a fraction of `game.camera.pos`, and give them low
 layers.
 
+## A ready-made platformer
+
+`iioengine/templates/platformer` plays a whole platformer from a manifest of images and settings,
+and draws shapes for whatever has no image:
+
+```ts
+import { start } from 'iioengine/templates/platformer'
+
+const { ready, destroy } = start(document.querySelector<HTMLElement>('#game')!, { version: 1, images: [] })
+```
+
+Its images, level characters and settings are in the [API reference](/api/).
+
 ## Tutorial
 
 [Platformer](../tutorials/platformer) builds the `platformer` demo step by step: the tile map, the

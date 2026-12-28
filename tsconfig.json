@@ -11,11 +11,12 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
-    // Demos import the package by name, as a game would; these point the names at the working tree.
+    // Demos and templates import the package by name, as a game would; these point the names at the working tree.
     "paths": {
       "iioengine": ["./src/index.ts"],
-      "iioengine/box2d": ["./src/box2d/index.ts"]
+      "iioengine/box2d": ["./src/box2d/index.ts"],
+      "iioengine/templates/platformer": ["./templates/platformer/index.ts"]
     }
   },
-  "include": ["src", "tests", "demos", "docs/tutorials", "vite.config.ts", "vite.umd.config.ts"]
+  "include": ["src", "templates", "tests", "demos", "docs/tutorials", "vite.config.ts", "vite.umd.config.ts"]
 }

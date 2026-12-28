@@ -1,7 +1,7 @@
 // Lints the published package: publint checks package.json and its exports against the files
 // npm packs, and @arethetypeswrong/cli checks that each entry's types resolve for CommonJS, ES
-// module, bundler and node10 consumers. Two findings are expected and skipped, each for one
-// entry only; every other rule applies to both entries.
+// module, bundler and node10 consumers. Some findings are expected and skipped, each only for
+// the entries named here; every other rule applies to every entry.
 //
 // - `iioengine`: `require` loads the UMD build but gets the ES declarations (publint
 //   EXPORTS_TYPES_INVALID_FORMAT at exports["."].types, attw false-esm). One declaration tree
@@ -11,6 +11,7 @@
 //   which gives the same namespace shape as the UMD exports.
 // - `iioengine/box2d`: ES only, like box2d3-wasm, which it loads with `import()`, so attw's
 //   cjs-resolves-to-esm (a `require` gets the ES build) is expected.
+// - `iioengine/templates/platformer`: ES only too, so the same finding is expected.
 //
 //   npm run lint:package               build, then lint
 //   npm run lint:package -- --no-build lint the current dist/
@@ -59,6 +60,7 @@ try {
   const tarball = join(work, packed[0].filename)
   lint(bin('attw'), [tarball, '--entrypoints', '.', '--ignore-rules', 'false-esm'])
   lint(bin('attw'), [tarball, '--entrypoints', './box2d', '--ignore-rules', 'cjs-resolves-to-esm'])
+  lint(bin('attw'), [tarball, '--entrypoints', './templates/platformer', '--ignore-rules', 'cjs-resolves-to-esm'])
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

@@ -13,7 +13,7 @@ mistakes. Every code block here typechecks against the package.
   [platformer](#platformer-side-scroller), [isometric](#isometric), [racer](#racer),
   [grid or board game](#grid-or-board-game), [physics with Box2D](#physics-with-box2d),
   [sprites, sounds and animation](#sprites-sounds-and-animation),
-  [your own behaviour](#your-own-behaviour), [mounting in a framework](#mounting-in-react-or-another-framework)
+  [a platformer from a manifest](#a-platformer-from-a-manifest), [your own behaviour](#your-own-behaviour), [mounting in a framework](#mounting-in-react-or-another-framework)
 - [Mistakes to avoid](#mistakes-to-avoid)
 - [Where to look things up](#where-to-look-things-up)
 
@@ -640,6 +640,50 @@ game.input.on('press', 'jump', () => art.jump.play({ volume: 0.5 }))
 Audio starts after the player's first key or click (browsers require a gesture); iio unlocks it for
 you. Images, audio and fonts belong in the game's own assets, not in code.
 
+### A platformer from a manifest
+
+`iioengine/templates/platformer` is a whole platformer to start from: give it images and a level and
+it plays. Anything without an image, or whose image fails to load, is drawn with shapes, so an empty
+`images` works too.
+
+```ts
+import { DEFAULT_SETTINGS, start, type PlatformerManifest } from 'iioengine/templates/platformer'
+
+const manifest: PlatformerManifest = {
+  version: 1,
+  images: [
+    // A sheet is a single row of even frames, drawn facing right.
+    { role: 'player', animation: 'idle', url: '/art/hero-idle.png', frame: { w: 64, h: 64, count: 4, fps: 6 } },
+    { role: 'player', animation: 'run', url: '/art/hero-run.png', frame: { w: 64, h: 64, count: 8, fps: 12 } },
+    { role: 'enemy', animation: 'walk', url: '/art/slime.png', frame: { w: 48, h: 48, count: 4, fps: 8 } },
+    { role: 'ground', url: '/art/grass.png' }, // the lower half also fills the ground beneath
+    { role: 'background', url: '/art/sky.png', order: 0 }, // 0 is the farthest
+    { role: 'background', url: '/art/trees.png', order: 1 },
+  ],
+  settings: {
+    // '#' ground, '=' platform, 'o' coin, '@' start, 'F' flag, 'e' enemy, '.' empty.
+    level: [
+      '........o.o.........',
+      '.......=====........',
+      '.@............e...F.',
+      '######...###########',
+    ],
+    speed: DEFAULT_SETTINGS.speed * 1.2,
+  },
+}
+
+const el = document.querySelector<HTMLElement>('#game')!
+const { ready, destroy } = start(el, manifest, { onStatus: (message) => console.log(message) })
+await ready // the images have loaded, or failed and left their shapes
+window.addEventListener('pagehide', destroy)
+```
+
+The other roles are `platform` and `pickup` (the coins); `npc` images are accepted but not drawn. A
+character's animations are `idle`, `walk`, `run`, `jump` and `die`, and one that is missing is
+replaced by another. To change the images or settings, call `destroy()` and `start()` again.
+`preview: true` makes the game play itself. For a game that needs more than this, start from the
+[platformer recipe](#platformer-side-scroller) instead.
+
 ### Your own behaviour
 
 A behaviour is a plain object. Write a factory that returns a new one each call, keeping state in
@@ -759,7 +803,7 @@ export function mountGame(el: HTMLElement): () => void {
 
 - **Types and doc comments**: `node_modules/iioengine/dist/index.d.ts` (everything in
   `import * as iio from 'iioengine'`) and `node_modules/iioengine/dist/box2d/index.d.ts`
-  (`iioengine/box2d`). Every export is documented; the options interfaces (`EntityOptions`,
+  (`iioengine/box2d`), and `dist/templates/platformer/index.d.ts` for the template. Every export is documented; the options interfaces (`EntityOptions`,
   `GameOptions`, `ShapeStyle`, `BodyOptions`, ...) list every option with its units and default.
   Read these rather than guessing an option name.
 - **The README**: `node_modules/iioengine/README.md`, an overview of every feature.
