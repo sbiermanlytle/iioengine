@@ -60,6 +60,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - `CameraTarget`, the type of what `camera.follow()` takes: anything with a `worldPos(out)` and a
   `removed` flag. An `Entity` is one, as before.
 
+- **`npx iioengine init [folder]`** lays out a new game with a top of its own: the reference game
+  below, with an `AGENTS.md` index, topic files in `docs/architecture/`, `iio.config.json` and one
+  `npm run check`. It only creates files, and writes nothing if one is in the way. `--dry-run`
+  prints what it would create.
 - **A reference game with a top of its own**, in `templates/game/` of the repository: islands on
   a hex grid, with its own state, commands, tick and draw loop on `iioengine/kernel`, layers that
   `npx iioengine check` holds, and tests that run it headless with `iioengine/harness`.

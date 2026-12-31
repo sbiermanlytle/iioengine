@@ -101,9 +101,10 @@ True today:
   ([The harness](harness.md)).
 - `npx iioengine check`, which holds a game's layers to their rules ([Checks and specs](checks.md)).
   iio's own source is held by it: the kernel is a layer that type-checks with no browser.
+- `npx iioengine init`, which lays out a new game with a top of its own
+  ([A top of your own](bespoke-top.md)).
 
 To come:
 
 - `iioengine/formats` and `iioengine/templates/*`.
-- `npx iioengine init`.
 - The MCP server described in [Formats and MCP](formats-and-mcp.md).

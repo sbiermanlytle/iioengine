@@ -8,6 +8,7 @@ Read the mental model first, then the recipe closest to the game you are making,
 mistakes. Every code block here typechecks against the package.
 
 - [Setup](#setup)
+- [Which top](#which-top)
 - [The mental model](#the-mental-model)
 - [Recipes](#recipes): [top-down](#top-down), [three-quarter](#three-quarter),
   [platformer](#platformer-side-scroller), [isometric](#isometric), [racer](#racer),
@@ -41,6 +42,27 @@ game.add({ pos: [0, 0], sprite: iio.rect(1, 'tomato'), behaviors: [iio.spin(1)] 
 
 `iio.start` takes a CSS selector, a container (iio adds a canvas that fills it) or a `<canvas>`. The
 camera starts at world `[0, 0]`, which is the middle of the screen.
+
+## Which top
+
+This guide is for the **entity top**: `Game`, `Scene`, `Entity`, behaviours and a projection. Use
+it for a small or medium game (an arcade game, a board game, a platformer, a racer), where iio's
+update order and draw loop suit the game.
+
+Build **a top of your own** instead when the game is a simulation that must replay exactly (a
+strategy game, a city builder, anything with saves that must still load), draws thousands of
+tiles a frame with its own caches, or will grow past what one agent can hold in mind. Then the
+game owns its state, tick and draw loop, in layers that a check holds, and uses iio's kernel
+(`iioengine/kernel`: clock, seeded chance, noise, hex maths, projections, collision tests) under
+them:
+
+```bash
+npx iioengine init my-game
+```
+
+That lays out a small working game of this kind, with an `AGENTS.md` and topic files saying how
+its code is laid out; follow those, not this guide. How to choose, in full:
+<https://docs.iioengine.com/architecture/tops>.
 
 ## The mental model
 

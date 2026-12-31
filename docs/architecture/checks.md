@@ -124,8 +124,12 @@ A game with [a top of its own](bespoke-top.md) keeps its rules where every sessi
 - **A short note per source folder** for the invariants that break silently there, loaded only
   when working in that folder.
 
-`npx iioengine init` (to come) lays this out for a new game, with the config, the checks wired into
-one `npm run check`, and a minimal game that runs.
+`npx iioengine init [folder]` lays this out for a new game: `AGENTS.md` as an index, topic files
+in `docs/architecture/` (overview, conventions, simulation, rendering, testing), a note in
+`src/sim/`, `iio.config.json`, the checks wired into one `npm run check`, and a small game that
+runs, with its tests. It only creates files: if one it would write is already there it writes
+nothing and lists what is in the way, except a `package.json`, which it leaves alone and says what
+to add to. `--dry-run` prints what it would create.
 
 ## One command before a commit
 
@@ -136,8 +140,7 @@ failed check still commits.
 ## Status
 
 True today: `npx iioengine check` with the layers, kinds, purity, sizes and assertions checks,
-`--json`, and `iio.config.json`; `npx iioengine agents`, which points a game's agents at the guide
+`--json`, and `iio.config.json`; `npx iioengine init`; `npx iioengine agents`, which points a game's agents at the guide
 for the entity top.
 
-To come: the determinism check run by `npx iioengine check` itself, the check that the docs' layer table matches the config, and
-`npx iioengine init`. A game that wants those now writes them as scripts in its own repository.
+To come: the determinism check run by `npx iioengine check` itself, and the check that the docs' layer table matches the config. A game that wants those now writes them as scripts in its own repository.

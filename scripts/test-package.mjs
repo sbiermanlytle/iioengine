@@ -7,7 +7,7 @@
 //   npm run test:package               build, pack, install, check
 //   npm run test:package -- --no-build reuse the current dist/
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -228,6 +228,22 @@ console.log(clock.owed() && kernel.Vec2 === iio.Vec2 && kernel.Clock === iio.Clo
     checkCode = e.status
   }
   check(checkCode === 1, 'npx iioengine check exits 1 when a layer imports one it may not')
+
+  // `npx iioengine init` lays out a game from the installed package, and that game passes the
+  // installed package's checks: its imports of iioengine/kernel, /browser and /harness resolve to
+  // the package, and its pure layer type-checks with no browser. The check uses the game's
+  // compiler, found in the project above it: this repository's, linked in.
+  symlinkSync(join(root, 'node_modules', 'typescript'), join(app, 'node_modules', 'typescript'))
+  execFileSync(npx, ['--no-install', 'iioengine', 'init', 'islands'], { cwd: app, encoding: 'utf8' })
+  const islands = join(app, 'islands')
+  check(existsSync(join(islands, 'AGENTS.md')) && existsSync(join(islands, '.gitignore')) && existsSync(join(islands, 'src', 'sim', 'step.ts')), 'npx iioengine init lays out a game')
+  let initCheck = ''
+  try {
+    initCheck = execFileSync(npx, ['--no-install', 'iioengine', 'check'], { cwd: islands, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (e) {
+    initCheck = String(e.stdout) + String(e.stderr)
+  }
+  check(initCheck.includes('9 file(s), 0 error(s), 0 warning(s)'), `the game init lays out passes npx iioengine check (${initCheck.trim().split('\n').pop()})`)
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

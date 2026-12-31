@@ -25,7 +25,7 @@ const rules = () => check(game).findings.map((item) => `${item.rule} ${item.file
 
 describe('templates/game', () => {
   it('passes every check, its pure layer type-checked with no browser', () => {
-    expect(check(game)).toEqual({ ok: true, findings: [], files: 8 })
+    expect(check(game)).toEqual({ ok: true, findings: [], files: 9 })
   })
 
   it('fails when the simulation imports drawing', () => {

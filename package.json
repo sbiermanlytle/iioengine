@@ -55,6 +55,7 @@
     "CHANGELOG.md",
     "bin",
     "checks",
+    "templates",
     "GUIDE.md"
   ],
   "sideEffects": false,
