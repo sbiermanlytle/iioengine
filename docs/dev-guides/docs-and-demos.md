@@ -47,8 +47,9 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   writes a folder's index page beside the folder (`architecture/index.md` at `/architecture.md`),
   so the build also writes it at `<folder>/index.md` and points the first copy's relative links
   into the folder (`docs/.vitepress/markdownPages.ts`). Link between pages with relative `.md`
-  paths, as the source is laid out; the build fails on a link in the published Markdown that
-  leads nowhere.
+  paths, as the source is laid out. `/llms-full.txt` joins every page into one file, so the
+  build makes its links whole addresses on the site. The build fails on a link in the published
+  Markdown, `llms.txt` or `llms-full.txt` that leads nowhere.
 - `docs/architecture/` is the spec, and it is timeless: it says how a game is built on iio, with
   no dates, no history and no plans. What it describes that is not built yet is marked "to come"
   and listed in the page's Status section. It is on the site, so its pages follow the site's

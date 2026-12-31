@@ -39,9 +39,19 @@ reset between frames, so the loop does a lookup and not a search.
 
 ## When to redraw
 
-Draw a frame only if something visible could have changed since the last frame drawn: something
-is moving, the view changed, or an animation is running. Otherwise return without touching the
-canvas.
+Draw a frame only if something visible could have changed since the last frame drawn. Otherwise
+return without touching the canvas. Draw when any of these is true:
+
+- **A tick changed something that is drawn**, moving or not: a thing built, removed, damaged or
+  recoloured, a number on screen. The state keeps a counter that every such change raises; the
+  renderer draws when the counter differs from the one it last drew. A rule written as "is
+  anything moving?" misses a building placed while the world stands still.
+- **Something is moving.**
+- **The view changed**: the camera, the canvas size, what is hovered or selected.
+- **An animation is running** that plays outside the simulation.
+
+When in doubt, draw: a frame too many costs a little, and a frame too few shows the player a world
+that is not the one being simulated.
 
 While anything is moving, draw every frame, not only the frames in which a tick ran. A frame shows
 each moving thing part-way between its last two ticks, and how far that is changes on every

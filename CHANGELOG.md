@@ -38,7 +38,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   says what exists today and what is to come.
 - The Markdown copies of the docs' pages, which agents read from `/llms.txt`, link to each other
   correctly: a folder's index page (`/architecture.md`, `/tutorials.md`) had relative links that
-  led to missing pages, and no page was served at `<folder>/index.md`.
+  led to missing pages, and no page was served at `<folder>/index.md`. The links in
+  `/llms-full.txt` are whole addresses.
 
 ### Fixed
 
