@@ -10,7 +10,7 @@ iio 2 is a 2D game engine for the browser in TypeScript: one entity model drawn 
 projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D road), with
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
 physics is the second entry point, `iioengine/box2d`. The design record is
-[`docs/iio2-design.md`](docs/iio2-design.md).
+[`docs/dev-logs/2026-11-29-iio2-design.md`](docs/dev-logs/2026-11-29-iio2-design.md).
 
 | Path | What is there |
 |---|---|
@@ -47,7 +47,7 @@ or the build config, and `docs:build` when you touch `docs/` or the doc comments
 The reasons and examples are in the files below.
 
 1. Tests come with every change; a bug fix comes with a test that fails without it.
-2. The README, the docs site's pages, `docs/iio2-design.md` and `demos/catalog.json` stay true in the same PR; what is not built says "to come".
+2. The README, the docs site's pages, `docs/dev-logs/2026-11-29-iio2-design.md` and `demos/catalog.json` stay true in the same PR; what is not built says "to come".
 3. No runtime `dependencies`. Box2D (`box2d3-wasm`) is an optional peer, imported only under `src/box2d/`.
 4. No new images, audio or fonts in git; media goes on `cdn.iioinc.com` (demos may reuse `archived-v1/` files). The one exception is README media in `.github/assets/`, which is not in the npm package.
 5. One behaviour object per entity, never shared: behaviours keep state.

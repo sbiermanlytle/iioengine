@@ -768,7 +768,7 @@ export function mountGame(el: HTMLElement): () => void {
   `garden` (three-quarter), `platformer`, `racer`, `minesweeper`, `tictactoe`, `snake`, `life`,
   `scrollshooter`, `box2d` and `billiards` (physics), `shapes`, `drawing`, `motion`.
 - **The design document** (why things are as they are):
-  <https://github.com/sbiermanlytle/iioengine/blob/main/docs/iio2-design.md>.
+  <https://github.com/sbiermanlytle/iioengine/blob/main/docs/dev-logs/2026-11-29-iio2-design.md>.
 - **Issues**: <https://github.com/sbiermanlytle/iioengine/issues>.
 
 When this guide and the `.d.ts` files disagree, the `.d.ts` files are right for the installed

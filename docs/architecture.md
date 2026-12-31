@@ -2,7 +2,7 @@
 
 The rules this repository's code follows, for any agent (or person) changing it; "you" below is
 that agent. [`AGENTS.md`](../AGENTS.md) lists them one line each; each file here gives every rule
-its reason and a don't/do example from the code. [`iio2-design.md`](iio2-design.md) is the design
+its reason and a don't/do example from the code. [`dev-logs/2026-11-29-iio2-design.md`](dev-logs/2026-11-29-iio2-design.md) is the design
 record and says what each part is; these files say how to change it without breaking it. If a rule
 and the code disagree, say so instead of picking one.
 

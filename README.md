@@ -60,7 +60,7 @@ controls.
 
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe. The design, with the reasons behind it, is in
-[docs/iio2-design.md](docs/iio2-design.md).
+[docs/dev-logs/2026-11-29-iio2-design.md](docs/dev-logs/2026-11-29-iio2-design.md).
 
 ## Concepts
 
@@ -168,7 +168,7 @@ game.input.on('release', 'pointer', () => grab?.release())
   `GAME_DESTROYED_MESSAGE`; check `game.destroyed` after awaiting it. Vite serves and bundles the wasm with no extra configuration. Removing an entity or destroying
   the game frees its Box2D values.
 
-The full API and its design are in [docs/iio2-design.md](docs/iio2-design.md#physics-optional).
+The full API and its design are in [docs/dev-logs/2026-11-29-iio2-design.md](docs/dev-logs/2026-11-29-iio2-design.md#physics-optional).
 
 ## Roadmap
 
@@ -241,7 +241,7 @@ run each step in the page, and a TypeDoc API reference, built by `npm run docs:b
 ## Contributing
 
 Issues and pull requests are welcome. A change comes with tests for what it does (see
-[Running the tests](#running-the-tests)), keeps the README, [the design doc](docs/iio2-design.md)
+[Running the tests](#running-the-tests)), keeps the README, [the design doc](docs/dev-logs/2026-11-29-iio2-design.md)
 and the demos true to the code, and adds no runtime dependencies. Images, audio and other media
 are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's own image in
 `.github/assets/`. Pull requests go to `main` and need CI to pass.

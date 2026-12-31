@@ -1,7 +1,7 @@
 # Rendering
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. See also [iio2-design.md](../iio2-design.md#rendering).
+instead of picking one. See also [dev-logs/2026-11-29-iio2-design.md](../dev-logs/2026-11-29-iio2-design.md#rendering).
 
 `Game.render` and its helpers in `src/core/game.ts`, the `Renderer` interface in
 `src/render/renderer.ts`, `CanvasRenderer` in `src/render/canvasRenderer.ts`, sprites and shapes in

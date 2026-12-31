@@ -91,7 +91,7 @@ export default defineConfig({
   metaChunk: true,
   appearance: 'dark',
   lastUpdated: false,
-  srcExclude: ['iio2-design.md', '*-plan.md', 'architecture.md', 'architecture/**', 'package.json'],
+  srcExclude: ['dev-logs/**', '*-plan.md', 'architecture.md', 'architecture/**', 'package.json'],
   sitemap: { hostname: 'https://docs.iioengine.com' },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${KIT}/favicon.svg` }],
