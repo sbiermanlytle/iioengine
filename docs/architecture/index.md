@@ -64,7 +64,7 @@ iio kernel            iioengine/kernel       runs anywhere
 
   beside all of it
 iio checks            npx iioengine check    layer imports, purity, sizes
-iio harness           iioengine/harness      headless runs, replay, timing      (to come)
+iio harness           iioengine/harness      headless runs, replay, timing
 iio formats           iioengine/formats      manifest and scene schemas         (to come)
 ```
 
@@ -97,11 +97,13 @@ True today:
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
 - `iioengine/kernel` and `iioengine/browser`, with the modules [The kernel](kernel.md) lists under
   Status.
+- `iioengine/harness`: headless runs, replay, the determinism check and the perf tools
+  ([The harness](harness.md)).
 - `npx iioengine check`, which holds a game's layers to their rules ([Checks and specs](checks.md)).
   iio's own source is held by it: the kernel is a layer that type-checks with no browser.
 
 To come:
 
-- `iioengine/harness`, `iioengine/formats` and `iioengine/templates/*`.
+- `iioengine/formats` and `iioengine/templates/*`.
 - `npx iioengine init`.
 - The MCP server described in [Formats and MCP](formats-and-mcp.md).

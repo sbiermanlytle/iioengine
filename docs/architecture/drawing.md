@@ -98,7 +98,7 @@ Measure before optimizing, and after. Estimates made by reading code are often w
 
 ## Status
 
-This page is a recipe a game follows today on the Canvas 2D API. To come: the perf spans, runner
-and overlay from `iioengine/harness`; a cache helper in `iioengine/browser` that enforces the
+This page is a recipe a game follows today on the Canvas 2D API, with the perf spans, runner and
+overlay from `iioengine/harness`. To come: a cache helper in `iioengine/browser` that enforces the
 cache rules; and a batched drawing backend behind iio's `Renderer` interface for scenes Canvas
 cannot draw within budget.

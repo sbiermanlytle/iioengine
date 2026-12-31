@@ -3,7 +3,7 @@
   // for VitePress, into api/ (not committed). It runs on TypeScript 6, this workspace's own: the
   // engine builds with TypeScript 7, which has no compiler API for TypeDoc to use.
   "$schema": "https://typedoc-plugin-markdown.org/schema.json",
-  "entryPoints": ["../src/index.ts", "../src/box2d/index.ts", "../src/kernel/index.ts", "../src/browser/index.ts"],
+  "entryPoints": ["../src/index.ts", "../src/box2d/index.ts", "../src/kernel/index.ts", "../src/browser/index.ts", "../src/harness/index.ts"],
   "tsconfig": "./tsconfig.typedoc.json",
   "out": "./api",
   "plugin": ["typedoc-plugin-markdown", "typedoc-vitepress-theme", "./typedoc-module-names.mjs"],

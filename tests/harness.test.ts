@@ -1,0 +1,289 @@
+// `iioengine/harness`: headless runs, replay, the determinism check and the perf tools.
+import { describe, expect, it } from 'vitest'
+import {
+  checkDeterminism,
+  hashState,
+  Perf,
+  perfAblate,
+  perfGate,
+  perfLive,
+  perfRun,
+  pixelHash,
+  replay,
+  runHeadless,
+  type Recording,
+} from 'iioengine/harness'
+import { nextRandom, seededRandom, type RandomState } from 'iioengine/kernel'
+
+/** A small game with rules: a counter that drifts by chance and takes commands. */
+interface State {
+  tick: number
+  value: number
+  random: RandomState
+  pending: Command[]
+}
+type Command = { kind: 'add'; amount: number } | { kind: 'double' }
+
+const create = (seed: number): State => ({ tick: 0, value: 0, random: seededRandom(seed), pending: [] })
+const issue = (state: State, command: Command): void => void state.pending.push(command)
+function step(state: State): void {
+  for (const command of state.pending) state.value = command.kind === 'add' ? state.value + command.amount : state.value * 2
+  state.pending = []
+  if (nextRandom(state.random) < 0.5) state.value++
+  state.tick++
+}
+
+describe('runHeadless', () => {
+  it('steps the game and hashes where it ends', () => {
+    const state = create(1)
+    const result = runHeadless({ state, step, ticks: 50 })
+    expect(state.tick).toBe(50)
+    expect(result).toEqual({ ticks: 50, hash: hashState(state), checkpoints: [] })
+    expect(runHeadless({ state: create(1), step, ticks: 50 }).hash).toBe(result.hash)
+    expect(runHeadless({ state: create(2), step, ticks: 50 }).hash).not.toBe(result.hash)
+  })
+
+  it('issues each scripted command just before its tick, keeping the order of those for one tick', () => {
+    const seen: string[] = []
+    const state = create(1)
+    runHeadless({
+      state,
+      step: (s) => {
+        seen.push(`${s.tick}:${s.pending.map((c) => c.kind).join('+')}`)
+        step(s)
+      },
+      ticks: 3,
+      issue,
+      script: [
+        { tick: 2, command: { kind: 'double' } },
+        { tick: 0, command: { kind: 'add', amount: 5 } },
+        { tick: 2, command: { kind: 'add', amount: 1 } },
+      ],
+    })
+    expect(seen).toEqual(['0:add', '1:', '2:double+add'])
+  })
+
+  it('records checkpoints and hashes only what is selected', () => {
+    const result = runHeadless({ state: create(1), step, ticks: 10, hashEvery: 4, select: (s) => s.value })
+    expect(result.checkpoints.map(([tick]) => tick)).toEqual([4, 8])
+    const state = create(1)
+    runHeadless({ state, step, ticks: 10 })
+    expect(result.hash).toBe(hashState(state.value))
+  })
+
+  it('refuses a script it could not run as written', () => {
+    const script = [{ tick: 3, command: { kind: 'double' } as Command }]
+    expect(() => runHeadless({ state: create(1), step, ticks: 3, issue, script })).toThrow(RangeError)
+    expect(() => runHeadless({ state: create(1), step, ticks: 5, script })).toThrow('needs `issue`')
+    expect(() => runHeadless({ state: create(1), step, ticks: 5, issue, script: [{ tick: 0.5, command: { kind: 'double' } }] })).toThrow(RangeError)
+    expect(() => runHeadless({ state: create(1), step, ticks: -1 })).toThrow(RangeError)
+  })
+})
+
+describe('replay', () => {
+  const script = [
+    { tick: 0, command: { kind: 'add', amount: 3 } as Command },
+    { tick: 7, command: { kind: 'double' } as Command },
+  ]
+  const recorded = runHeadless({ state: create(9), step, ticks: 20, issue, script })
+  const recording: Recording<Command> = { seed: 9, ticks: 20, script, hash: recorded.hash }
+
+  it('ends where the recording did while the rules are the same', () => {
+    expect(replay(recording, { create, step, issue })).toEqual({ ok: true, hash: recorded.hash, expected: recorded.hash })
+  })
+
+  it('says so when the rules changed', () => {
+    const changed = (state: State): void => {
+      step(state)
+      state.value++
+    }
+    const result = replay(recording, { create, step: changed, issue })
+    expect(result.ok).toBe(false)
+    expect(result.hash).not.toBe(result.expected)
+  })
+})
+
+describe('checkDeterminism', () => {
+  it('passes rules that draw from the seeded generator', () => {
+    const result = checkDeterminism({ create: () => create(4), step, ticks: 100, runs: 3 })
+    expect(result.ok).toBe(true)
+    expect(result.hashes).toHaveLength(3)
+    expect(result.divergedAt).toBe(null)
+  })
+
+  it('fails rules that depend on something outside the state, and finds where the runs part', () => {
+    let outside = 0
+    const leaky = (state: State): void => {
+      step(state)
+      // The 13th step ever taken differs: the second run meets it at another tick.
+      if (++outside === 13) state.value += 100
+    }
+    const result = checkDeterminism({ create: () => create(4), step: leaky, ticks: 20, hashEvery: 1 })
+    expect(result.ok).toBe(false)
+    expect(result.divergedAt).toBe(13)
+  })
+})
+
+describe('Perf', () => {
+  /** A clock the test moves by hand. */
+  function clock() {
+    let time = 0
+    return { now: () => time, pass: (ms: number) => void (time += ms) }
+  }
+  /** Draws a frame that spends `a` ms in the first span and `b` in the second. */
+  function frame(perf: Perf<'sim' | 'draw'>, c: ReturnType<typeof clock>, a: number, b: number): void {
+    perf.begin()
+    c.pass(a)
+    perf.lap(0)
+    c.pass(b)
+    perf.lap(1)
+    perf.end()
+  }
+
+  it('records nothing until it is enabled', () => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    frame(perf, c, 1, 2)
+    expect(perf.snapshot()).toEqual({ frames: 0, mean: 0, median: 0, p95: 0, worst: 0, spans: { sim: 0, draw: 0 } })
+  })
+
+  it('gives the mean, median, 95th percentile and worst, and the mean of each span', () => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    perf.enabled = true
+    for (let i = 1; i <= 20; i++) frame(perf, c, 1, i)
+    const s = perf.snapshot()
+    expect(s.frames).toBe(20)
+    expect(s.mean).toBeCloseTo(11.5)
+    expect(s.median).toBe(12)
+    expect(s.p95).toBe(21)
+    expect(s.worst).toBe(21)
+    expect(s.spans.sim).toBe(1)
+    expect(s.spans.draw).toBeCloseTo(10.5)
+  })
+
+  it('keeps only the last frames of its window, and a span never lapped counts as nothing', () => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], window: 3, now: c.now })
+    perf.enabled = true
+    for (const ms of [100, 1, 2, 3]) frame(perf, c, 0, ms)
+    expect(perf.snapshot().worst).toBe(3)
+    perf.reset(2)
+    perf.begin()
+    c.pass(4)
+    perf.end()
+    expect(perf.snapshot()).toMatchObject({ frames: 1, mean: 4, spans: { sim: 0, draw: 0 } })
+    perf.reset()
+    for (const ms of [5, 6, 7, 8]) frame(perf, c, 0, ms)
+    expect(perf.snapshot().frames).toBe(3)
+  })
+
+  it('refuses repeated span names and a window under one frame', () => {
+    expect(() => new Perf({ spans: ['a', 'a'] })).toThrow('must differ')
+    expect(() => new Perf({ spans: ['a'], window: 0 })).toThrow(RangeError)
+    expect(() => new Perf({ spans: ['a'] }).reset(Number.NaN)).toThrow(RangeError)
+  })
+
+  it('perfRun times the frames after the warm-up and leaves the timer as it found it', () => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    const drawn: number[] = []
+    const s = perfRun({
+      perf,
+      frames: 4,
+      warmup: 2,
+      draw: (i) => {
+        drawn.push(i)
+        frame(perf, c, 0, i < 2 ? 1000 : 5)
+      },
+    })
+    expect(drawn).toEqual([0, 1, 2, 3, 4, 5])
+    expect(s).toMatchObject({ frames: 4, mean: 5, worst: 5 })
+    expect(perf.enabled).toBe(false)
+    expect(perf.snapshot().frames).toBe(0)
+    perf.enabled = true
+    expect(() =>
+      perfRun({
+        perf,
+        draw: () => {
+          throw new Error('draw failed')
+        },
+      }),
+    ).toThrow('draw failed')
+    expect(perf.enabled).toBe(true)
+  })
+
+  it('perfAblate times the frame with each part off in turn, and switches each back on', () => {
+    const off = new Set<string>()
+    const cost = { walls: 3, shadows: 5 }
+    const log: string[] = []
+    const rows = perfAblate({
+      parts: ['walls', 'shadows'] as const,
+      skip: (part, isOff) => {
+        log.push(`${part}:${isOff}`)
+        if (isOff) off.add(part)
+        else off.delete(part)
+      },
+      run: () => 10 - (off.has('walls') ? cost.walls : 0) - (off.has('shadows') ? cost.shadows : 0),
+    })
+    expect(rows).toEqual([
+      { skipped: 'nothing', meanMs: 10, savedMs: 0 },
+      { skipped: 'walls', meanMs: 7, savedMs: 3 },
+      { skipped: 'shadows', meanMs: 5, savedMs: 5 },
+    ])
+    expect(log).toEqual(['walls:true', 'walls:false', 'shadows:true', 'shadows:false'])
+    let calls = 0
+    expect(() =>
+      perfAblate({
+        parts: ['walls'] as const,
+        skip: (_part, isOff) => void (isOff ? off.add('walls') : off.delete('walls')),
+        run: () => {
+          if (++calls === 2) throw new Error('run failed')
+          return 1
+        },
+      }),
+    ).toThrow('run failed')
+    expect(off.has('walls')).toBe(false)
+  })
+
+  it('perfLive counts the frames shown and the longest gap between two', async () => {
+    let time = 0
+    const gaps = [10, 10, 40, 10, 10, 10, 10]
+    const queue: (() => void)[] = []
+    const promise = perfLive({ seconds: 0.1, now: () => time, request: (cb) => queue.push(cb) })
+    queue.shift()?.()
+    for (const gap of gaps) {
+      time += gap
+      queue.shift()?.()
+    }
+    expect(await promise).toEqual({ fps: 70, worstGapMs: 40 })
+    expect(queue).toEqual([])
+  })
+
+  it('perfLive stops when what it measures goes away', async () => {
+    const queue: (() => void)[] = []
+    let valid = true
+    const promise = perfLive({ now: () => 0, request: (cb) => queue.push(cb), valid: () => valid })
+    queue.shift()?.()
+    valid = false
+    queue.shift()?.()
+    await expect(promise).rejects.toThrow('went away')
+  })
+
+  it('perfGate fails only over the budget by more than the noise', () => {
+    expect(perfGate(11.5, { budgetMs: 12 })).toMatchObject({ ok: true, overMs: -0.5 })
+    expect(perfGate(12.4, { budgetMs: 12, noiseMs: 0.5 }).ok).toBe(true)
+    expect(perfGate(12.4, { budgetMs: 12 }).ok).toBe(false)
+    const over = perfGate(14, { budgetMs: 12, noiseMs: 0.5 })
+    expect(over.ok).toBe(false)
+    expect(over.message).toBe('over budget by 2.00 ms: 14.00 ms against a budget of 12.00 ms (noise 0.50 ms)')
+  })
+})
+
+describe('pixelHash', () => {
+  it('is the same for the same bytes and differs when one changes', () => {
+    expect(pixelHash([1, 2, 3, 255])).toBe(pixelHash(new Uint8ClampedArray([1, 2, 3, 255])))
+    expect(pixelHash([1, 2, 3, 255])).not.toBe(pixelHash([1, 2, 4, 255]))
+    expect(pixelHash([])).toBe('811c9dc5')
+  })
+})

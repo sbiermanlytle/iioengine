@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import * as iio from 'iioengine'
 import * as browser from 'iioengine/browser'
+import * as harness from 'iioengine/harness'
 import * as kernel from 'iioengine/kernel'
 
 describe('the entry points', () => {
@@ -29,6 +30,15 @@ describe('the entry points', () => {
       expect(all[name], name).toBeDefined()
       expect(name in kernel || name in browser, name).toBe(false)
     }
+  })
+
+  it('iioengine/harness is apart from iioengine, sharing only the state hash with the kernel', () => {
+    const all: Record<string, unknown> = iio
+    expect(Object.keys(harness).sort()).toEqual(
+      ['Perf', 'checkDeterminism', 'createPerfOverlay', 'frameFingerprint', 'hashState', 'perfAblate', 'perfGate', 'perfLive', 'perfRun', 'pixelHash', 'replay', 'runHeadless'].sort(),
+    )
+    expect(harness.hashState).toBe(kernel.hashState)
+    for (const name of Object.keys(harness)) if (name !== 'hashState') expect(all[name], name).toBeUndefined()
   })
 
   it('the kernel does its work with no page', () => {

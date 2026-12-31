@@ -25,6 +25,10 @@
     "./browser": {
       "types": "./dist/browser/index.d.ts",
       "import": "./dist/browser.js"
+    },
+    "./harness": {
+      "types": "./dist/harness/index.d.ts",
+      "import": "./dist/harness.js"
     }
   },
   "typesVersions": {
@@ -37,6 +41,9 @@
       ],
       "browser": [
         "./dist/browser/index.d.ts"
+      ],
+      "harness": [
+        "./dist/harness/index.d.ts"
       ]
     }
   },

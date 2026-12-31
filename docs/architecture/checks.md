@@ -18,7 +18,7 @@ installed but iio.
 | Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached; and they do not name the clock, unseeded chance or formatting by the machine's language, which are part of the language |
 | Sizes | A file's warning line count and its hard limit |
 | Assertions | `!` only on a read by number from a list, `list[i]!` |
-| Determinism | A fixed seed and command script reach the same state hash every run |
+| Determinism | A fixed seed and command script reach the same state hash every run. Today this is `checkDeterminism` from [the harness](harness.md), called from a test |
 
 `--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
 `warning`; only errors fail the check), the `file` and `line`, a `message`, `why` the rule exists
@@ -139,5 +139,5 @@ True today: `npx iioengine check` with the layers, kinds, purity, sizes and asse
 `--json`, and `iio.config.json`; `npx iioengine agents`, which points a game's agents at the guide
 for the entity top.
 
-To come: the determinism check, the check that the docs' layer table matches the config, and
+To come: the determinism check run by `npx iioengine check` itself, the check that the docs' layer table matches the config, and
 `npx iioengine init`. A game that wants those now writes them as scripts in its own repository.

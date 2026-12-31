@@ -21,6 +21,11 @@
         "browser",
         "entity"
       ]
+    },
+    "harness": {
+      "imports": [
+        "kernel"
+      ]
     }
   },
   "sizes": {

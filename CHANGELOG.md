@@ -37,6 +37,12 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   browser types. `iioengine/browser` holds the parts that need a page: sprites, `CanvasRenderer`,
   `Input`, `Assets` and `Loop`. Both are ES modules only. `iioengine` exports everything in them,
   as the same objects.
+- **`iioengine/harness`**, a new entry point with the tools for showing a change works without a
+  person looking: `runHeadless` steps a game with no browser from a state and a command script and
+  hashes where it ends; `replay` plays a recording again; `checkDeterminism` runs the same game
+  several times and says at which tick two runs part; `Perf` times a frame by span, with
+  `perfRun`, `perfAblate`, `perfLive`, `perfGate` and an on-screen `createPerfOverlay`; and
+  `frameFingerprint` hashes a canvas. For tests and development builds; ES modules only.
 - **Kernel modules for a game with rules of its own**, from `iioengine/kernel` (and `iioengine`):
   - Seeded random numbers: `seededRandom(seed)` gives a `RandomState` (plain data, so it saves
     with the game), `nextRandom(state)` draws from it, `randomInt` draws a whole number, and
