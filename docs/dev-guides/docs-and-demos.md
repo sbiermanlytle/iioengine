@@ -1,6 +1,6 @@
 # Docs and demos
 
-Part of [Engine rules](../engine-rules.md). If a rule here and the code disagree, say so
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
 ## The docs say what the code does now
@@ -10,7 +10,7 @@ instead of picking one.
 | `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
 | `docs/architecture/` | The spec for agents building games on iio: the layers, the tops, the kernel, checks, the harness, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
-| `docs/engine-rules/` | These rules, and the current word on how the engine's own code is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
+| `docs/dev-guides/` | These rules, and the current word on how the engine's own code is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
 | `docs/dev-logs/` | Dated records: the design as first written, plans | never, once written |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |
 
@@ -55,7 +55,7 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
 - Nothing links into `docs/dev-logs/`: not the README, `GUIDE.md`, the site, the spec or these
   rules. The site leaves the folder out, so a link there would be dead, and what a reader needs
   is in the current files.
-- `docs/engine-rules/` and `docs/dev-logs/` are for engine contributors. The site leaves them out
+- `docs/dev-guides/` and `docs/dev-logs/` are for engine contributors. The site leaves them out
   (`srcExclude` in `docs/.vitepress/config.ts`).
 - The pages carry no inline scripts, since docs.iioengine.com's CSP allows only the site's own
   files and no hashes. The build moves VitePress's inline scripts into content-named files

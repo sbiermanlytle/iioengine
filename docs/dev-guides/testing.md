@@ -1,6 +1,6 @@
 # Testing
 
-Part of [Engine rules](../engine-rules.md). If a rule here and the code disagree, say so
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one. The commands are in the README's "Running the tests".
 
 ## Every change comes with tests

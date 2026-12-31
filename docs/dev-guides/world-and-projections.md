@@ -1,6 +1,6 @@
 # World and projections
 
-Part of [Engine rules](../engine-rules.md). If a rule here and the code disagree, say so
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
 `src/projection/projection.ts` (`topDown`, `threeQuarter`, `sideScroller`, `isometric`) and

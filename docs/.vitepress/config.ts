@@ -1,6 +1,6 @@
 // docs.iioengine.com: the guide pages in docs/ and the API reference TypeDoc writes into docs/api/
 // (`npm run docs:build` runs TypeDoc first). The contributor docs beside them (dated records
-// and engine rules) stay out of the site.
+// and the dev guides) stay out of the site.
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -105,7 +105,7 @@ export default defineConfig({
   metaChunk: true,
   appearance: 'dark',
   lastUpdated: false,
-  srcExclude: ['dev-logs/**', '*-plan.md', 'engine-rules.md', 'engine-rules/**', 'package.json'],
+  srcExclude: ['dev-logs/**', '*-plan.md', 'dev-guides.md', 'dev-guides/**', 'package.json'],
   sitemap: { hostname: 'https://docs.iioengine.com' },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${KIT}/favicon.svg` }],
