@@ -72,8 +72,11 @@ a release.
 
 ## Packaging
 
-The ES build has two entries sharing a chunk; the UMD build is the core only; declarations come
-from `tsconfig.build.json` (NodeNext, one tree for ES module and CommonJS users, #68). Changes to
+The ES build's entries (`iioengine`, `iioengine/box2d` and each `iioengine/templates/<name>`) share
+chunks, so none carries a second copy of the engine; the UMD build is the core only; declarations come
+from `tsconfig.build.json` (NodeNext, one tree for ES module and CommonJS users, #68) and, for
+`templates/`, `tsconfig.templates.json`. A template imports the engine as `'iioengine'`, uses only
+its public API, and exports everything a game may use from its `index.ts`. Changes to
 `exports`, `files`, the build config or an entry point run `npm run test:package` and
 `npm run lint:package` (publint, Are the Types Wrong).
 

@@ -50,7 +50,7 @@ coverage rises; never lower it to make a PR pass.
 ## The package is tested as installed
 
 `npm run test:package` packs the tarball, installs it in an empty project without `box2d3-wasm`,
-and checks both entries load and Box2D stays optional; then installs Box2D and checks `box2d()`.
+and checks every entry loads and Box2D stays optional; then installs Box2D and checks `box2d()`.
 `npm run lint:package` runs publint and Are the Types Wrong. Run both when you touch
 `package.json`, an entry point or the build.
 

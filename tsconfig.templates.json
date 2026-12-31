@@ -1,0 +1,12 @@
+{
+  // Declarations of the templates, run after tsconfig.build.json. A template imports the engine by
+  // the package's name, which resolves to the core's declarations in dist/, so its Game type is the
+  // core's own and its .d.ts files keep the name, as a game's import would.
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "paths": { "iioengine": ["./dist/index.d.ts"] },
+    "rootDir": "templates",
+    "outDir": "dist/templates"
+  },
+  "include": ["templates"]
+}

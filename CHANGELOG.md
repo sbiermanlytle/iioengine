@@ -8,6 +8,11 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Added
 
+- **A platformer template**, `iioengine/templates/platformer`: `start(el, manifest)` plays a whole
+  side-scroller from a manifest of images and settings. The images are the player's and enemies'
+  sprite sheets, ground and platform tiles, parallax backgrounds and coins; anything missing, or that
+  fails to load, is drawn with shapes. The settings are the level, as rows of text, and the speeds,
+  jump and gravity.
 - **A docs site**, for docs.iioengine.com, built from `docs/` with VitePress: getting started (with
   jsDelivr for pages without a build step), concepts, a page for each view, entities, behaviours,
   collisions, input, assets, the camera, Box2D, coding agents and coming from iio 1, plus an API
