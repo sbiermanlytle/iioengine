@@ -215,13 +215,25 @@ Neptune for the user's project and its manifest, writes the game against that ma
 
 ### What Neptune provides
 
-Named here so the two sides agree; the design belongs in a plan in the leviathan repository.
+The tools are those of Neptune's own plan in the leviathan repository, which holds the design;
+this table follows it. A tool marked "to come" waits for a Neptune route that does not exist yet.
 
-| Group | Tools | Notes |
+| Group | Tool | What it does |
 |---|---|---|
-| Read | list projects, get a project with its scenes, list render groups, list images, get a scene's manifest | The manifest is in iio's schema, with addresses the game can load from |
-| Write | make a scene, make a render group, start a render | A render is charged to the user's credits under the same rules as on the site |
-| Engine | get the guide for a version, list templates and their settings schemas | For agents with no shell and no `node_modules` |
+| Read | `list_projects` | The user's projects |
+| Read | `get_project` | One project |
+| Read | `list_scenes` | A project's scenes |
+| Read | `list_render_groups` | A scene's render groups |
+| Read | `list_renders` | The renders in a render group |
+| Read | `list_images` | A project's images |
+| Read | `get_scene_manifest` | A scene's manifest, valid against the schema iio publishes. To come |
+| Read | `get_credits` | The user's credit balance |
+| Read | `quote_render` | What a render would cost, before it is started. To come |
+| Write | `create_scene` | Makes a scene in a project |
+| Write | `create_render_group` | Makes a render group in a scene |
+| Write | `start_render` | Starts a render, charged to the user's credits under the same rules as on the site. To come |
+| Engine | `get_engine_guide` | iio's guide for a version, for agents with no shell and no `node_modules`. To come |
+| Engine | `list_engine_templates` | Each template for a version, with the JSON Schema of its settings and manifest. To come |
 
 Rules that carry over from Neptune's own architecture:
 
@@ -335,5 +347,12 @@ meet that way is a change to iio's public API, made in the open.
 6. **Ejecting a module.** Whether `npx iioengine eject <module>` should copy a kernel module into a
    game to be changed there, with a note of the version it came from. It makes the top fully
    bespoke and gives up fixes from iio.
-7. **Plans in this repository.** `docs/architecture/docs-and-demos.md` says plans don't live here;
+7. **What a manifest holds.** Neptune's plan requires only that `get_scene_manifest` answers
+   something valid against iio's schema. Which part every game shares, which part a template
+   defines, and whether a manifest carries anything beyond images and settings is not agreed
+   between the two plans.
+8. **Where a release publishes for Neptune.** `get_engine_guide` and `list_engine_templates` need
+   each version's guide, template list and schemas somewhere Neptune can read them: the npm
+   package, the docs site, or a file the release workflow writes.
+9. **Plans in this repository.** `docs/architecture/docs-and-demos.md` says plans don't live here;
    this one is an exception. Whether later plans follow it or go back to leviathan is not decided.
