@@ -6,7 +6,9 @@ render loop) is written for that game. Underneath it sits a kernel of small, ver
 iio ships. Around it sit rules a machine checks and tools an agent uses to verify its own work. The
 iio 2 entity API stays, as one ready-made top for small games. Neptune becomes the MCP server
 through which an agent reaches a user's Varia data, and iio owns the formats that data is handed
-over in. Nothing here is built yet; this file is the plan, and it is removed once the work lands.
+over in. Code from a private game, Hex Colony included, comes into iio only when its owner says so
+for that code. Nothing here is built yet; this file is the plan, and it is removed once the work
+lands.
 
 ## Why
 
@@ -51,7 +53,8 @@ by. The entity top keeps that feel; the kernel does not aim for it.
    reading code.
 7. **The agent can check its own work.** Run headless, hash the state, replay inputs, render a
    frame to an image, time it. A person reads the report, not the code.
-8. **Promoted on second use.** Code moves into iio when a second top needs it, never before.
+8. **Promoted on second use, and on the owner's word.** Code moves into iio when a second top
+   needs it, never before, and never from a private game without its owner's approval.
 
 ## The layers
 
@@ -59,6 +62,9 @@ by. The entity top keeps that feel; the kernel does not aim for it.
 the game's top        state, commands, tick rules, render loop and passes, panels
                       written per game, lives in the game's repository
   ↑ may use
+private layers        features built on iio that are not public: their own packages or
+(optional)            folders, outside this repository
+  ↑
 iio tops              iioengine             the iio 2 entity engine, as it is today
 (optional)            iioengine/templates/* whole games driven by a manifest (PR #89)
   ↑
@@ -104,8 +110,12 @@ Rules for the kernel:
 | Perf: spans, overlay, `scene`, `run`, `ablate`, `live` | Hex Colony `render/perf*.ts` | browser, harness |
 | Platform: storage, device facts, page visibility, error reports | new | browser |
 
+A row that names Hex Colony says where the idea was proven, not that its code will be copied. Hex
+Colony is a private game; see [Private code](#private-code) for what may come from it and who
+decides.
+
 What stays in a game: its state layout, its rules, its passes, its pathfinding, its panels. If a
-second game writes the same thing, that is when it is promoted.
+second game writes the same thing, that is when it can be promoted.
 
 ### The tops
 
@@ -123,7 +133,9 @@ writes anything.
 
 ## Checks
 
-Hex Colony's `tools/` generalised, shipped in the package, run by `npx iioengine check`:
+The checks Hex Colony's `tools/` proved, shipped in the package and run by `npx iioengine check`.
+Whether they are ported from that code or written again here is the owner's choice
+([Private code](#private-code)):
 
 | Check | What it holds | Configured by |
 |---|---|---|
@@ -231,8 +243,8 @@ Rules that carry over from Neptune's own architecture:
 Each step is one or a few pull requests, leaves `iioengine` 2.x working, and is additive: new
 entries are minor versions. Nothing exported today changes or moves.
 
-1. **Checks.** Port the three checkers and the lint rules with their tests, the config file and
-   `--json`. Run them on iio. Hex Colony then swaps its `tools/` for the package. This comes first
+1. **Checks.** The three checkers and the lint rules with their tests, the config file and
+   `--json`: ported from Hex Colony if the owner approves that, written fresh if not. Run them on iio. Hex Colony then swaps its `tools/` for the package. This comes first
    because it cannot slow a frame and it tests the packaging.
 2. **Kernel split, no behaviour change.** Move the code `Game`, `Scene` and `Entity` stand on
    behind `iioengine/kernel` and `iioengine/browser`; the root entry re-exports as before. The
@@ -240,7 +252,8 @@ entries are minor versions. Nothing exported today changes or moves.
 3. **Harness, part one.** Perf spans, `run`, `ablate`, `live`, the state hash and replay. Hex
    Colony adopts them; iio's demos get a reference scene each.
 4. **First shared runtime modules.** The clock, seeded random numbers, hex grid maths and input
-   actions, each only where both the entity top and Hex Colony use it.
+   actions, each only where both the entity top and Hex Colony use it, and each from Hex Colony's
+   code only with approval.
 5. **Formats.** The manifest and scene schemas, parsers and migrations. PR #89's template reads
    the shared manifest.
 6. **`init` and "Which top".** The scaffold, the recipe, the guide's new first section, and the
@@ -254,10 +267,39 @@ entries are minor versions. Nothing exported today changes or moves.
 
 A module is promoted only when all of these hold, and the pull request shows each:
 
+- If any of it comes from a private game, the owner approved moving that code, and the pull
+  request says so ([Private code](#private-code)).
 - Two tops use it (the entity top and a game, or two games).
 - The game that gives it up ends with fewer lines, and its own checks pass.
 - Its perf log shows no slowdown beyond the noise measured on the same machine.
 - It arrives with its tests, its doc comments with units, and its cost stated.
+
+## Private code
+
+iio is public and MIT-licensed. Hex Colony is a private game that will be sold, and other games
+built on iio may be private too. What is merged here is published for good, so the default runs
+one way.
+
+- **Nothing from a private game comes into iio unless its owner approves that code.** An agent
+  asks before it copies, ports or closely rewrites any of it here, names the files, and waits for
+  a yes. A yes covers the code it was given for, not the next module.
+- **The pull request says where the code came from and that it was approved.** A review that finds
+  private code with no such line reports it.
+- **Advanced features are built in private layers first.** They sit on iio's public entries, in
+  their own packages or folders outside this repository, and iio never imports them. After a game
+  ships, its owner may release them into iio one at a time; each release is a decision of its own.
+- **The second-use test still applies.** Approval lets code in; it does not make it belong. Code
+  only one game needs stays in that game.
+- **What is always fine without asking:** fixing iio so a private game can use it, adding an option
+  or an entry a private layer needs, and writing something new here from iio's own code and public
+  knowledge. Ideas, rules and measurements may be described; the code that embodies them may not
+  be copied.
+- **This plan's own steps are not approvals.** Each step above that draws on Hex Colony is asked
+  about when it starts.
+
+For the kernel to carry private layers well, its entries must be enough to build on without
+reaching inside: a private layer imports only what `package.json` exports, and a need it cannot
+meet that way is a change to iio's public API, made in the open.
 
 ## What does not change
 
@@ -269,6 +311,7 @@ A module is promoted only when all of these hold, and the pull request shows eac
 
 | Risk | What holds it |
 |---|---|
+| Private game code is published by mistake | The ask-first rule, the line in the pull request, and private layers as the default home |
 | The kernel grows back into a universal engine | The promotion test; "stays in a game" is the default |
 | Two tops pull a module two ways | The strict form goes in the kernel, the convenient one in a top |
 | The checks give false confidence | Their limits are written beside them; they are not called a sandbox |
@@ -286,8 +329,11 @@ A module is promoted only when all of these hold, and the pull request shows eac
    The first is lighter; the second draws exactly what a player sees.
 4. **Where a generated game lives.** Varia holds its manifest and scenes. Whether Varia also holds
    the game's source, a link to its repository, or a hosted build is not decided.
-5. **Ejecting a module.** Whether `npx iioengine eject <module>` should copy a kernel module into a
+5. **Shipping a private game.** How its build is protected (minified, obfuscated, or wrapped for
+   a store such as Steam) is the game's question, not iio's; iio only has to work under whatever
+   it chooses. Not yet looked into.
+6. **Ejecting a module.** Whether `npx iioengine eject <module>` should copy a kernel module into a
    game to be changed there, with a note of the version it came from. It makes the top fully
    bespoke and gives up fixes from iio.
-6. **Plans in this repository.** `docs/architecture/docs-and-demos.md` says plans don't live here;
+7. **Plans in this repository.** `docs/architecture/docs-and-demos.md` says plans don't live here;
    this one is an exception. Whether later plans follow it or go back to leviathan is not decided.
