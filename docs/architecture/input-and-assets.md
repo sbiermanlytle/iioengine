@@ -1,7 +1,7 @@
 # Input and assets
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. See also [iio2-design.md](../iio2-design.md#input) and its Assets section.
+instead of picking one. See also [dev-logs/2026-11-29-iio2-design.md](../dev-logs/2026-11-29-iio2-design.md#input) and its Assets section.
 
 `src/input/input.ts`, clicking in `Game` (`onClick`, `entitiesAt`), `src/assets/assets.ts`.
 

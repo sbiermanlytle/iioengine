@@ -1,7 +1,7 @@
 # Collisions and physics
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. See also [iio2-design.md](../iio2-design.md#collisions) and its Physics
+instead of picking one. See also [dev-logs/2026-11-29-iio2-design.md](../dev-logs/2026-11-29-iio2-design.md#collisions) and its Physics
 section.
 
 Core collisions: `src/collision/collider.ts` (shapes and `overlap`), `spatialHash.ts`,

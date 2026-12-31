@@ -2,7 +2,7 @@
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
 instead of picking one. The views themselves are described in
-[iio2-design.md](../iio2-design.md#projection).
+[dev-logs/2026-11-29-iio2-design.md](../dev-logs/2026-11-29-iio2-design.md#projection).
 
 `src/projection/projection.ts` (`topDown`, `threeQuarter`, `sideScroller`, `isometric`) and
 `src/projection/road.ts` (`road`, `roadSurface`); the camera is `src/core/camera.ts`.

@@ -9,7 +9,7 @@ instead of picking one.
 |---|---|---|
 | `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
-| `docs/iio2-design.md` | The design record: interfaces, views, update order, physics | an interface, an option, the update order or the layout changes |
+| `docs/dev-logs/2026-11-29-iio2-design.md` | The design record: interfaces, views, update order, physics | an interface, an option, the update order or the layout changes |
 | `docs/architecture/` | These rules | a review catches the same thing twice, or a rule turns out wrong |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |
 
@@ -21,7 +21,7 @@ present tense.
 ```md
 <!-- Don't -->
 `response` is `'none'`, `'block'` or `'slide'`.
-<!-- Do (iio2-design.md) -->
+<!-- Do (dev-logs/2026-11-29-iio2-design.md) -->
 `response` is `'none'` (default) or `'block'`. `'slide'` (block, keeping the movement along the surface) is to come.
 ```
 
@@ -44,8 +44,10 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   copy either into `docs/`.
 - Plans for upcoming work don't go in this repository; once the work lands, what lasts goes into the
   design doc, these rules, the README or the changelog. The one exception is
-  [`docs/agent-first-plan.md`](../agent-first-plan.md), the plan for the agent-first redesign,
-  which is removed the same way once that work lands.
+  [`docs/dev-logs/2026-12-31-agent-first-plan.md`](../dev-logs/2026-12-31-agent-first-plan.md),
+  the plan for the agent-first redesign, which is removed the same way once that work lands.
+- `docs/dev-logs/` holds contributor documents named for the day they were started,
+  `YYYY-MM-DD-name.md`. The design doc is there.
 - The design doc and `docs/architecture/` are for engine contributors. The site
   leaves them out (`srcExclude` in `docs/.vitepress/config.ts`), so a page links to them on
   GitHub.

@@ -1,7 +1,7 @@
 # Update order and hooks
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. See also [iio2-design.md](../iio2-design.md#update-order-and-hooks).
+instead of picking one. See also [dev-logs/2026-11-29-iio2-design.md](../dev-logs/2026-11-29-iio2-design.md#update-order-and-hooks).
 
 `src/core/loop.ts`, `src/core/scene.ts` (`Scene.step`, timers, listeners) and `Game.step`.
 

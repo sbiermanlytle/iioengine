@@ -2,7 +2,7 @@
 
 The rules this repository's code follows, for any agent (or person) changing it; "you" below is
 that agent. [`AGENTS.md`](../AGENTS.md) lists them one line each; each file here gives every rule
-its reason and a don't/do example from the code. [`iio2-design.md`](iio2-design.md) is the design
+its reason and a don't/do example from the code. [`dev-logs/2026-11-29-iio2-design.md`](dev-logs/2026-11-29-iio2-design.md) is the design
 record and says what each part is; these files say how to change it without breaking it. If a rule
 and the code disagree, say so instead of picking one.
 
@@ -19,7 +19,7 @@ helps.
 | [rendering.md](architecture/rendering.md) | `Game` projects and sorts, the `Renderer` sees screen pixels, shapes as data, flat shapes, hot paths, the WebGL-ready boundary | change `Game.render`, the renderer, sprites, shapes or styles |
 | [collisions-and-physics.md](architecture/collisions-and-physics.md) | Colliders, tag rules and responses, the spatial hash, Box2D's place and its optional dependency | change colliders, collision rules, or anything in `src/box2d/` |
 | [input-and-assets.md](architecture/input-and-assets.md) | Input names and mapping, focus, pointer buttons, clicks, assets, audio unlock, where media lives | change input, clicking, the asset loader or sound, or add media |
-| [public-api-and-versioning.md](architecture/public-api-and-versioning.md) | `src/index.ts`, typed options, errors, the host page, semver, the changelog, packaging | add or change anything a game can call, or `package.json` |
+| [public-api-and-versioning.md](architecture/public-api-and-versioning.md) | `src/index.ts`, typed options, errors, the host page, semver, the changelog, packaging, code from private projects | add or change anything a game can call, or `package.json` |
 | [testing.md](architecture/testing.md) | What must be tested, Node and happy-dom, the Box2D tests, the coverage floor, package checks | write any code |
 | [docs-and-demos.md](architecture/docs-and-demos.md) | README, design doc, demos and their accessibility | change behaviour the docs describe, or add or change a demo |
 | [code-style.md](architecture/code-style.md) | Strict TypeScript, `.js` imports, file names, comments, imports | write any code |

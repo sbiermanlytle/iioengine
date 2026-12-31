@@ -206,7 +206,7 @@ Neptune for the user's project and its manifest, writes the game against that ma
   template defines (its settings). Published as JSON Schema in the package, with a parser that
   returns a typed value or a list of errors and never casts.
 - **Scene description.** A scene's perspective, grid and placed things as plain data, matching
-  Varia's scenes. This settles the open question in `iio2-design.md` (a JSON format the engine
+  Varia's scenes. This settles the open question in the design doc (a JSON format the engine
   loads, or code written against the API): data, loaded by a template or read by a bespoke top.
 - **Versions and migrations.** A manifest names its version; iio ships the migration from each old
   version, with a fixture per version in the tests.
