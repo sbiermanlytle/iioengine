@@ -62,7 +62,7 @@ The reasons and examples are in the files below.
 14. Where a hook promises it (`onRemove`, moves, `onDestroy`, Box2D contact handlers), a throwing listener leaves nothing half done: finish, run the rest, rethrow the first error.
 15. A game leaves the page as it found it: listeners on its canvas, nothing left after `destroy()`, the host's attributes restored.
 16. Public API changes go through `src/index.ts` with typed options objects, and are listed in `CHANGELOG.md`.
-17. Nothing from a private project (Hex Colony, or any game built on iio) is copied, ported or closely rewritten here until its owner has approved that code; ask first, and say in the PR where it came from and that it was approved.
+17. Nothing from a private project (any game built on iio that is not public) is copied, ported or closely rewritten here until its owner has approved that code; ask first, and say in the PR where it came from and that it was approved.
 
 ## Which file to read
 

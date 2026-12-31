@@ -59,7 +59,7 @@ here or left to the game. Adding a dev dependency is fine when a check needs it.
 ## Code from private projects
 
 This repository is public and MIT-licensed, and what is merged here stays published. Games built
-on iio, such as Hex Colony, can be private, and their owners may keep features private until after
+on iio can be private, and their owners may keep features private until after
 a release.
 
 - Don't copy, port or closely rewrite code from a private project here on your own judgement. Ask
