@@ -1,6 +1,6 @@
 // docs.iioengine.com: the guide pages in docs/ and the API reference TypeDoc writes into docs/api/
 // (`npm run docs:build` runs TypeDoc first). The contributor docs beside them (dated records
-// and architecture rules) stay out of the site.
+// and engine rules) stay out of the site.
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -63,6 +63,20 @@ const guide: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: 'Architecture',
+    items: [
+      { text: 'Overview', link: '/architecture/' },
+      { text: 'Choosing a top', link: '/architecture/tops' },
+      { text: 'A game with its own engine', link: '/architecture/bespoke-top' },
+      { text: 'Drawing', link: '/architecture/drawing' },
+      { text: 'The kernel', link: '/architecture/kernel' },
+      { text: 'Checks and specs', link: '/architecture/checks' },
+      { text: 'The harness', link: '/architecture/harness' },
+      { text: 'Formats and MCP', link: '/architecture/formats-and-mcp' },
+      { text: 'Private layers', link: '/architecture/private-layers' },
+    ],
+  },
+  {
     text: 'More',
     items: [
       { text: 'Coding agents', link: '/guide/coding-agents' },
@@ -91,7 +105,7 @@ export default defineConfig({
   metaChunk: true,
   appearance: 'dark',
   lastUpdated: false,
-  srcExclude: ['dev-logs/**', '*-plan.md', 'architecture.md', 'architecture/**', 'package.json'],
+  srcExclude: ['dev-logs/**', '*-plan.md', 'engine-rules.md', 'engine-rules/**', 'package.json'],
   sitemap: { hostname: 'https://docs.iioengine.com' },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${KIT}/favicon.svg` }],
@@ -104,7 +118,7 @@ export default defineConfig({
   ],
   themeConfig: {
     nav: [
-      { text: 'Guide', link: '/', activeMatch: '^/($|guide/|changelog)' },
+      { text: 'Guide', link: '/', activeMatch: '^/($|guide/|architecture/|changelog)' },
       { text: 'Tutorials', link: '/tutorials/', activeMatch: '^/tutorials/' },
       { text: 'API', link: '/api/', activeMatch: '^/api/' },
       {

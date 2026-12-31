@@ -1,0 +1,106 @@
+# Architecture
+
+How a game is built on iio. These pages are written for a coding agent building a game; "you"
+below is that agent. They say what iio is for, which part of a game it should own and which part
+the game should own, and how the pieces fit.
+
+> Parts of these pages describe iio as it is designed and are not built yet. Each is marked "to
+> come", and [Status](#status) below lists what exists today. Do not import an entry or run a
+> command that Status says is to come.
+
+## What iio is for
+
+iio is the base a game's own engine is built on. It is not meant to be the whole engine of every
+game.
+
+An agent does not need an engine to save typing, or to hide complexity so the code can be
+followed. What it cannot produce for free is knowledge that has been checked: how a chorded mouse
+press behaves, when a browser lets audio start, how to time frames, what a pixel ratio does to a
+canvas. Checking is the scarce thing, not writing. So iio holds what is worth checking once and
+sharing, and leaves the rest to the game.
+
+That gives a game three parts:
+
+- **A top written for the game.** Its state, its rules, its tick and its render loop. A large game
+  writes its own; a small one uses the top iio ships.
+- **A shared bottom that is verified.** The kernel: small modules that are tested and measured.
+- **Shared constraints.** Rules a machine checks, and tools you use to verify your own work.
+
+## Principles
+
+New parts of iio are judged by these. The entity top keeps its short, declarative feel; the kernel
+does not aim for it.
+
+1. **Verified over convenient.** A module is in iio because it is tested and measured, not because
+   it saves lines.
+2. **Explicit over implicit.** No argument guessing, no default that changes behaviour without
+   being named, no work done as a side effect of a call that does not say so.
+3. **Rules a machine checks.** A rule that matters has a check. The check says which rule broke,
+   why the rule exists and what to do. What the check cannot see is written beside it.
+4. **Read whole.** Small files, one concept each, no module-level state. Docs are an index and
+   topic files, each ending in a Status section.
+5. **Deterministic by default.** Game rules take a seed and a tick number, run without a browser,
+   and can be replayed.
+6. **Measured.** A budget, a harness that times a fixed scene, and a log. No claim of speed from
+   reading code.
+7. **You can check your own work.** Run the game headless, hash its state, replay inputs, render a
+   frame to an image, time it. A person reads the report, not the code.
+8. **Promoted on second use.** Code moves into iio when a second top needs it, never before.
+
+## The layers
+
+```
+the game's top        state, commands, tick rules, render loop and passes, panels
+                      written per game, in the game's repository
+  ↑ may use
+private layers        features built on iio that their owner keeps private
+(optional)
+  ↑
+iio tops              iioengine              the entity engine
+(optional)            iioengine/templates/*  whole games driven by a manifest   (to come)
+  ↑
+iio kernel            iioengine/kernel       runs anywhere                      (to come)
+                      iioengine/browser      needs a page                       (to come)
+
+  beside all of it
+iio checks            npx iioengine check    layer imports, purity, sizes       (to come)
+iio harness           iioengine/harness      headless runs, replay, timing      (to come)
+iio formats           iioengine/formats      manifest and scene schemas         (to come)
+```
+
+A layer uses only what is below it. Nothing in iio imports a game, a private layer, or a top from
+the kernel.
+
+## The pages
+
+| Page | What it covers | Read it when you |
+|---|---|---|
+| [Choosing a top](tops.md) | The entity top, templates, a top of the game's own, and how to pick | start a game |
+| [A game with its own engine](bespoke-top.md) | Layers and the import rule, state, commands, the fixed tick, events, saves | build or change a game that has its own top |
+| [Drawing](drawing.md) | The frame, passes, caches, hot-path rules, budgets | draw anything every frame in such a game |
+| [The kernel](kernel.md) | What the shared modules are, their rules, what stays in a game | need something a game should not write again |
+| [Checks and specs](checks.md) | The checks, their config and limits, and the docs a game keeps for its agents | set up a game, or a check fails |
+| [The harness](harness.md) | Headless runs, state hashes, replay, timing, rendering to an image | need to show a change works |
+| [Formats and MCP](formats-and-mcp.md) | The asset manifest, the scene description, and the tools that hand a user's art to a game | load art or data a person made elsewhere |
+| [Private layers](private-layers.md) | Building on iio without publishing the result | keep part of a game private |
+
+The entity top itself is documented in the rest of this site: [Concepts](../guide/concepts.md),
+the pages for each view, and the [API reference](/api/). The guide that ships in the package is at
+<https://docs.iioengine.com/GUIDE.md>.
+
+## Status
+
+True today:
+
+- The entity top, `iioengine`, with its five views, collisions, input, assets and camera.
+- Optional Box2D physics, `iioengine/box2d`.
+- `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
+
+To come:
+
+- `iioengine/kernel`, `iioengine/browser`, `iioengine/harness`, `iioengine/formats` and
+  `iioengine/templates/*`. Today everything is exported from `iioengine`, and a game that needs a
+  kernel module on its own imports the class from there (`Loop`, `Input`, `Assets`,
+  `SpatialHash`, the projections).
+- `npx iioengine check` and `npx iioengine init`.
+- The MCP server described in [Formats and MCP](formats-and-mcp.md).

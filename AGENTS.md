@@ -9,9 +9,9 @@ disagree, say so instead of picking one.
 iio 2 is a 2D game engine for the browser in TypeScript: one entity model drawn through a
 projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D road), with
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
-physics is the second entry point, `iioengine/box2d`. The design as first
-written is [`docs/dev-logs/2026-11-29-iio2-design.md`](docs/dev-logs/2026-11-29-iio2-design.md), a record of that date
-that is not kept current.
+physics is the second entry point, `iioengine/box2d`. How a game is built on
+iio (which top to use, the kernel, checks, the harness, formats) is the spec in
+[`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |
 |---|---|
@@ -19,7 +19,7 @@ that is not kept current.
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
-| `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), plus the rules in `docs/architecture/` and the dated records in `docs/dev-logs/` (the design as first written, plans), which the site leaves out |
+| `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), including the spec for agents building games in `docs/architecture/`; plus the rules for changing the engine in `docs/engine-rules/` and the dated records in `docs/dev-logs/` (the design as first written, plans), which the site leaves out and nothing links to |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
 | `archived-v1/` | iio 1, kept as it was. Never edit it |
 
@@ -48,7 +48,7 @@ or the build config, and `docs:build` when you touch `docs/` or the doc comments
 The reasons and examples are in the files below.
 
 1. Tests come with every change; a bug fix comes with a test that fails without it.
-2. The README, the docs site's pages, `docs/architecture/` and `demos/catalog.json` stay true in the same PR; what is not built says "to come".
+2. The README, the docs site's pages (the spec in `docs/architecture/` among them), `docs/engine-rules/` and `demos/catalog.json` stay true in the same PR; what is not built says "to come".
 3. No runtime `dependencies`. Box2D (`box2d3-wasm`) is an optional peer, imported only under `src/box2d/`.
 4. No new images, audio or fonts in git; media goes on `cdn.iioinc.com` (demos may reuse `archived-v1/` files). The one exception is README media in `.github/assets/`, which is not in the npm package.
 5. One behaviour object per entity, never shared: behaviours keep state.
@@ -67,19 +67,19 @@ The reasons and examples are in the files below.
 
 ## Which file to read
 
-Read [`docs/architecture.md`](docs/architecture.md), then the files for what you are changing:
+Read [`docs/engine-rules.md`](docs/engine-rules.md), then the files for what you are changing:
 
 | You are changing | Read |
 |---|---|
-| A projection, the camera, depth or picking | [world-and-projections](docs/architecture/world-and-projections.md) |
-| Entities, behaviours, children, removal | [entities-and-behaviours](docs/architecture/entities-and-behaviours.md) |
-| The loop, `Scene.step`, timers, hooks | [update-order-and-hooks](docs/architecture/update-order-and-hooks.md) |
-| `Game.render`, the renderer, sprites, shapes | [rendering](docs/architecture/rendering.md) |
-| Colliders, collision rules, `src/box2d/` | [collisions-and-physics](docs/architecture/collisions-and-physics.md) |
-| Input, clicks, assets, audio | [input-and-assets](docs/architecture/input-and-assets.md) |
-| Exports, options, errors, versions | [public-api-and-versioning](docs/architecture/public-api-and-versioning.md) |
-| Any code | [testing](docs/architecture/testing.md) and [code-style](docs/architecture/code-style.md) |
-| The README, docs or a demo | [docs-and-demos](docs/architecture/docs-and-demos.md) |
+| A projection, the camera, depth or picking | [world-and-projections](docs/engine-rules/world-and-projections.md) |
+| Entities, behaviours, children, removal | [entities-and-behaviours](docs/engine-rules/entities-and-behaviours.md) |
+| The loop, `Scene.step`, timers, hooks | [update-order-and-hooks](docs/engine-rules/update-order-and-hooks.md) |
+| `Game.render`, the renderer, sprites, shapes | [rendering](docs/engine-rules/rendering.md) |
+| Colliders, collision rules, `src/box2d/` | [collisions-and-physics](docs/engine-rules/collisions-and-physics.md) |
+| Input, clicks, assets, audio | [input-and-assets](docs/engine-rules/input-and-assets.md) |
+| Exports, options, errors, versions | [public-api-and-versioning](docs/engine-rules/public-api-and-versioning.md) |
+| Any code | [testing](docs/engine-rules/testing.md) and [code-style](docs/engine-rules/code-style.md) |
+| The README, docs or a demo | [docs-and-demos](docs/engine-rules/docs-and-demos.md) |
 
 ## Pull requests and releases
 
@@ -100,4 +100,4 @@ The `iio-dev` skill (`/iio-dev` in Claude Code) checks a change against these ru
 It lives in `.claude/skills/iio-dev/SKILL.md` (Claude Code, Copilot, Cursor) and, as an identical
 copy, in `.agents/skills/iio-dev/SKILL.md` (Codex, Gemini CLI and others that read `.agents/skills`);
 edit both, and `tests/agentSkills.test.ts` checks they match. It holds no rules of its
-own: this file and `docs/architecture/` are the source.
+own: this file and `docs/engine-rules/` are the source.

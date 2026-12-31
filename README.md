@@ -59,9 +59,10 @@ controls.
 | [`box2d`](demos/box2d/demo.ts), [`billiards`](demos/billiards/demo.ts) | Box2D physics in the side-scroller and top-down views |
 
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
-snow and tic-tac-toe. The design as first written, with the reasons behind it, is in
-[docs/dev-logs/2026-11-29-iio2-design.md](docs/dev-logs/2026-11-29-iio2-design.md), a record of
-that date that is not kept current.
+snow and tic-tac-toe.
+
+How a game is built on iio, from a small one on the entity API to one with an engine of its own,
+is in [the architecture spec](docs/architecture/index.md).
 
 ## Concepts
 

@@ -1,6 +1,6 @@
 # Public API and versioning
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
+Part of [Engine rules](../engine-rules.md). If a rule here and the code disagree, say so
 instead of picking one.
 
 `src/index.ts` (the `iioengine` entry), `src/box2d/index.ts` (`iioengine/box2d`), `package.json`,

@@ -1,0 +1,79 @@
+# The kernel
+
+Part of [Architecture](index.md).
+
+The kernel is the part of iio every top stands on: small modules that are tested, measured and
+usable one at a time. The entity top is built on it, and a game with
+[a top of its own](bespoke-top.md) imports it directly.
+
+## Two entries
+
+| Entry | Runs | Holds |
+|---|---|---|
+| `iioengine/kernel` (to come) | anywhere: Node, a worker, a page | the clock, seeded random numbers, grids, projections, camera maths, collision tests, commands and events, state hashes, saves |
+| `iioengine/browser` (to come) | in a page | input, assets and audio, the `Renderer` and its backends, caches, perf spans, platform services |
+
+They are separate so that a game's pure layers can import `iioengine/kernel` and still type-check
+with no browser types.
+
+## Rules a kernel module follows
+
+- **It imports nothing from a top.** `Game`, `Scene` and `Entity` are built on the kernel, never
+  the other way round.
+- **It can be used alone.** Taking the clock does not bring a scene with it.
+- **It takes the strict form.** Explicit options, `out` arguments in place of new objects, no
+  module-level state. Where a top wants a default or a shorter call, the top wraps the kernel.
+- **It states its cost**: what it allocates, and when.
+- **It is exported and documented.** Every export has a doc comment with the unit of each number.
+- **No runtime dependencies.**
+
+## The modules
+
+| Module | What it does | Entry |
+|---|---|---|
+| Clock | Turns frames into fixed ticks: ticks owed, a cap on catching up, how far into the next tick | kernel |
+| Random numbers and noise | A seeded generator; the same seed gives the same sequence | kernel |
+| Grids | Square, isometric and hex coordinates: conversions, neighbours, distance, lines | kernel |
+| Projections and camera | World to screen and back, draw order, zoom, limits | kernel |
+| Collision tests | Shape tests and a spatial hash | kernel |
+| Commands and events | A queue of commands, a list of events, a hash of the state, versioned saves | kernel |
+| Input | Actions and bindings, with keyboard, pointer, gamepad and touch adapters | browser |
+| Assets | A manifest, a loader, sprite sheets, audio that starts when the browser allows | browser |
+| Drawing | The `Renderer` interface and its backends | browser |
+| Caches | Keyed, bounded, lazy, built within a time budget per frame | browser |
+| Perf | Spans of a frame, an overlay, a runner for a fixed scene | browser |
+| Platform | Storage, device facts, page visibility, error reports | browser |
+
+## What stays in a game
+
+Its state layout, its rules, its draw passes, its pathfinding, its panels. These fit one game, and
+writing them for that game is the point of a top of its own.
+
+Code moves from a game into the kernel only when all of these hold:
+
+- Two tops use it: the entity top and a game, or two games.
+- The game that gives it up ends with fewer lines, and its own checks still pass.
+- A measurement on the same machine shows no slowdown beyond the noise.
+- It arrives with its tests, its doc comments and its cost stated.
+- If the game is private, its owner approved moving that code
+  ([Private layers](private-layers.md)).
+
+## Status
+
+To come: both entries, and the modules for seeded random numbers, hex grids, commands and events,
+caches, perf and platform.
+
+Today the modules that exist are exported from `iioengine` and can be used without `Game`:
+
+| Module | Import today from `iioengine` |
+|---|---|
+| Clock | `Loop` |
+| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
+| Collision tests | `overlap`, `SpatialHash`, `CollisionSystem` |
+| Input | `Input` |
+| Assets | `Assets` |
+| Drawing | `CanvasRenderer`, the `Renderer` type |
+
+`iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
+`iioengine/kernel` exists, a game that runs the purity check keeps these imports out of its pure
+layers.

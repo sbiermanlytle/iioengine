@@ -1,8 +1,7 @@
 # Entities and behaviours
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. The design as first written is in
-[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#entity), which is not kept current.
+Part of [Engine rules](../engine-rules.md). If a rule here and the code disagree, say so
+instead of picking one.
 
 `src/core/entity.ts` (`Entity`, `EntityOptions`, `Behavior`) and `src/behaviors.ts`.
 

@@ -1,6 +1,6 @@
 # Code style
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
+Part of [Engine rules](../engine-rules.md). If a rule here and the code disagree, say so
 instead of picking one.
 
 ## Strict TypeScript, no escape hatches

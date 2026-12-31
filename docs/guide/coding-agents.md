@@ -36,6 +36,12 @@ Every export has doc comments, and the options interfaces (`EntityOptions`, `Gam
 [API reference](/api/). When the guide and the types disagree, the types are right for the
 installed version.
 
+## How a game should be built
+
+[Architecture](../architecture/index.md) is the spec for a game built on iio: when the entity API
+is the right base and when a game should have an engine of its own, and the layers, checks and
+tools for the second kind. Parts of it describe iio as designed; each page says what exists today.
+
 ## These docs, for agents
 
 - [`/llms.txt`](https://docs.iioengine.com/llms.txt) lists every page of these docs, with links.
