@@ -36,12 +36,6 @@ run on TypeScript 6 while the engine builds with TypeScript 7. `npm run docs:dev
 `npm run docs:build` builds it; CI runs the build, so a dead link, a broken `{@link}` in a doc
 comment, or an exported type that uses one the API doesn't export fails the PR.
 
-- Every page is also published as Markdown, for agents (`/llms.txt` lists them). The plugin
-  writes a folder's index page beside the folder (`architecture/index.md` at `/architecture.md`),
-  so the build also writes it at `<folder>/index.md` and points the first copy's relative links
-  into the folder (`docs/.vitepress/markdownPages.ts`). Link between pages with relative `.md`
-  paths, as the source is laid out; the build fails on a link in the published Markdown that
-  leads nowhere.
 - The API reference (`docs/api/`) is generated from `src/index.ts` and `src/box2d/index.ts` and is
   not committed. Document an export by its doc comment, not on a guide page.
 - The guide pages adapt the README and `GUIDE.md` for people. When one of those
@@ -49,6 +43,12 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   `import * as iio from 'iioengine'` is a whole program: keep it one that typechecks.
 - The changelog page includes `CHANGELOG.md`, and the build copies `GUIDE.md` to `/GUIDE.md`: don't
   copy either into `docs/`.
+- Every page is also published as Markdown, for agents (`/llms.txt` lists them). The plugin
+  writes a folder's index page beside the folder (`architecture/index.md` at `/architecture.md`),
+  so the build also writes it at `<folder>/index.md` and points the first copy's relative links
+  into the folder (`docs/.vitepress/markdownPages.ts`). Link between pages with relative `.md`
+  paths, as the source is laid out; the build fails on a link in the published Markdown that
+  leads nowhere.
 - `docs/architecture/` is the spec, and it is timeless: it says how a game is built on iio, with
   no dates, no history and no plans. What it describes that is not built yet is marked "to come"
   and listed in the page's Status section. It is on the site, so its pages follow the site's
