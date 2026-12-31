@@ -43,7 +43,9 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
 - The changelog page includes `CHANGELOG.md`, and the build copies `GUIDE.md` to `/GUIDE.md`: don't
   copy either into `docs/`.
 - Plans for upcoming work don't go in this repository; once the work lands, what lasts goes into the
-  design doc, these rules, the README or the changelog.
+  design doc, these rules, the README or the changelog. The one exception is
+  [`docs/dev-logs/2026-12-31-agent-first-plan.md`](../dev-logs/2026-12-31-agent-first-plan.md),
+  the plan for the agent-first redesign, which is removed the same way once that work lands.
 - `docs/dev-logs/` holds contributor documents named for the day they were started,
   `YYYY-MM-DD-name.md`. The design doc is there.
 - The design doc and `docs/architecture/` are for engine contributors. The site
