@@ -134,8 +134,7 @@ writes anything.
 ## Checks
 
 The checks Hex Colony's `tools/` proved, shipped in the package and run by `npx iioengine check`.
-Whether they are ported from that code or written again here is the owner's choice
-([Private code](#private-code)):
+The owner has approved porting them from that code ([Private code](#private-code)):
 
 | Check | What it holds | Configured by |
 |---|---|---|
@@ -256,7 +255,7 @@ Each step is one or a few pull requests, leaves `iioengine` 2.x working, and is 
 entries are minor versions. Nothing exported today changes or moves.
 
 1. **Checks.** The three checkers and the lint rules with their tests, the config file and
-   `--json`: ported from Hex Colony if the owner approves that, written fresh if not. Run them on iio. Hex Colony then swaps its `tools/` for the package. This comes first
+   `--json`, ported from Hex Colony (approved). Run them on iio. Hex Colony then swaps its `tools/` for the package. This comes first
    because it cannot slow a frame and it tests the packaging.
 2. **Kernel split, no behaviour change.** Move the code `Game`, `Scene` and `Entity` stand on
    behind `iioengine/kernel` and `iioengine/browser`; the root entry re-exports as before. The
@@ -306,7 +305,11 @@ one way.
   or an entry a private layer needs, and writing something new here from iio's own code and public
   knowledge. Ideas, rules and measurements may be described; the code that embodies them may not
   be copied.
-- **This plan's own steps are not approvals.** Each step above that draws on Hex Colony is asked
+- **Approved to move from Hex Colony (2026-12-31):** the three checkers in `tools/` with their
+  tests and lint rules; the `AGENTS.md` index and the topic files, as templates with what is
+  particular to that game taken out; and the perf harness (spans, overlay, `run`, `ablate`,
+  `live`), without its scenes. Nothing else is approved.
+- **This plan's other steps are not approvals.** Each one that draws on Hex Colony is asked
   about when it starts.
 
 For the kernel to carry private layers well, its entries must be enough to build on without
