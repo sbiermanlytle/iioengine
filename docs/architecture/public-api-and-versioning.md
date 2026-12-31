@@ -56,20 +56,6 @@ the label are added only when missing (#46 review). No module-level state that o
 (`box2d3-wasm`), also in `devDependencies` for tests; anything else a feature needs is written
 here or left to the game. Adding a dev dependency is fine when a check needs it.
 
-## Code from private projects
-
-This repository is public and MIT-licensed, and what is merged here stays published. Games built
-on iio, such as Hex Colony, can be private, and their owners may keep features private until after
-a release.
-
-- Don't copy, port or closely rewrite code from a private project here on your own judgement. Ask
-  its owner first, name the files, and wait for a yes. A yes covers that code only.
-- Say in the PR where the code came from and that it was approved.
-- Without asking, you may fix iio so a private project can use it, add an export or option it
-  needs, and write new code here from iio's own code and public knowledge.
-- iio never imports a private package. A private layer builds on what `package.json` exports; when
-  that is not enough, the public API changes here, in the open.
-
 ## Packaging
 
 The ES build has two entries sharing a chunk; the UMD build is the core only; declarations come
