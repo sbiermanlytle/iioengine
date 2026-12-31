@@ -24,6 +24,8 @@ export interface Config {
   /** Line counts at which a file warns and fails, and the files let over the limit. */
   sizes: { warn: number; max: number; allow: string[] }
   kinds: string[]
+  /** The language library the pure layers are type-checked against. */
+  pureLib: string
 }
 
 /** One thing a check found. */

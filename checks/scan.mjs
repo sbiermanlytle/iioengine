@@ -5,20 +5,21 @@
 // templates and regular expressions whole), then recognises the forms an import can take. It reads
 // the plain forms and reports the rest as `unreadable`; it is not a parser.
 
-/** Words after which a `/` starts a regular expression, not a division. */
-const REGEX_AFTER_WORD = new Set([
+/** Words that are followed by an expression: after one, a `/` starts a regular expression and a `!` is "not". */
+export const EXPRESSION_AFTER_WORD = new Set([
   'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await',
 ])
 
 /**
- * The tokens of `source` that matter for finding imports. Each is `{ kind, text, line }`, where
- * `kind` is `word`, `string` (text is the string's contents), `template` (text is its contents,
- * with `plain` false when it has a `${}`), `regex` or `punct` (one character).
+ * The tokens of `source`. Each is `{ kind, text, line }`, where `kind` is `word`, `number`,
+ * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
+ * when it has a `${}`), `regex` or `punct` (one character). The code inside each `${}` of a
+ * template follows the template's own token. `firstLine` is the line `source` starts on.
  */
-export function tokens(source) {
+export function tokens(source, firstLine = 1) {
   const out = []
   let i = 0
-  let line = 1
+  let line = firstLine
   const n = source.length
   const push = (kind, text, extra) => out.push({ kind, text, line, ...extra })
 
@@ -26,14 +27,18 @@ export function tokens(source) {
   const regexAllowed = () => {
     const last = out[out.length - 1]
     if (!last) return true
-    if (last.kind === 'word') return REGEX_AFTER_WORD.has(last.text)
+    if (last.kind === 'word') return EXPRESSION_AFTER_WORD.has(last.text)
     if (last.kind === 'punct') return !')]}'.includes(last.text)
     return false
   }
 
-  /** Skips a template from just after its opening backtick; returns whether it had a `${}`. */
+  /**
+   * Skips a template from just after its opening backtick. Returns its text, whether it had no
+   * `${}`, and the code of each `${}` directly in it as `{ code, line }`.
+   */
   const template = () => {
     let plain = true
+    const parts = []
     const start = i
     while (i < n && source[i] !== '`') {
       if (source[i] === '\\') i++
@@ -42,6 +47,8 @@ export function tokens(source) {
         plain = false
         i += 2
         let depth = 1
+        const partStart = i
+        const partLine = line
         while (i < n && depth > 0) {
           const c = source[i]
           if (c === '{') depth++
@@ -58,13 +65,14 @@ export function tokens(source) {
           }
           i++
         }
+        parts.push({ code: source.slice(partStart, i - 1), line: partLine })
         continue
       }
       i++
     }
     const text = source.slice(start, i)
     i++
-    return { plain, text }
+    return { plain, text, parts }
   }
 
   while (i < n) {
@@ -96,8 +104,9 @@ export function tokens(source) {
     } else if (c === '`') {
       const startLine = line
       i++
-      const { plain, text } = template()
+      const { plain, text, parts } = template()
       out.push({ kind: 'template', text, plain, line: startLine })
+      for (const part of parts) out.push(...tokens(part.code, part.line))
     } else if (c === '/' && regexAllowed()) {
       const start = i
       let inClass = false

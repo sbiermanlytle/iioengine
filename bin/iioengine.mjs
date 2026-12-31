@@ -6,7 +6,8 @@
 //   npx iioengine check             check the game's source against iio.config.json
 //   npx iioengine check --json      the same, as JSON
 //
-// `check` reads and writes nothing but its report; the checks are in ../checks/.
+// `check` changes nothing in the project (its one temporary file is under node_modules/.cache);
+// the checks are in ../checks/.
 //
 // `agents` works in the current directory, which must be the game project (it has a package.json).
 // It only ever writes AGENTS.md, CLAUDE.md and .claude/skills/iioengine/SKILL.md there:
@@ -60,7 +61,8 @@ agents  Points the coding agents in this game project at iioengine's guide (${GU
         and a .claude/skills/iioengine/SKILL.md. Never changes text outside its own section; safe
         to run again.
 check   Checks the game's source against iio.config.json: which folder imports which, the kinds
-        of file, and file sizes. Exits 1 when a rule is broken. Writes nothing.
+        of file, file sizes, that the pure layers need no browser, clock or chance, and that \`!\`
+        is used only as list[i]!. Exits 1 when a rule is broken.
 
   --dry-run   agents: print what would change without writing anything
   --json      check: print the result as JSON, each finding with its rule, reason and fix

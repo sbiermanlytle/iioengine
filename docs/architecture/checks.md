@@ -15,10 +15,9 @@ installed but iio.
 |---|---|
 | Layers | Which folder may import which. It reads the plain forms of import and refuses the forms it cannot read |
 | Kinds | The source holds only the kinds of file the checks read |
-| Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached |
+| Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached; and they do not name the clock, unseeded chance or formatting by the machine's language, which are part of the language |
 | Sizes | A file's warning line count and its hard limit |
-| Assertions | `!` only on a read by number from a list |
-| Lint rules | No clock, unseeded chance or formatting by the machine's language in pure layers |
+| Assertions | `!` only on a read by number from a list, `list[i]!` |
 | Determinism | A fixed seed and command script reach the same state hash every run |
 
 `--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
@@ -52,6 +51,8 @@ limits:
 - **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers.
 - **`sizes`**: a file over `warn` lines draws a warning and one over `max` fails, unless `allow`
   lists it. `root`, `sizes` and `kinds` may be left out; the values above are the defaults.
+- **`pureLib`** (`"es2022"` when left out) is the version of the language the pure layers are
+  type-checked against.
 
 The table in the game's docs is written from this file, and the check fails when the two differ
 (to come), so the rule an agent reads is the rule the machine enforces.
@@ -67,6 +68,30 @@ It does not see: a module reached through a package or a path alias (`@/sim/stat
 
 It refuses although harmless: any `import()` whose path is not one plain string, every
 `import.meta.glob`, CSS Modules, and an `@import` written inside a CSS string.
+
+## What the purity check reads
+
+It runs the game's own `tsc` over the pure layers' `.ts` files and whatever they import, with the
+game's `tsconfig.json` but only the language's library and no ambient types, so the game needs
+TypeScript installed. Test files (`*.test.ts`) are left out: they may use the test runner.
+
+By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` and `localeCompare`;
+and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
+`globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
+
+It does not see: a member read by a name put together when the code runs, or what a package the
+pure layer imports does when it runs.
+
+It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
+names written as text, and `new Date(value)` with a value.
+
+## What the assertion check reads
+
+It reads how the code is written, not its types. `x[y]!` passes unless `y` is one piece of text;
+any other `!` after a value fails.
+
+It does not see: `record[key]!` where `record` is an object and not a list, or `list[i]! = value`,
+where the `!` is noise.
 
 ## What the checks are not
 
@@ -106,11 +131,9 @@ failed check still commits.
 
 ## Status
 
-True today: `npx iioengine check` with the layers, kinds and sizes checks, `--json`, and
-`iio.config.json`; `npx iioengine agents`, which points a game's agents at the guide for the entity
-top.
+True today: `npx iioengine check` with the layers, kinds, purity, sizes and assertions checks,
+`--json`, and `iio.config.json`; `npx iioengine agents`, which points a game's agents at the guide
+for the entity top.
 
-To come: the purity, assertions, lint-rule and determinism checks (`pure` is read from the config
-and held to the rule that a pure layer imports only pure layers, but nothing type-checks it yet),
-the check that the docs' layer table matches the config, and `npx iioengine init`. A game that wants
-those now writes them as scripts in its own repository.
+To come: the determinism check, the check that the docs' layer table matches the config, and
+`npx iioengine init`. A game that wants those now writes them as scripts in its own repository.

@@ -1,13 +1,15 @@
 // `npx iioengine check` (checks/): the import reader, the layer, kind and size rules, the config
 // parser, and the command run in a temporary project as a game would run it.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { assertionFindings } from '../checks/assertions.mjs'
 import { parseConfig } from '../checks/config.mjs'
 import { check, formatFinding, type Config } from '../checks/index.mjs'
 import { importFindings, kindFinding, layerOf, lineCount, sizeFinding } from '../checks/layers.mjs'
+import { nameFindings, referenceFindings } from '../checks/pure.mjs'
 import { cssImportsOf, importsOf } from '../checks/scan.mjs'
 
 const RAW = {
@@ -228,7 +230,7 @@ describe('the command', () => {
 
   beforeEach(() => {
     project = mkdtempSync(join(tmpdir(), 'iioengine-check-'))
-    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } } }))
     write('src/main.ts', `import { draw } from './render/draw'\ndraw()\n`)
     write('src/sim/state.ts', 'export const state = { tick: 0 }\n')
     write('src/render/draw.ts', `import { state } from '../sim/state'\nexport const draw = () => state.tick\n`)
@@ -290,5 +292,123 @@ describe('the command', () => {
     const base = { rule: 'r', severity: 'error' as const, file: 'a.ts', message: 'm', why: 'w', fix: 'f' }
     expect(formatFinding(base)).toBe('error    a.ts: m [r]')
     expect(formatFinding({ ...base, severity: 'warning', line: 4 })).toBe('warning  a.ts:4: m [r]')
+  })
+})
+
+describe('the assertion rule', () => {
+  const found = (source: string) => assertionFindings('src/sim/a.ts', source).map((item) => item.line)
+
+  it('allows `!` on a read by number from a list', () => {
+    expect(found('const a = list[i]!\nconst b = grid[y]![x]!\nconst c = rows()[0]!.name\nconst d = this.cells[y * w + x]!')).toEqual([])
+  })
+
+  it('refuses `!` anywhere else', () => {
+    expect(found('const a = maybe!')).toEqual([1])
+    expect(found('const a = find(id)!.name')).toEqual([1])
+    expect(found('const a = item["label"]!\nconst b = item[`label`]!')).toEqual([1, 2])
+    expect(found('const a = [1, 2]!')).toEqual([1])
+    expect(found('const a = `${map.get(k)!}`')).toEqual([1])
+    expect(assertionFindings('src/a.ts', 'x!')[0]).toMatchObject({ rule: 'assertions/non-null', severity: 'error' })
+  })
+
+  it('does not take "not" or "not equal" for an assertion', () => {
+    expect(found('if (!a) return !b\nconst c = a !== b && a != b\nconst d = [!a, !b]\nif (a) !b && run()\nreturn !list[0]\nconst e = typeof !a')).toEqual([])
+    expect(found('const a = b\n!c && run()')).toEqual([])
+    expect(found('// maybe!\nconst a = "x!"')).toEqual([])
+  })
+})
+
+describe('names a pure layer may not use', () => {
+  const rules = (source: string) => nameFindings('src/sim/a.ts', source).map((item) => item.rule)
+
+  it.each([
+    ['Math.random', 'export const roll = () => Math.random()', 'pure/chance'],
+    ['Math under another name', 'const rng = Math\nexport const roll = () => rng.random()', 'pure/chance'],
+    ['Math destructured', 'const { random } = Math', 'pure/chance'],
+    ['Math indexed', 'export const roll = (name: "random") => Math[name]()', 'pure/chance'],
+    ['Date.now', 'export const now = () => Date.now()', 'pure/clock'],
+    ['new Date()', 'export const now = () => new Date().getTime()', 'pure/clock'],
+    ['Date as a type', 'export const at = (when: Date) => when.getTime()', 'pure/clock'],
+    ['Date under another name', 'const Clock = Date', 'pure/clock'],
+    ['Date in a template', 'export const text = () => `${Date.now()}`', 'pure/clock'],
+    ['Intl', 'export const clock = () => new Intl.DateTimeFormat().format()', 'pure/locale'],
+    ['toLocaleString', 'export const shown = () => (1234.5).toLocaleString()', 'pure/locale'],
+    ['localeCompare', 'export const order = (a: string, b: string) => a.localeCompare(b)', 'pure/locale'],
+    ['a locale method read by a string', "export const shown = (n: number) => n['toLocaleString']()", 'pure/locale'],
+    ['a locale method taken apart', 'const { toLocaleString: show } = n', 'pure/locale'],
+    ['a locale method named in a template', 'export const name = (): string => `localeCompare`', 'pure/locale'],
+    ['Reflect', 'export const make = () => Reflect.get(() => 0, "x")', 'pure/reach'],
+    ['Function', 'export const roll = () => Function("return 1")()', 'pure/reach'],
+    ['eval', 'export const roll = () => eval("1")', 'pure/reach'],
+    ['globalThis', 'export const roll = () => globalThis.Math.random()', 'pure/reach'],
+    ['a constructor read as a member', 'export const clock = (when: object) => when.constructor', 'pure/reach'],
+    ['a constructor read by a string', "export const clock = (when: object) => when['constructor']", 'pure/reach'],
+    ['a constructor taken apart', 'const { constructor: Clock } = Object.getPrototypeOf(when)', 'pure/reach'],
+    ['a descriptor lookup', "export const look = (o: object) => Object.getOwnPropertyDescriptor(o, 'x')", 'pure/reach'],
+  ])('refuses %s', (_name, code, rule) => {
+    expect(rules(code)).toContain(rule)
+  })
+
+  it("allows the ordinary uses of Math, a class's constructor, and the names as a property's name", () => {
+    const code = [
+      'export const half = (n: number): number => Math.floor(n / 2) + Math.PI',
+      'export const names = { Math: 1, Date: 2 }',
+      'export const read = (o: { Math: number; Date: number }): number => o.Math + o.Date',
+      'export class Grid {\n  constructor(readonly w: number) {}\n}',
+      '// Date.now() and Math.random() are not used here',
+    ].join('\n')
+    expect(rules(code)).toEqual([])
+  })
+
+  it('refuses a /// <reference> directive', () => {
+    expect(referenceFindings('src/sim/a.ts', 'export {}\n  /// <reference lib="dom" />\n// <reference>')).toMatchObject([{ rule: 'pure/reference', line: 2 }])
+  })
+})
+
+describe('type-checking the pure layers with no browser', () => {
+  let project: string
+  const write = (file: string, text: string) => {
+    mkdirSync(join(project, file, '..'), { recursive: true })
+    writeFileSync(join(project, file), text)
+  }
+  const rules = () => check(project).findings.map((item) => `${item.rule} ${item.file}${item.line === undefined ? '' : `:${item.line}`}`)
+
+  beforeEach(() => {
+    project = mkdtempSync(join(tmpdir(), 'iioengine-pure-'))
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, target: 'es2022', module: 'esnext', moduleResolution: 'bundler', lib: ['es2022', 'dom'], noEmit: true }, include: ['src'] }))
+    write('src/sim/state.ts', 'export const state = { tick: 0 }\nexport const next = (n: number): number => Math.floor(n) + 1\n')
+    write('src/render/draw.ts', `import { state } from '../sim/state'\nexport const draw = () => document.title + state.tick\n`)
+    mkdirSync(join(project, 'node_modules'))
+    symlinkSync(resolve(__dirname, '../node_modules/typescript'), join(project, 'node_modules/typescript'))
+  })
+  afterEach(() => rmSync(project, { recursive: true, force: true }))
+
+  it('passes pure layers that use only the language, and lets other layers use the page', () => {
+    expect(check(project)).toEqual({ ok: true, findings: [], files: 2 })
+  })
+
+  it('refuses a browser name in a pure layer, however it is reached', () => {
+    write('src/sim/title.ts', 'export const title = () => document.title\n')
+    write('src/sim/later.ts', 'export const later = (run: () => void) => {\n  const start = setTimeout\n  start(run, 10)\n}\n')
+    write('src/sim/tick.test.ts', 'export const now = () => performance.now()\n')
+    expect(rules()).toEqual(['pure/browser src/sim/later.ts:2', 'pure/browser src/sim/title.ts:1'])
+  })
+
+  it('refuses a library brought in by a directive', () => {
+    write('src/sim/dom.ts', '/// <reference lib="dom" />\nexport const title = () => document.title\n')
+    const found = rules()
+    expect(found).toContain('pure/reference src/sim/dom.ts:1')
+    expect(found.some((item) => item.startsWith('pure/library'))).toBe(true)
+  })
+
+  it('says so when the game has no compiler', () => {
+    rmSync(join(project, 'node_modules'), { recursive: true, force: true })
+    expect(rules()).toEqual(['pure/compiler package.json'])
+  })
+
+  it('refuses a "pureLib" that is not the language alone', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true } }, pureLib: 'dom' }))
+    expect(rules()).toEqual(['config iio.config.json'])
   })
 })

@@ -1,0 +1,195 @@
+// The purity rules of `npx iioengine check`, for the layers marked `pure` in iio.config.json.
+//
+// Two checks together hold a pure layer to running anywhere and giving the same result:
+//
+// - `browserFindings` type-checks the pure layers with the game's own compiler, but with only the
+//   language's library and no ambient types. A name such as `document`, `Image`, `setTimeout` or
+//   `performance` does not exist there, however it is reached.
+// - `nameFindings` refuses, by name, what is part of the language itself: the clock, unseeded
+//   chance, formatting by the machine's language, and the ways of reaching those without naming
+//   them.
+//
+// Test files (`*.test.ts`) are left out of both: they may use the test runner and the clock.
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join, relative, resolve, sep } from 'node:path'
+import { tokens } from './scan.mjs'
+
+/** What each rule is for and the plain way to satisfy it, by rule id. */
+export const RULES = {
+  'pure/browser': {
+    why: 'A pure layer runs with no browser, so the simulation runs in tests, on a server and in a worker.',
+    fix: 'Move the code that needs the page to a layer that is not pure, and pass the pure layer plain values.',
+  },
+  'pure/library': {
+    why: 'A library beyond the language\'s own makes browser names exist in the pure layers.',
+    fix: 'Remove the `/// <reference>` or the package that asks for it.',
+  },
+  'pure/reference': {
+    why: 'A `/// <reference>` brings in names the pure layers may not use, whatever the compiler options say.',
+    fix: 'Remove the directive.',
+  },
+  'pure/compiler': {
+    why: 'The pure layers are checked with the game\'s own TypeScript compiler.',
+    fix: 'Install TypeScript in the game: npm install --save-dev typescript.',
+  },
+  'pure/clock': {
+    why: 'A pure layer gives the same result on every run; time there is a count of ticks.',
+    fix: 'Take the tick number, or pass the time in as a value from a layer that is not pure.',
+  },
+  'pure/chance': {
+    why: 'A pure layer gives the same result on every run; unseeded chance cannot be replayed.',
+    fix: 'Use a seeded generator kept in the game\'s state. `Math` is written only as `Math.name`, so the check can see what is read from it.',
+  },
+  'pure/locale': {
+    why: 'The result would depend on the language and time zone of the machine.',
+    fix: 'Format in a layer that is not pure, or compare and format without the locale.',
+  },
+  'pure/reach': {
+    why: 'This reaches any name by a route the checks cannot follow, the clock and the page included.',
+    fix: 'Name what is used directly.',
+  },
+}
+
+/** A finding of `rule` at `file`. */
+function finding(rule, file, message, line) {
+  return { rule, severity: 'error', file, ...(line === undefined ? {} : { line }), message, ...RULES[rule] }
+}
+
+/** File names of the parts of the language's library: the language, and nothing of a browser or a host. */
+const LANGUAGE_LIBRARY = /^lib\.(es\d+|esnext|es\d+\.[a-z.\d]+|esnext\.[a-z.\d]+|decorators|decorators\.legacy)\.d\.ts$/
+const TEST_FILE = /\.test\.ts$/
+
+/** Whether `path` is a source file the purity rules read. */
+export const isPureSource = (path) => path.endsWith('.ts') && !path.endsWith('.d.ts') && !TEST_FILE.test(path)
+
+/** Names of the language that a pure layer does not write, by rule. */
+const REFUSED_NAMES = {
+  Date: ['pure/clock', '`Date` reads the clock'],
+  Intl: ['pure/locale', '`Intl` reads the machine\'s language and time zone'],
+  Reflect: ['pure/reach', '`Reflect` reads any member by a name put together when the code runs'],
+  Function: ['pure/reach', '`Function` builds code from text'],
+  eval: ['pure/reach', '`eval` builds code from text'],
+  globalThis: ['pure/reach', '`globalThis` reaches every global'],
+}
+/** Member names a pure layer does not write, wherever they appear: as a member, taken apart, or as text. */
+const LOCALE_MEMBER = /^(toLocale[A-Za-z]*|localeCompare)$/
+const DESCRIPTOR_MEMBER = /^getOwnPropertyDescriptors?$/
+
+const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
+
+/**
+ * Findings for the names of the language a pure file may not use. `path` is a `.ts` file in a pure
+ * layer. A name is read where it is written: `o.Date` and `{ Date: 1 }` are a property's name and
+ * pass; a local variable that happens to be called `Date` is refused.
+ */
+export function nameFindings(path, source) {
+  const list = tokens(source)
+  const out = []
+  for (let i = 0; i < list.length; i++) {
+    const token = list[i]
+    const prev = list[i - 1]
+    const next = list[i + 1]
+    if (token.kind === 'string' || (token.kind === 'template' && token.plain)) {
+      // A member is read by a key, so the names are refused as text too.
+      if (LOCALE_MEMBER.test(token.text)) out.push(finding('pure/locale', path, `"${token.text}" names a method that formats by the machine's language`, token.line))
+      else if (DESCRIPTOR_MEMBER.test(token.text) || token.text === 'constructor') out.push(finding('pure/reach', path, `"${token.text}" names a member that hands over others`, token.line))
+      continue
+    }
+    if (token.kind !== 'word') continue
+    const member = is(prev, 'punct', '.')
+    // `{ Date: 1 }` and `Date: number` in a type name a property; `x ? Date : y` does not.
+    const key = is(next, 'punct', ':') && (is(prev, 'punct', '{') || is(prev, 'punct', ',') || is(prev, 'punct', ';') || prev?.kind === 'word')
+    if (LOCALE_MEMBER.test(token.text)) {
+      out.push(finding('pure/locale', path, `\`${token.text}\` formats by the machine's language`, token.line))
+    } else if (DESCRIPTOR_MEMBER.test(token.text)) {
+      out.push(finding('pure/reach', path, `\`${token.text}\` hands over any member`, token.line))
+    } else if (token.text === 'constructor') {
+      // A class declares `constructor(`; read as a member or taken apart it reaches `Date` and `Function`.
+      if (member || is(next, 'punct', ':')) out.push(finding('pure/reach', path, '`constructor` reaches `Date` and `Function` without naming them', token.line))
+    } else if (member || key) {
+      continue
+    } else if (token.text === 'Math') {
+      const name = list[i + 2]
+      if (!is(next, 'punct', '.') || name?.kind !== 'word') {
+        out.push(finding('pure/chance', path, '`Math` is given another name, passed along or indexed', token.line))
+      } else if (name.text === 'random') {
+        out.push(finding('pure/chance', path, '`Math.random()` is unseeded chance', token.line))
+      }
+    } else if (Object.hasOwn(REFUSED_NAMES, token.text)) {
+      const [rule, message] = REFUSED_NAMES[token.text]
+      out.push(finding(rule, path, message, token.line))
+    }
+  }
+  return out
+}
+
+/** Findings for `/// <reference>` directives in a pure file. */
+export function referenceFindings(path, source) {
+  const out = []
+  source.split('\n').forEach((text, index) => {
+    if (/^\s*\/\/\/\s*<reference\b/.test(text)) out.push(finding('pure/reference', path, 'a /// <reference> directive', index + 1))
+  })
+  return out
+}
+
+/** The path of the game's TypeScript compiler, or null when it is not installed. */
+export function findCompiler(dir) {
+  const tsc = join(dir, 'node_modules', 'typescript', 'bin', 'tsc')
+  return existsSync(tsc) ? tsc : null
+}
+
+/**
+ * Type errors in `files` (paths from `dir`, in pure layers), and in what they import, when there
+ * is no browser: the game's compiler options, but only the language's library and no ambient
+ * types. Runs the game's own `tsc`, so it works with whatever version the game uses.
+ */
+export function browserFindings(dir, files, config) {
+  if (files.length === 0) return []
+  const tsc = findCompiler(dir)
+  if (!tsc) return [finding('pure/compiler', 'package.json', 'TypeScript is not installed here, so the pure layers were not type-checked')]
+  const root = resolve(dir)
+  const work = join(root, 'node_modules', '.cache', 'iioengine')
+  const project = join(work, `tsconfig.pure.${process.pid}.json`)
+  const base = join(root, 'tsconfig.json')
+  mkdirSync(work, { recursive: true })
+  writeFileSync(
+    project,
+    JSON.stringify({
+      ...(existsSync(base) ? { extends: base } : {}),
+      compilerOptions: { lib: [config.pureLib], types: [], noEmit: true, incremental: false, composite: false, declaration: false },
+      include: [],
+      files: files.map((file) => join(root, file)),
+    }),
+  )
+  let run
+  try {
+    run = spawnSync(process.execPath, [tsc, '-p', project, '--pretty', 'false', '--listFiles'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  } finally {
+    rmSync(project, { force: true })
+  }
+  if (run.error) return [finding('pure/compiler', 'package.json', `the compiler could not be run: ${run.error.message}`)]
+  /** A path the compiler printed, as a path from the project with forward slashes. */
+  const local = (path) => relative(root, resolve(root, path)).split(sep).join('/')
+  const out = []
+  let read = 0
+  for (const text of `${run.stdout}\n${run.stderr}`.split('\n')) {
+    const line = text.trim()
+    if (line === '') continue
+    const diagnostic = /^(.+?)\((\d+),\d+\): error TS\d+: (.*)$/.exec(line)
+    if (diagnostic) {
+      out.push(finding('pure/browser', local(diagnostic[1]), diagnostic[3], Number(diagnostic[2])))
+    } else if (/^error TS\d+: /.test(line)) {
+      out.push(finding('pure/browser', 'tsconfig.json', line.replace(/^error TS\d+: /, '')))
+    } else if (/\.d\.[cm]?ts$/.test(line) && /^lib\..*\.d\.ts$/.test(basename(line))) {
+      // A `/// <reference lib="dom" />`, in these files or in a package they import, loads the
+      // browser's library whatever the options say.
+      if (!LANGUAGE_LIBRARY.test(basename(line))) out.push(finding('pure/library', 'tsconfig.json', `${basename(line)} is loaded: something reached from the pure layers asks for a library beyond the language's own`))
+    } else if (/\.[cm]?tsx?$/.test(line)) {
+      read++
+    }
+  }
+  // No file listed and no error means the compiler did not do the work: say so instead of passing.
+  if (read === 0 && out.length === 0) out.push(finding('pure/compiler', 'package.json', `the compiler read no files (exit ${run.status}): ${`${run.stdout}${run.stderr}`.trim().slice(0, 300)}`))
+  return out
+}

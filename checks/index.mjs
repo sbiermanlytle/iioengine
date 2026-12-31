@@ -3,7 +3,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
-import { importFindings, kindFinding, sizeFinding } from './layers.mjs'
+import { assertionFindings } from './assertions.mjs'
+import { importFindings, kindFinding, layerOf, sizeFinding } from './layers.mjs'
+import { browserFindings, isPureSource, nameFindings, referenceFindings } from './pure.mjs'
 
 /** Folders under the source root that are never source. */
 const SKIPPED = new Set(['node_modules', '.git'])
@@ -46,6 +48,7 @@ export function check(dir) {
   } catch {
     return { ok: false, files: 0, findings: [{ rule: 'config', severity: 'error', file: CONFIG_FILE, message: `"root" is "${config.root}", which is not a folder here`, why: 'The checks read the source under this folder.', fix: 'Set "root" to the folder the game\'s source is in.' }] }
   }
+  const pure = []
   for (const path of files) {
     const kind = kindFinding(path, config)
     if (kind) findings.push(kind)
@@ -54,7 +57,14 @@ export function check(dir) {
     const size = sizeFinding(path, source, config)
     if (size) findings.push(size)
     findings.push(...importFindings(path, source, config))
+    if (!path.endsWith('.ts')) continue
+    findings.push(...assertionFindings(path, source))
+    if (config.layers[layerOf(path, config) ?? '']?.pure && isPureSource(path)) {
+      pure.push(path)
+      findings.push(...nameFindings(path, source), ...referenceFindings(path, source))
+    }
   }
+  findings.push(...browserFindings(dir, pure, config))
   return { ok: !findings.some((item) => item.severity === 'error'), findings, files: files.length }
 }
 
