@@ -7,7 +7,11 @@ import * as kernel from 'iioengine/kernel'
 describe('the entry points', () => {
   it('iioengine/kernel exports the modules that need no page', () => {
     expect(Object.keys(kernel).sort()).toEqual(
-      ['Camera', 'Clock', 'Color', 'MAX_SCALE', 'MIN_SCALE', 'SpatialHash', 'Vec2', 'Vec3', 'boundsOf', 'clamp', 'containsPoint', 'css', 'easeIn', 'easeInOut', 'easeOut', 'isometric', 'lerp', 'linear', 'overlap', 'resolveCollider', 'road', 'sideScroller', 'threeQuarter', 'topDown'].sort(),
+      [
+        'Camera', 'Clock', 'Color', 'MAX_SCALE', 'MIN_SCALE', 'SpatialHash', 'Vec2', 'Vec3', 'boundsOf', 'clamp', 'containsPoint', 'css', 'easeIn', 'easeInOut', 'easeOut', 'isometric', 'lerp', 'linear', 'overlap', 'resolveCollider', 'road', 'sideScroller', 'threeQuarter', 'topDown',
+        'smoothstep', 'seededRandom', 'nextRandom', 'makeRng', 'randomInt', 'makeNoise', 'fbm', 'hashState',
+        'HEX_DIRECTIONS', 'hexHalfHeight', 'hexCenterX', 'hexCenterY', 'hexCorners', 'hexNeighbor', 'hexDistance', 'hexAt', 'offsetToAxial', 'axialToOffset',
+      ].sort(),
     )
   })
 

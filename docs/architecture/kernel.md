@@ -68,7 +68,10 @@ game on the entity top never needs them.
 | Clock | `Clock` |
 | Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
 | Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`, `SpatialHash` |
-| Maths | `Vec2`, `Vec3`, `lerp`, `clamp`, `Color`, the easing functions |
+| Random numbers and noise | `seededRandom`, `nextRandom`, `makeRng`, `randomInt`; `makeNoise`, `fbm` |
+| Grids | hex: `hexCenterX`, `hexCenterY`, `hexCorners`, `hexNeighbor`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset` (flat-top, odd columns half a tile lower) |
+| State hashes | `hashState` |
+| Maths | `Vec2`, `Vec3`, `lerp`, `clamp`, `smoothstep`, `Color`, the easing functions |
 
 | Module | `iioengine/browser` |
 |---|---|
@@ -77,8 +80,10 @@ game on the entity top never needs them.
 | Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
 | Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |
 
-To come: the modules for seeded random numbers and noise, grids, commands and events, state hashes
-and saves in the kernel; actions and bindings, caches, perf and platform in the browser entry.
+To come: square and isometric grid helpers, lines on a hex grid, a command queue and event list,
+and versioned saves in the kernel; actions and bindings, caches, perf and platform in the browser
+entry.
 
 One exception to the kernel's rules stands: `Color.random()` uses unseeded chance. A pure layer
-that must give the same result every run does not call it.
+that must give the same result every run does not call it; it keeps a `RandomState` in its state
+and draws from that.

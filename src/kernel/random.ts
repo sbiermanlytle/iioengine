@@ -1,0 +1,43 @@
+/** A function that returns the next number of a seeded sequence, in [0, 1). */
+export type Rng = () => number
+
+/** A generator's whole state, as plain data so it can be saved with a game and hashed. */
+export interface RandomState {
+  /** The generator's 32-bit state. */
+  state: number
+}
+
+/**
+ * A generator that starts from `seed`. The seed is read as an unsigned 32-bit whole number: a
+ * fraction is dropped, and seeds that differ by a multiple of 2^32 are the same seed.
+ */
+export function seededRandom(seed: number): RandomState {
+  return { state: seed >>> 0 }
+}
+
+/**
+ * Advances `random` and returns a number in [0, 1). The same state always gives the same
+ * sequence, on every machine (the algorithm is mulberry32, whole-number arithmetic only).
+ * Allocates nothing.
+ */
+export function nextRandom(random: RandomState): number {
+  random.state = (random.state + 0x6d2b79f5) >>> 0
+  let t = random.state
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+/**
+ * The same generator as a function, for code that draws many numbers from one seed and does not
+ * save its place. A game that saves keeps a `RandomState` in its state and calls `nextRandom`.
+ */
+export function makeRng(seed: number): Rng {
+  const random = seededRandom(seed)
+  return () => nextRandom(random)
+}
+
+/** A whole number from `min` up to but not including `max`, drawn from `random`. */
+export function randomInt(random: RandomState, min: number, max: number): number {
+  return min + Math.floor(nextRandom(random) * (max - min))
+}

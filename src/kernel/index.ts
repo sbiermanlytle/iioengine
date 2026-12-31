@@ -27,3 +27,21 @@ export { Vec2, Vec3, lerp, clamp, type Vec2Like, type Vec3Like, type XY, type XY
 export { Color, css, type ColorLike } from './math/colorMath.js'
 export { linear, easeIn, easeOut, easeInOut, type Ease } from './math/ease.js'
 export { MIN_SCALE, MAX_SCALE } from './math/scaleRange.js'
+export { smoothstep } from './math/smoothstep.js'
+
+export { seededRandom, nextRandom, makeRng, randomInt, type Rng, type RandomState } from './random.js'
+export { makeNoise, fbm, type Noise2D } from './noise.js'
+export { hashState } from './hash.js'
+export {
+  HEX_DIRECTIONS,
+  hexHalfHeight,
+  hexCenterX,
+  hexCenterY,
+  hexCorners,
+  hexNeighbor,
+  hexDistance,
+  hexAt,
+  offsetToAxial,
+  axialToOffset,
+  type HexPair,
+} from './grid/hex.js'
