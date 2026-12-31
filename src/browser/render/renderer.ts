@@ -1,5 +1,5 @@
-import type { ColorLike } from '../math/colorMath.js'
-import type { XY } from '../math/vec.js'
+import type { ColorLike } from '../../kernel/math/colorMath.js'
+import type { XY } from '../../kernel/math/vec.js'
 import type { Frame, ImageStyle, Shape, ShapeStyle } from '../sprite.js'
 
 /** Where and how to draw one thing, already projected to screen pixels. */

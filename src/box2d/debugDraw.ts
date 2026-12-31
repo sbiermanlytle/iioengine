@@ -4,8 +4,8 @@
  * points on the ground, which the game projects like its entities.
  */
 import type { Box2DModule, DebugDrawCommandBuffer, b2WorldId } from 'box2d3-wasm'
-import type { Overlay } from '../core/game.js'
-import type { XY } from '../math/vec.js'
+import type { Overlay } from '../entity/game.js'
+import type { XY } from '../kernel/math/vec.js'
 
 /** What `physics.debugDraw` draws. `true` draws shapes and joints. */
 export interface DebugDrawOptions {

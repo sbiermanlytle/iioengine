@@ -53,6 +53,10 @@ limits:
   lists it. `root`, `sizes` and `kinds` may be left out; the values above are the defaults.
 - **`pureLib`** (`"es2022"` when left out) is the version of the language the pure layers are
   type-checked against.
+- **`allow`** lists exceptions: for a rule id, the files whose findings of that rule are let
+  through, as in `"allow": { "assertions/non-null": ["src/assets/legacy.ts"] }`. An exception is
+  written here, where a review sees it, never as a comment in the code; take a file off the list
+  when it is fixed.
 
 The table in the game's docs is written from this file, and the check fails when the two differ
 (to come), so the rule an agent reads is the rule the machine enforces.

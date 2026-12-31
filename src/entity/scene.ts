@@ -1,4 +1,4 @@
-import { CollisionSystem, type CollideHandler, type CollideOptions } from '../collision/collisionSystem.js'
+import { CollisionSystem, type CollideHandler, type CollideOptions } from './collisionSystem.js'
 import { Entity, type EntityOptions } from './entity.js'
 
 /** A callback that runs on game time. Returned by `every` and `after`. */

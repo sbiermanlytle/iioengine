@@ -1,7 +1,7 @@
-import type { Behavior, BehaviorResult, Entity } from './core/entity.js'
-import { easeInOut, linear, type Ease } from './math/ease.js'
-import { clamp, Vec2, Vec3, type Vec2Like } from './math/vec.js'
-import { animationDuration, frameIndexAt, frameStart, type Animation, type Frame } from './sprite.js'
+import type { Behavior, BehaviorResult, Entity } from './entity.js'
+import { easeInOut, linear, type Ease } from '../kernel/math/ease.js'
+import { clamp, Vec2, Vec3, type Vec2Like } from '../kernel/math/vec.js'
+import { animationDuration, frameIndexAt, frameStart, type Animation, type Frame } from '../browser/sprite.js'
 
 /** Sets the entity's velocity, in world units per second. */
 export function velocity(v: Vec2Like): Behavior {

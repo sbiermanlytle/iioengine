@@ -1,4 +1,4 @@
-import type { CameraView } from '../core/camera.js'
+import type { CameraView } from '../camera.js'
 import { Vec2, Vec3, type XY, type XYZ } from '../math/vec.js'
 import { checkScale } from '../math/scaleRange.js'
 

@@ -3,7 +3,8 @@
 Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
-`src/input/input.ts`, clicking in `Game` (`onClick`, `entitiesAt`), `src/assets/assets.ts`.
+`src/browser/input/input.ts`, clicking in `Game` (`onClick`, `entitiesAt`),
+`src/browser/assets/assets.ts`.
 
 ## Listen on the game's element, not the page
 

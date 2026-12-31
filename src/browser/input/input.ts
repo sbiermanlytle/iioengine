@@ -1,4 +1,4 @@
-import { Vec3, type XY } from '../math/vec.js'
+import { Vec3, type XY } from '../../kernel/math/vec.js'
 
 /** Standard gamepad button names, in the browser's standard mapping order. */
 const PAD_BUTTONS = [

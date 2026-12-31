@@ -1,4 +1,4 @@
-import { Color, type ColorLike } from './math/colorMath.js'
+import { Color, type ColorLike } from '../kernel/math/colorMath.js'
 
 /** Image types iio can draw. All of them have a pixel width and height. */
 export type ImageSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas

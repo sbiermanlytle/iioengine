@@ -56,5 +56,6 @@ and checks both entries load and Box2D stays optional; then installs Box2D and c
 
 ## Before a PR
 
-`npm run typecheck`, `npm run coverage`, `npm run build` (and the package checks, when they apply)
+`npm run typecheck`, `npm run check`, `npm run coverage`, `npm run build` (and the package checks,
+when they apply)
 all pass, and the PR says which you ran. CI runs all of them on Node 22 and 24.

@@ -60,19 +60,21 @@ Code moves from a game into the kernel only when all of these hold:
 
 ## Status
 
-To come: both entries, and the modules for seeded random numbers, hex grids, commands and events,
-caches, perf and platform.
-
-Today the modules that exist are exported from `iioengine` and can be used without `Game`:
+True today: the kernel modules below exist in iio's source as a layer of their own, `src/kernel/`,
+which iio's own check holds to importing nothing above it and to type-checking with no browser.
+They are exported from `iioengine` and can be used without `Game`:
 
 | Module | Import today from `iioengine` |
 |---|---|
-| Clock | `Loop` |
+| Clock | `Clock`; `Loop` is the frame scheduler built on it, for a page |
 | Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
-| Collision tests | `overlap`, `SpatialHash`, `CollisionSystem` |
+| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `SpatialHash` |
 | Input | `Input` |
 | Assets | `Assets` |
 | Drawing | `CanvasRenderer`, the `Renderer` type |
+
+To come: the two entries, and the modules for seeded random numbers, hex grids, commands and
+events, caches, perf and platform.
 
 `iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
 `iioengine/kernel` exists, a game that runs the purity check keeps these imports out of its pure

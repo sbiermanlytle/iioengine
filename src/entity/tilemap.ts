@@ -1,6 +1,6 @@
-import type { EntityOptions } from './core/entity.js'
-import type { Vec3Like, XY } from './math/vec.js'
-import type { Sprite } from './sprite.js'
+import type { EntityOptions } from './entity.js'
+import type { Vec3Like, XY } from '../kernel/math/vec.js'
+import type { Sprite } from '../browser/sprite.js'
 
 /** What one tile key in a `tilemap` makes. */
 export interface TileDef {

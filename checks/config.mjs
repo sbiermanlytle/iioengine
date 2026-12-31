@@ -31,7 +31,8 @@ const isLines = (value) => Number.isInteger(value) && value > 0
  *   whether it must type-check with no browser;
  * - `sizes`: `{ warn, max, allow }`, in lines, with `allow` listing files let over `max`;
  * - `kinds`: the file endings `root` may hold;
- * - `pureLib`: the language library the pure layers are type-checked against, `"es2022"` by default.
+ * - `pureLib`: the language library the pure layers are type-checked against, `"es2022"` by default;
+ * - `allow`: for a rule id, the files whose findings of that rule are let through.
  */
 export function parseConfig(raw) {
   const errors = []
@@ -71,11 +72,13 @@ export function parseConfig(raw) {
   if (!isStrings(sizes.allow)) errors.push('"sizes": "allow" must be a list of paths')
   const kinds = raw.kinds ?? DEFAULT_KINDS
   if (!isStrings(kinds) || kinds.length === 0) errors.push('"kinds" must be a list of file endings, such as ["ts", "css", "md"]')
+  const allow = raw.allow ?? {}
+  if (!isObject(allow) || !Object.values(allow).every(isStrings)) errors.push('"allow" must give, for a rule id, a list of files')
   const pureLib = raw.pureLib ?? DEFAULT_PURE_LIB
   // A name of the language alone: "dom" and "webworker" are what a pure layer does without.
   if (typeof pureLib !== 'string' || !/^(es\d+|esnext)$/i.test(pureLib)) errors.push('"pureLib" must be a version of the language, such as "es2022"')
   if (errors.length > 0) return { errors }
-  return { config: { root: root.replace(/\/+$/, ''), layers, sizes: { warn: sizes.warn, max: sizes.max, allow: sizes.allow }, kinds, pureLib: pureLib.toLowerCase() } }
+  return { config: { root: root.replace(/\/+$/, ''), layers, sizes: { warn: sizes.warn, max: sizes.max, allow: sizes.allow }, kinds, pureLib: pureLib.toLowerCase(), allow } }
 }
 
 /** Reads the config of the project in `dir`. Returns `{ config }` or `{ errors }`. */

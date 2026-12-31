@@ -1,7 +1,8 @@
-import { containsPoint, resolveCollider, spriteFootprint, type Collider, type Shape2D } from '../collision/collider.js'
-import { lerp, Vec2, Vec3, type Vec3Like, type XY } from '../math/vec.js'
-import type { Sprite } from '../sprite.js'
+import { containsPoint, resolveCollider, type Collider, type Shape2D } from '../kernel/collision/collider.js'
+import { lerp, Vec2, Vec3, type Vec3Like, type XY } from '../kernel/math/vec.js'
+import type { Sprite } from '../browser/sprite.js'
 import type { Scene } from './scene.js'
+import { spriteFootprint } from './spriteFootprint.js'
 
 /**
  * What `Behavior.update` returns: nothing to carry on, `remove` to remove the entity (skipping the rest
@@ -223,7 +224,7 @@ export class Entity {
   unlink(): void {
     const list = this.parent ? this.parent.children : this.scene?.entities
     const i = list ? list.indexOf(this) : -1
-    if (i >= 0) list!.splice(i, 1)
+    if (list && i >= 0) list.splice(i, 1)
     this.parent = null
   }
 

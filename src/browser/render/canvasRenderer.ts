@@ -1,5 +1,5 @@
-import { css, type ColorLike } from '../math/colorMath.js'
-import type { XY } from '../math/vec.js'
+import { css, type ColorLike } from '../../kernel/math/colorMath.js'
+import type { XY } from '../../kernel/math/vec.js'
 import { isGradient, type Frame, type Gradient, type ImageStyle, type Paint, type Shadow, type Shape, type ShapeStyle } from '../sprite.js'
 import type { Affine, ClipRegion, DrawParams, Renderer } from './renderer.js'
 

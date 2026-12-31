@@ -95,12 +95,14 @@ True today:
 - The entity top, `iioengine`, with its five views, collisions, input, assets and camera.
 - Optional Box2D physics, `iioengine/box2d`.
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
+- `npx iioengine check`, which holds a game's layers to their rules ([Checks and specs](checks.md)).
+  iio's own source is held by it: the kernel is a layer that type-checks with no browser.
 
 To come:
 
 - `iioengine/kernel`, `iioengine/browser`, `iioengine/harness`, `iioengine/formats` and
   `iioengine/templates/*`. Today everything is exported from `iioengine`, and a game that needs a
-  kernel module on its own imports the class from there (`Loop`, `Input`, `Assets`,
+  kernel module on its own imports the class from there (`Clock`, `Input`, `Assets`,
   `SpatialHash`, the projections).
-- `npx iioengine check` and `npx iioengine init`.
+- `npx iioengine init`.
 - The MCP server described in [Formats and MCP](formats-and-mcp.md).
