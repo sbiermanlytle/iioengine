@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
 import { externalizeScripts, inlineCode } from './externalScripts'
+import { deadMarkdownLinks, fixIndexPages } from './markdownPages'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const { version, description } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
@@ -185,6 +186,12 @@ export default defineConfig({
   async buildEnd(site) {
     // The agents' guide that ships in the package, served at /GUIDE.md from the one copy at the root.
     await copyFile(join(root, 'GUIDE.md'), join(site.outDir, 'GUIDE.md'))
+
+    // The Markdown copy of a folder's index page is written beside the folder; make its links,
+    // and the links to it, work (markdownPages.ts).
+    await fixIndexPages(site.outDir)
+    const dead = await deadMarkdownLinks(site.outDir)
+    if (dead.length) throw new Error(`iio docs: links in the published Markdown that lead nowhere:\n${dead.join('\n')}`)
 
     // No page may be left with inline code: the CSP would block it.
     const pages = (await readdir(site.outDir, { recursive: true })).filter((f) => f.endsWith('.html'))

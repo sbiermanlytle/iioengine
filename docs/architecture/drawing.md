@@ -39,8 +39,15 @@ reset between frames, so the loop does a lookup and not a search.
 
 ## When to redraw
 
-Draw a frame only if something visible could have changed: a tick ran with something moving, the
-view changed, or an animation is running. Otherwise return without touching the canvas.
+Draw a frame only if something visible could have changed since the last frame drawn: something
+is moving, the view changed, or an animation is running. Otherwise return without touching the
+canvas.
+
+While anything is moving, draw every frame, not only the frames in which a tick ran. A frame shows
+each moving thing part-way between its last two ticks, and how far that is changes on every
+frame; skip the frames between ticks and movement is shown at the tick rate, in steps. When a tick
+ends with nothing moving, draw one more frame, so everything is shown where it stopped, and then
+stop.
 
 ## Caches
 
