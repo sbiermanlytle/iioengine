@@ -42,6 +42,17 @@ installed version.
 is the right base and when a game should have an engine of its own, and the layers, checks and
 tools for the second kind. Parts of it describe iio as designed; each page says what exists today.
 
+A game with layers of its own holds them to their rules with one command:
+
+```bash
+npx iioengine check
+```
+
+It reads the layer table and size limits from `iio.config.json` in the game's root, and exits 1
+when a folder imports one it may not, a file is of a kind the checks do not read, or a file is over
+the size limit. `--json` gives each finding its rule, file, line, reason and fix.
+[Checks and specs](../architecture/checks.md) describes the file.
+
 ## These docs, for agents
 
 - [`/llms.txt`](https://docs.iioengine.com/llms.txt) lists every page of these docs, with links.

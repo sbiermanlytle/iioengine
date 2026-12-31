@@ -8,25 +8,65 @@ second.
 
 ## The checks
 
-Run by `npx iioengine check` (to come), which exits 1 on a failure.
+Run by `npx iioengine check` in the game's root, which exits 1 on a failure. It needs nothing
+installed but iio.
 
 | Check | What it holds |
 |---|---|
 | Layers | Which folder may import which. It reads the plain forms of import and refuses the forms it cannot read |
+| Kinds | The source holds only the kinds of file the checks read |
 | Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached |
 | Sizes | A file's warning line count and its hard limit |
 | Assertions | `!` only on a read by number from a list |
 | Lint rules | No clock, unseeded chance or formatting by the machine's language in pure layers |
 | Determinism | A fixed seed and command script reach the same state hash every run |
 
-`--json` gives each failure a rule id, the file and line, the reason for the rule and the plain
-way to fix it.
+`--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
+`warning`; only errors fail the check), the `file` and `line`, a `message`, `why` the rule exists
+and the plain `fix`. The text output shows the same, with each rule's reason and fix once.
 
 ## One config
 
 `iio.config.json` in the game's root holds the layer table, which layers are pure, and the size
-limits. The table in the game's docs is written from this file, and the check fails when the two
-differ, so the rule an agent reads is the rule the machine enforces.
+limits:
+
+```json
+{
+  "root": "src",
+  "layers": {
+    "core": { "pure": true },
+    "world": { "imports": ["core"], "pure": true },
+    "sim": { "imports": ["core", "world"], "pure": true },
+    "render": { "imports": ["core", "world", "sim"] },
+    "game": { "imports": ["core", "world", "sim"], "files": ["src/render/pick"] }
+  },
+  "sizes": { "warn": 800, "max": 1000, "allow": [] },
+  "kinds": ["ts", "css", "md"]
+}
+```
+
+- **`layers`** has a row for each top-level folder of `root`. A folder imports from itself and from
+  the layers in its `imports`; `files` names single modules (no extension) it may also import from
+  a layer it otherwise may not. A folder with no row fails the check. A file directly in `root`
+  (`main.ts`) wires the layers together: it may import any of them, and no layer may import it.
+- **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers.
+- **`sizes`**: a file over `warn` lines draws a warning and one over `max` fails, unless `allow`
+  lists it. `root`, `sizes` and `kinds` may be left out; the values above are the defaults.
+
+The table in the game's docs is written from this file, and the check fails when the two differ
+(to come), so the rule an agent reads is the rule the machine enforces.
+
+## What the layer check reads
+
+It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
+`import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
+the project's root, as a bundler reads it. Package names are not in a layer and pass.
+
+It does not see: a module reached through a package or a path alias (`@/sim/state`), a
+`require()` call on its own, or what a `.md` file says.
+
+It refuses although harmless: any `import()` whose path is not one plain string, every
+`import.meta.glob`, CSS Modules, and an `@import` written inside a CSS string.
 
 ## What the checks are not
 
@@ -66,7 +106,11 @@ failed check still commits.
 
 ## Status
 
-To come: `npx iioengine check`, `iio.config.json`, the lint config and `npx iioengine init`.
+True today: `npx iioengine check` with the layers, kinds and sizes checks, `--json`, and
+`iio.config.json`; `npx iioengine agents`, which points a game's agents at the guide for the entity
+top.
 
-True today: `npx iioengine agents`, which points a game's agents at the guide for the entity top.
-A game that wants these checks now writes them as scripts in its own repository.
+To come: the purity, assertions, lint-rule and determinism checks (`pure` is read from the config
+and held to the rule that a pure layer imports only pure layers, but nothing type-checks it yet),
+the check that the docs' layer table matches the config, and `npx iioengine init`. A game that wants
+those now writes them as scripts in its own repository.

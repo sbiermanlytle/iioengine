@@ -149,6 +149,23 @@ void main()
   check(agentsOut.includes('AGENTS.md: created') && agentsMd.includes('node_modules/iioengine/GUIDE.md'), 'npx iioengine agents writes AGENTS.md pointing at the guide')
   check(!agentsOut.includes('is not there yet'), 'npx iioengine agents finds the installed guide')
   check(existsSync(join(app, '.claude', 'skills', 'iioengine', 'SKILL.md')), 'npx iioengine agents writes the skill')
+
+  // `npx iioengine check` runs from the installed package, with nothing else installed for it.
+  mkdirSync(join(app, 'src', 'sim'), { recursive: true })
+  mkdirSync(join(app, 'src', 'render'), { recursive: true })
+  writeFileSync(join(app, 'iio.config.json'), JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
+  writeFileSync(join(app, 'src', 'sim', 'state.ts'), 'export const state = { tick: 0 }\n')
+  writeFileSync(join(app, 'src', 'render', 'draw.ts'), "import { state } from '../sim/state'\nexport const shown = state.tick\n")
+  const checkOut = execFileSync(npx, ['--no-install', 'iioengine', 'check'], { cwd: app, encoding: 'utf8' })
+  check(checkOut.includes('0 error(s)'), 'npx iioengine check passes a sound layout')
+  writeFileSync(join(app, 'src', 'sim', 'bad.ts'), "import { shown } from '../render/draw'\nexport const copy = shown\n")
+  let checkCode = 0
+  try {
+    execFileSync(npx, ['--no-install', 'iioengine', 'check', '--json'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (e) {
+    checkCode = e.status
+  }
+  check(checkCode === 1, 'npx iioengine check exits 1 when a layer imports one it may not')
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

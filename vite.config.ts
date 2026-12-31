@@ -30,7 +30,7 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.ts', 'checks/**/*.mjs'],
       reporter: ['text-summary', 'lcov'],
       reportsDirectory: 'coverage',
       // A floor a little under the current coverage: `npm run coverage` fails if it drops.

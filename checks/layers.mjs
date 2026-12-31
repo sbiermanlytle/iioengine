@@ -1,0 +1,137 @@
+// The layer, file-kind and size rules of `npx iioengine check`. Each function takes a file's path
+// (with forward slashes, from the project's root) and its text, and returns findings.
+//
+// The checks read the plain ways of importing and refuse the rest. What they leave unread on
+// purpose is listed in docs/architecture/checks.md.
+import { posix } from 'node:path'
+import { cssImportsOf, importsOf } from './scan.mjs'
+
+/** The endings an import may put on a TypeScript module's name; all of them name the .ts file. */
+const MODULE_EXTENSION = /\.(ts|tsx|js|mjs)$/
+/** A test file: what the test runner runs, and what the game never loads. */
+const TEST_FILE = /\.test(\.[cm]?[jt]sx?)?$/
+
+/** What each rule is for and the plain way to satisfy it, by rule id. */
+export const RULES = {
+  'layers/import': {
+    why: 'A folder imports only from the layers its row allows, so the pure layers never come to depend on drawing, input or the page.',
+    fix: 'Move the code to a layer both can import, pass the value in, or add the layer to "imports" in iio.config.json if the design allows it.',
+  },
+  'layers/unknown': {
+    why: 'Every top-level folder of the source is a layer with a row, so nothing sits outside the rule.',
+    fix: 'Add the folder to "layers" in iio.config.json, or move the file into a layer that is listed.',
+  },
+  'layers/root-file': {
+    why: 'Files directly in the source folder wire the layers together and may import anything, so a layer importing one would import everything.',
+    fix: 'Move what is needed into a layer.',
+  },
+  'layers/unreadable': {
+    why: 'An import worked out when the code runs can lead to any folder, so the check cannot say which layer it reaches.',
+    fix: 'Name the module in a plain string.',
+  },
+  'layers/glob': {
+    why: 'import.meta.glob imports whatever files match when the game is built, so no check can say which folders or tests it takes in.',
+    fix: 'Import each module by name.',
+  },
+  'layers/test-import': {
+    why: 'A test file may use the test runner, the clock and chance; the game importing one would bring all of that in.',
+    fix: 'Move the shared code out of the test file into a module both import.',
+  },
+  'files/kind': {
+    why: 'The checks read the kinds of file the config lists; code in a file with another ending would be built into the game unchecked.',
+    fix: 'Give the file one of the listed endings, or add its ending to "kinds" in iio.config.json.',
+  },
+  'sizes/max': {
+    why: 'A file an agent cannot read whole is changed with part of it unseen.',
+    fix: 'Find the second job the file has taken on and move that out. Do not split by line count.',
+  },
+  'sizes/warn': {
+    why: 'A file an agent cannot read whole is changed with part of it unseen.',
+    fix: 'Split it by job before it reaches the limit.',
+  },
+}
+
+/** A finding of `rule` at `file` (and `line`, when one is known). */
+function finding(rule, file, message, line) {
+  return { rule, severity: rule === 'sizes/warn' ? 'warning' : 'error', file, ...(line === undefined ? {} : { line }), message, ...RULES[rule] }
+}
+
+/** The layer of `config` a path is in: the top-level folder of the root, or null for a file directly in the root or outside it. */
+export function layerOf(path, config) {
+  const normal = posix.normalize(path)
+  if (!normal.startsWith(`${config.root}/`)) return null
+  const parts = normal.slice(config.root.length + 1).split('/')
+  return parts.length > 1 ? (parts[0] ?? null) : null
+}
+
+/** Findings for one file's imports under the layer rule. `path` is a `.ts` or a `.css` file under the root. */
+export function importFindings(path, source, config) {
+  const layer = layerOf(path, config)
+  const css = path.endsWith('.css')
+  const imports = css ? cssImportsOf(source) : importsOf(source)
+  const out = []
+  for (const item of imports) {
+    if (item.kind === 'glob') out.push(finding('layers/glob', path, 'import.meta.glob is not used in the source', item.line))
+    if (item.kind === 'unreadable') out.push(finding('layers/unreadable', path, `imports ${item.specifier}, which cannot be read`, item.line))
+  }
+  if (!css && !TEST_FILE.test(path)) {
+    for (const item of imports) {
+      // A query, as in "./clock.test?raw", still loads the file.
+      if (item.kind === 'exact' && TEST_FILE.test(item.specifier.replace(/[?#].*$/, ''))) {
+        out.push(finding('layers/test-import', path, `imports "${item.specifier}", a test file; only tests import tests`, item.line))
+      }
+    }
+  }
+  // A file directly in the root may import from any layer, but still names what it imports.
+  if (layer === null) return out
+  const row = config.layers[layer]
+  if (!row) return [...out, finding('layers/unknown', path, `folder "${layer}" is not a layer in iio.config.json`)]
+  // The files named are code; a stylesheet beside one, reached as "../render/pick", is not it.
+  const allowedFiles = css ? [] : row.files
+  for (const item of imports) {
+    if (item.kind !== 'exact') continue
+    // Several slashes at the start are read as one: "//src/ui/x" is "/src/ui/x".
+    const specifier = item.specifier.replace(/^\/+/, '/')
+    // A bundler reads a path that starts with "/" from the project's root.
+    const fromRoot = specifier.startsWith('/')
+    if (!fromRoot && !specifier.startsWith('.')) continue
+    const target = posix.normalize(fromRoot ? specifier.slice(1) : posix.join(posix.dirname(path), specifier))
+    // Only what is under the root is in a layer; "/public/..." is not code.
+    if (!`${target}/`.startsWith(`${config.root}/`)) continue
+    const targetLayer = layerOf(target, config)
+    if (targetLayer === null) {
+      out.push(finding('layers/root-file', path, `imports "${specifier}", a file directly in ${config.root}/`, item.line))
+    } else if (targetLayer !== layer && !row.imports.includes(targetLayer)) {
+      if (allowedFiles.includes(target.replace(MODULE_EXTENSION, ''))) continue
+      const files = allowedFiles.filter((file) => layerOf(file, config) === targetLayer)
+      const except = files.length > 0 ? `, except ${files.join(' and ')}` : ''
+      out.push(finding('layers/import', path, `"${layer}" may not import from "${targetLayer}"${except} ("${specifier}")`, item.line))
+    }
+  }
+  return out
+}
+
+/**
+ * A finding for the kind of file `path` is, or null. A `.module.css` file is a CSS Module, whose
+ * `composes` and `@value` import other stylesheets in ways the layer check does not read.
+ */
+export function kindFinding(path, config) {
+  if (path.endsWith('.module.css')) return finding('files/kind', path, 'the source does not use CSS Modules; name the file .css and pull in others with @import')
+  const ending = path.slice(path.lastIndexOf('.') + 1)
+  return path.includes('.') && config.kinds.includes(ending) ? null : finding('files/kind', path, `the source holds ${config.kinds.map((kind) => `.${kind}`).join(', ')} files; this one is not checked`)
+}
+
+/** Lines of `source`, as an editor counts them. */
+export function lineCount(source) {
+  if (source === '') return 0
+  return source.split('\n').length - (source.endsWith('\n') ? 1 : 0)
+}
+
+/** A finding for the length of a file, or null. */
+export function sizeFinding(path, source, config) {
+  const lines = lineCount(source)
+  const { warn, max, allow } = config.sizes
+  if (lines > max && !allow.includes(path)) return finding('sizes/max', path, `${lines} lines, over the limit of ${max}`)
+  if (lines > warn && lines <= max) return finding('sizes/warn', path, `${lines} lines, over ${warn}; the limit is ${max}`)
+  return null
+}

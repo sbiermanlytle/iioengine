@@ -33,6 +33,7 @@
     "dist",
     "CHANGELOG.md",
     "bin",
+    "checks",
     "GUIDE.md"
   ],
   "sideEffects": false,

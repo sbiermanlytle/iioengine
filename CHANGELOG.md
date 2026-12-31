@@ -8,6 +8,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Added
 
+- **`npx iioengine check`** checks a game's source against `iio.config.json`: which top-level folder
+  may import which, that the source holds only the kinds of file the checks read, and file sizes.
+  It exits 1 when a rule is broken, and `--json` gives each finding its rule, file, line, reason
+  and fix. It runs on plain Node with nothing else installed.
 - **A docs site**, for docs.iioengine.com, built from `docs/` with VitePress: getting started (with
   jsDelivr for pages without a build step), concepts, a page for each view, entities, behaviours,
   collisions, input, assets, the camera, Box2D, coding agents and coming from iio 1, plus an API
