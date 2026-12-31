@@ -6,7 +6,8 @@
 //   npx iioengine check             check the game's source against iio.config.json
 //   npx iioengine check --json      the same, as JSON
 //
-// `check` changes nothing in the project (its one temporary file is under node_modules/.cache);
+// `check` changes nothing in the project (its one temporary file is under node_modules/.cache,
+// beside the TypeScript it runs);
 // the checks are in ../checks/.
 //
 // `agents` works in the current directory, which must be the game project (it has a package.json).

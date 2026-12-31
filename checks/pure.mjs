@@ -12,7 +12,7 @@
 // Test files (`*.test.ts`) are left out of both: they may use the test runner and the clock.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { tokens } from './scan.mjs'
 
 /** What each rule is for and the plain way to satisfy it, by rule id. */
@@ -133,10 +133,20 @@ export function referenceFindings(path, source) {
   return out
 }
 
-/** The path of the game's TypeScript compiler, or null when it is not installed. */
+/**
+ * The path of the game's TypeScript compiler, or null when it is not installed. Looked for in
+ * `dir` and then in each folder above it, as Node finds a package, so a game inside a larger
+ * repository uses that repository's compiler.
+ */
 export function findCompiler(dir) {
-  const tsc = join(dir, 'node_modules', 'typescript', 'bin', 'tsc')
-  return existsSync(tsc) ? tsc : null
+  let at = resolve(dir)
+  for (;;) {
+    const tsc = join(at, 'node_modules', 'typescript', 'bin', 'tsc')
+    if (existsSync(tsc)) return tsc
+    const up = dirname(at)
+    if (up === at) return null
+    at = up
+  }
 }
 
 /**
@@ -149,7 +159,8 @@ export function browserFindings(dir, files, config) {
   const tsc = findCompiler(dir)
   if (!tsc) return [finding('pure/compiler', 'package.json', 'TypeScript is not installed here, so the pure layers were not type-checked')]
   const root = resolve(dir)
-  const work = join(root, 'node_modules', '.cache', 'iioengine')
+  // Beside the compiler that will read it, so a game with no node_modules of its own gets none.
+  const work = join(dirname(dirname(dirname(tsc))), '.cache', 'iioengine')
   const project = join(work, `tsconfig.pure.${process.pid}.json`)
   const base = join(root, 'tsconfig.json')
   mkdirSync(work, { recursive: true })

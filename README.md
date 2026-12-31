@@ -58,6 +58,11 @@ controls.
 | [`shapes`](demos/shapes/demo.ts), [`drawing`](demos/drawing/demo.ts), [`motion`](demos/motion/demo.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
 | [`box2d`](demos/box2d/demo.ts), [`billiards`](demos/billiards/demo.ts) | Box2D physics in the side-scroller and top-down views |
 
+Those are all built on the entity API. [`templates/game/`](templates/game/) is the other kind: a
+small game with a top of its own (its own state, commands, tick and draw loop, on
+`iioengine/kernel`), in layers that `npx iioengine check` holds, with tests that run it headless.
+`npm run dev` serves it at `/templates/game/`.
+
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe.
 

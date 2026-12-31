@@ -28,6 +28,12 @@
       <h2>iio 1 demos, rebuilt</h2>
       <ul id="iio1"></ul>
       <p>iio 1 demos are in <code>archived-v1/demos</code>.</p>
+      <h2>A game with a top of its own</h2>
+      <p>
+        The demos above are built on <code>Game</code>, <code>Scene</code> and <code>Entity</code>.
+        <a href="../templates/game/">Islands</a> is not: its state, tick and draw loop are its own, in layers that
+        <code>npx iioengine check</code> holds, on <code>iioengine/kernel</code>. Click a tile to raise it, shift-click to lower it.
+      </p>
     </main>
     <script type="module">
       // The list comes from catalog.json, which iioengine.com reads too.

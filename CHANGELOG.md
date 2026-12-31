@@ -60,6 +60,12 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - `CameraTarget`, the type of what `camera.follow()` takes: anything with a `worldPos(out)` and a
   `removed` flag. An `Entity` is one, as before.
 
+- **A reference game with a top of its own**, in `templates/game/` of the repository: islands on
+  a hex grid, with its own state, commands, tick and draw loop on `iioengine/kernel`, layers that
+  `npx iioengine check` holds, and tests that run it headless with `iioengine/harness`.
+- `npx iioengine check` finds the game's TypeScript in a folder above the game too, so a game
+  inside a larger repository is checked with that repository's compiler.
+
 ### Changed
 
 - The source is in three layers, `src/kernel/` (maths, `Clock`, projections, `Camera`, collision

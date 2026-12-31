@@ -1,0 +1,66 @@
+// The rules, run with no browser. `npm run check` runs these after the layer checks.
+import { checkDeterminism, hashState, replay, runHeadless, type Recording } from 'iioengine/harness'
+import { describe, expect, it } from 'vitest'
+import { issue, type Command } from '../src/sim/commands'
+import { createGame, MAX_LEVEL } from '../src/sim/state'
+import { step, TIDE_TICKS } from '../src/sim/step'
+
+const SCRIPT = [
+  { tick: 0, command: { kind: 'raise', tile: 100 } as Command },
+  { tick: 5, command: { kind: 'raise', tile: 100 } as Command },
+  { tick: 30, command: { kind: 'lower', tile: 101 } as Command },
+]
+
+describe('the simulation', () => {
+  it('makes the same islands from the same seed, and others from another', () => {
+    expect(hashState(createGame(1))).toBe(hashState(createGame(1)))
+    expect(hashState(createGame(1))).not.toBe(hashState(createGame(2)))
+    const { level, cols, rows } = createGame(1)
+    expect(level).toHaveLength(cols * rows)
+    expect(level.every((l) => Number.isInteger(l) && l >= 0 && l <= MAX_LEVEL)).toBe(true)
+    expect(new Set(level).size).toBeGreaterThan(2)
+  })
+
+  it('reaches the same state every run from the same seed and commands', () => {
+    const result = checkDeterminism({ create: () => createGame(1), step, issue, script: SCRIPT, ticks: 600, hashEvery: 100 })
+    expect(result).toMatchObject({ ok: true, divergedAt: null })
+  })
+
+  it('still plays the recorded session to the same end', () => {
+    // Recorded with the rules as they are. A change to the rules changes this hash: say so in the
+    // pull request, and record it again by running this test and copying the new hash.
+    const recording: Recording<Command> = { seed: 1, ticks: 600, script: SCRIPT, hash: '7939785f41338242' }
+    expect(replay(recording, { create: createGame, step, issue })).toEqual({ ok: true, hash: recording.hash, expected: recording.hash })
+  })
+
+  it('applies a command at the next tick and reports it', () => {
+    const state = createGame(1)
+    const before = state.level[100] ?? 0
+    issue(state, { kind: 'raise', tile: 100 })
+    expect(state.level[100]).toBe(before)
+    step(state)
+    expect(state.level[100]).toBe(before + 1)
+    expect(state.events).toEqual([{ kind: 'levelChanged', tile: 100, level: before + 1 }])
+    expect(state.pending).toEqual([])
+  })
+
+  it('refuses a command that cannot be done, saying why', () => {
+    const state = createGame(1)
+    state.level[0] = 0
+    state.level[1] = MAX_LEVEL
+    for (const command of [{ kind: 'lower', tile: 0 }, { kind: 'raise', tile: 1 }, { kind: 'raise', tile: -1 }, { kind: 'raise', tile: 0.5 }] as Command[]) issue(state, command)
+    step(state)
+    expect(state.events.map((event) => event.kind)).toEqual(['commandRefused', 'commandRefused', 'commandRefused', 'commandRefused'])
+    expect(state.level[0]).toBe(0)
+    expect(state.level[1]).toBe(MAX_LEVEL)
+  })
+
+  it('lets the tide take low land beside the sea, never anything else', () => {
+    const state = createGame(3)
+    const before = [...state.level]
+    runHeadless({ state, step, ticks: TIDE_TICKS * 400 })
+    const changed = before.flatMap((level, tile) => (state.level[tile] === level ? [] : [[level, state.level[tile]]]))
+    expect(changed.length).toBeGreaterThan(0)
+    expect(changed.every(([from, to]) => from === 1 && to === 0)).toBe(true)
+  })
+})

@@ -96,6 +96,11 @@ Drawing is not unit tested; it is measured and looked at ([Drawing](drawing.md),
 ## Status
 
 This page is a recipe a game follows; none of it needs anything from iio that does not exist.
+A small game built this way is in iio's repository, in
+[`templates/game/`](https://github.com/sbiermanlytle/iioengine/tree/main/templates/game): three
+layers (`sim`, `render`, `game`), commands and events, a seeded tide, its own draw loop, and tests
+that run it headless and replay a recording. Read it whole before starting a game of this kind.
+
 `iioengine/kernel` supplies the clock, the seeded generator, noise, hex grid maths, the state
 hash, projections, camera and collision tests today, and `npx iioengine check` holds the layers.
 To come: `npx iioengine init`, which lays this out for a new game, and modules for a command
