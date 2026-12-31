@@ -17,12 +17,26 @@
     "./box2d": {
       "types": "./dist/box2d/index.d.ts",
       "import": "./dist/box2d.js"
+    },
+    "./kernel": {
+      "types": "./dist/kernel/index.d.ts",
+      "import": "./dist/kernel.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "import": "./dist/browser.js"
     }
   },
   "typesVersions": {
     "*": {
       "box2d": [
         "./dist/box2d/index.d.ts"
+      ],
+      "kernel": [
+        "./dist/kernel/index.d.ts"
+      ],
+      "browser": [
+        "./dist/browser/index.d.ts"
       ]
     }
   },

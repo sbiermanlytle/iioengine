@@ -10,8 +10,8 @@ usable one at a time. The entity top is built on it, and a game with
 
 | Entry | Runs | Holds |
 |---|---|---|
-| `iioengine/kernel` (to come) | anywhere: Node, a worker, a page | the clock, seeded random numbers, grids, projections, camera maths, collision tests, commands and events, state hashes, saves |
-| `iioengine/browser` (to come) | in a page | input, assets and audio, the `Renderer` and its backends, caches, perf spans, platform services |
+| `iioengine/kernel` | anywhere: Node, a worker, a page | the clock, seeded random numbers, grids, projections, camera maths, collision tests, commands and events, state hashes, saves |
+| `iioengine/browser` | in a page | input, assets and audio, the `Renderer` and its backends, caches, perf spans, platform services |
 
 They are separate so that a game's pure layers can import `iioengine/kernel` and still type-check
 with no browser types.
@@ -60,22 +60,25 @@ Code moves from a game into the kernel only when all of these hold:
 
 ## Status
 
-True today: the kernel modules below exist in iio's source as a layer of their own, `src/kernel/`,
-which iio's own check holds to importing nothing above it and to type-checking with no browser.
-They are exported from `iioengine` and can be used without `Game`:
+True today: both entries. `iioengine` exports everything in them too, as the same objects, so a
+game on the entity top never needs them.
 
-| Module | Import today from `iioengine` |
+| Module | `iioengine/kernel` |
 |---|---|
-| Clock | `Clock`; `Loop` is the frame scheduler built on it, for a page |
+| Clock | `Clock` |
 | Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
-| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `SpatialHash` |
+| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`, `SpatialHash` |
+| Maths | `Vec2`, `Vec3`, `lerp`, `clamp`, `Color`, the easing functions |
+
+| Module | `iioengine/browser` |
+|---|---|
 | Input | `Input` |
-| Assets | `Assets` |
-| Drawing | `CanvasRenderer`, the `Renderer` type |
+| Assets | `Assets`, `Sound` |
+| Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
+| Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |
 
-To come: the two entries, and the modules for seeded random numbers, hex grids, commands and
-events, caches, perf and platform.
+To come: the modules for seeded random numbers and noise, grids, commands and events, state hashes
+and saves in the kernel; actions and bindings, caches, perf and platform in the browser entry.
 
-`iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
-`iioengine/kernel` exists, a game that runs the purity check keeps these imports out of its pure
-layers.
+One exception to the kernel's rules stands: `Color.random()` uses unseeded chance. A pure layer
+that must give the same result every run does not call it.

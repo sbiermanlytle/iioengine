@@ -59,11 +59,11 @@ private layers        features built on iio that their owner keeps private
 iio tops              iioengine              the entity engine
 (optional)            iioengine/templates/*  whole games driven by a manifest   (to come)
   ↑
-iio kernel            iioengine/kernel       runs anywhere                      (to come)
-                      iioengine/browser      needs a page                       (to come)
+iio kernel            iioengine/kernel       runs anywhere
+                      iioengine/browser      needs a page
 
   beside all of it
-iio checks            npx iioengine check    layer imports, purity, sizes       (to come)
+iio checks            npx iioengine check    layer imports, purity, sizes
 iio harness           iioengine/harness      headless runs, replay, timing      (to come)
 iio formats           iioengine/formats      manifest and scene schemas         (to come)
 ```
@@ -95,14 +95,13 @@ True today:
 - The entity top, `iioengine`, with its five views, collisions, input, assets and camera.
 - Optional Box2D physics, `iioengine/box2d`.
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
+- `iioengine/kernel` and `iioengine/browser`, with the modules [The kernel](kernel.md) lists under
+  Status.
 - `npx iioengine check`, which holds a game's layers to their rules ([Checks and specs](checks.md)).
   iio's own source is held by it: the kernel is a layer that type-checks with no browser.
 
 To come:
 
-- `iioengine/kernel`, `iioengine/browser`, `iioengine/harness`, `iioengine/formats` and
-  `iioengine/templates/*`. Today everything is exported from `iioengine`, and a game that needs a
-  kernel module on its own imports the class from there (`Clock`, `Input`, `Assets`,
-  `SpatialHash`, the projections).
+- `iioengine/harness`, `iioengine/formats` and `iioengine/templates/*`.
 - `npx iioengine init`.
 - The MCP server described in [Formats and MCP](formats-and-mcp.md).

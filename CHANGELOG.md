@@ -31,6 +31,12 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - `demos/catalog.json` lists the demos with their names, summaries, controls and whether they need
   Box2D; `demos/index.html` is built from it.
 
+- **Two new entry points.** `iioengine/kernel` holds the parts that run anywhere: `Clock`, the
+  projections, `Camera`, the collision tests, `SpatialHash` and the maths. Its declarations name
+  nothing of the browser, so a game's pure layers can import it and still type-check with no
+  browser types. `iioengine/browser` holds the parts that need a page: sprites, `CanvasRenderer`,
+  `Input`, `Assets` and `Loop`. Both are ES modules only. `iioengine` exports everything in them,
+  as the same objects.
 - `Clock`: the fixed-step accounting on its own. Give it the time of each frame and it says how
   many ticks are owed, with a cap on catching up, and how far the time is into the next tick. It
   reads no clock and needs no page; `Loop` is now built on it.

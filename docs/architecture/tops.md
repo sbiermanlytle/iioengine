@@ -42,5 +42,5 @@ state: every thing would be stored twice and copied each tick. It uses kernel mo
 
 ## Status
 
-True today: the entity top. To come: templates, and the kernel entries a game's own top builds on
-(see [The kernel](kernel.md) for what to import until then).
+True today: the entity top, and the kernel entries a game's own top builds on (see
+[The kernel](kernel.md) for what they hold so far). To come: templates.
