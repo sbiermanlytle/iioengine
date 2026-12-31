@@ -1,8 +1,8 @@
 # Collisions and physics
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. See also [iio2-design.md](../iio2-design.md#collisions) and its Physics
-section.
+instead of picking one. The design as first written is in
+[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#collisions), which is not kept current.
 
 Core collisions: `src/collision/collider.ts` (shapes and `overlap`), `spatialHash.ts`,
 `collisionSystem.ts` (rules and responses). Box2D: `src/box2d/`.

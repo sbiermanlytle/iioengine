@@ -2,9 +2,10 @@
 
 The rules this repository's code follows, for any agent (or person) changing it; "you" below is
 that agent. [`AGENTS.md`](../AGENTS.md) lists them one line each; each file here gives every rule
-its reason and a don't/do example from the code. [`iio2-design.md`](iio2-design.md) is the design
-record and says what each part is; these files say how to change it without breaking it. If a rule
-and the code disagree, say so instead of picking one.
+its reason and a don't/do example from the code. These files are the current word on how the
+engine is built; [`dev-logs/2026-11-29-iio2-design.md`](dev-logs/2026-11-29-iio2-design.md) is the design as first
+written, a record of that date that is not kept current. If a rule and the code disagree, say so
+instead of picking one.
 
 Many rules came from what review caught more than once in PRs #46 to #70; the PR is cited where it
 helps.
@@ -21,7 +22,7 @@ helps.
 | [input-and-assets.md](architecture/input-and-assets.md) | Input names and mapping, focus, pointer buttons, clicks, assets, audio unlock, where media lives | change input, clicking, the asset loader or sound, or add media |
 | [public-api-and-versioning.md](architecture/public-api-and-versioning.md) | `src/index.ts`, typed options, errors, the host page, semver, the changelog, packaging, code from private projects | add or change anything a game can call, or `package.json` |
 | [testing.md](architecture/testing.md) | What must be tested, Node and happy-dom, the Box2D tests, the coverage floor, package checks | write any code |
-| [docs-and-demos.md](architecture/docs-and-demos.md) | README, design doc, demos and their accessibility | change behaviour the docs describe, or add or change a demo |
+| [docs-and-demos.md](architecture/docs-and-demos.md) | README, the docs site, dated records, demos and their accessibility | change behaviour the docs describe, or add or change a demo |
 | [code-style.md](architecture/code-style.md) | Strict TypeScript, `.js` imports, file names, comments, imports | write any code |
 
 A new feature usually touches world-and-projections, testing and docs-and-demos together.
