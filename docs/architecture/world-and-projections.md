@@ -1,8 +1,8 @@
 # World and projections
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. The views themselves are described in
-[dev-logs/2026-11-29-iio2-design.md](../dev-logs/2026-11-29-iio2-design.md#projection).
+instead of picking one. The views as first designed are described in
+[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#projection), which is not kept current.
 
 `src/projection/projection.ts` (`topDown`, `threeQuarter`, `sideScroller`, `isometric`) and
 `src/projection/road.ts` (`road`, `roadSurface`); the camera is `src/core/camera.ts`.
@@ -37,7 +37,7 @@ is wrong under `road`'s perspective). `visible` is how `road` culls what is behi
 
 Adding a view means a constructor in `src/projection/`, an export in `src/index.ts`, tests in
 `tests/projection.test.ts` (round trips `toWorld(toScreen(p))`, depth order, `pixelsPerUnit`), and a
-row in the design doc's table.
+row in the table of views in `GUIDE.md`.
 
 ## A feature works in every view
 

@@ -7,8 +7,7 @@ iio ships. Around it sit rules a machine checks and tools an agent uses to verif
 iio 2 entity API stays, as one ready-made top for small games. Neptune becomes the MCP server
 through which an agent reaches a user's Varia data, and iio owns the formats that data is handed
 over in. Code from a private game, Hex Colony included, comes into iio only when its owner says so
-for that code. Nothing here is built yet; this file is the plan, and it is removed once the work
-lands.
+for that code. Nothing here is built yet; this file is the plan as of this date.
 
 ## Why
 
@@ -206,7 +205,7 @@ Neptune for the user's project and its manifest, writes the game against that ma
   template defines (its settings). Published as JSON Schema in the package, with a parser that
   returns a typed value or a list of errors and never casts.
 - **Scene description.** A scene's perspective, grid and placed things as plain data, matching
-  Varia's scenes. This settles the open question in the design doc (a JSON format the engine
+  Varia's scenes. This settles an open question of the 2026-11-29 design record (a JSON format the engine
   loads, or code written against the API): data, loaded by a template or read by a bespoke top.
 - **Versions and migrations.** A manifest names its version; iio ships the migration from each old
   version, with a fixture per version in the tests.
@@ -268,7 +267,7 @@ entries are minor versions. Nothing exported today changes or moves.
 5. **Formats.** The manifest and scene schemas, parsers and migrations. PR #89's template reads
    the shared manifest.
 6. **`init` and "Which top".** The scaffold, the recipe, the guide's new first section, and the
-   README and design doc's goals rewritten to match.
+   README's goals rewritten to match.
 7. **Neptune's MCP server**, to its own plan in leviathan, once step 5 has fixed the formats.
 8. **Harness, part two.** Render to image and the perf gate.
 9. **A batched drawing backend** behind `Renderer`, only if a measured scene cannot meet its budget
@@ -357,5 +356,3 @@ meet that way is a change to iio's public API, made in the open.
 8. **Where a release publishes for Neptune.** `get_engine_guide` and `list_engine_templates` need
    each version's guide, template list and schemas somewhere Neptune can read them: the npm
    package, the docs site, or a file the release workflow writes.
-9. **Plans in this repository.** `docs/architecture/docs-and-demos.md` says plans don't live here;
-   this one is an exception. Whether later plans follow it or go back to leviathan is not decided.

@@ -9,19 +9,19 @@ instead of picking one.
 |---|---|---|
 | `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
-| `docs/dev-logs/2026-11-29-iio2-design.md` | The design record: interfaces, views, update order, physics | an interface, an option, the update order or the layout changes |
-| `docs/architecture/` | These rules | a review catches the same thing twice, or a rule turns out wrong |
+| `docs/architecture/` | These rules, and the current word on how the engine is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
+| `docs/dev-logs/` | Dated records: the design as first written, plans | never, once written |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |
 
-Update them in the same PR as the code. Review of #46 found the design doc's interfaces no longer
-matched the code, its layout was stale, and it listed a `renderer` option and the `slide` response
-as if they existed. A feature that is planned but not built is written as "to come", never in the
+Update them in the same PR as the code. Review of #46 found a doc whose interfaces no longer
+matched the code, whose layout was stale, and which listed a `renderer` option and the `slide`
+response as if they existed. A feature that is planned but not built is written as "to come", never in the
 present tense.
 
 ```md
 <!-- Don't -->
 `response` is `'none'`, `'block'` or `'slide'`.
-<!-- Do (dev-logs/2026-11-29-iio2-design.md) -->
+<!-- Do -->
 `response` is `'none'` (default) or `'block'`. `'slide'` (block, keeping the movement along the surface) is to come.
 ```
 
@@ -37,18 +37,18 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
 
 - The API reference (`docs/api/`) is generated from `src/index.ts` and `src/box2d/index.ts` and is
   not committed. Document an export by its doc comment, not on a guide page.
-- The guide pages adapt the README, `GUIDE.md` and the design doc for people. When one of those
+- The guide pages adapt the README and `GUIDE.md` for people. When one of those
   changes, change the page that says the same thing. Code on a page that starts with
   `import * as iio from 'iioengine'` is a whole program: keep it one that typechecks.
 - The changelog page includes `CHANGELOG.md`, and the build copies `GUIDE.md` to `/GUIDE.md`: don't
   copy either into `docs/`.
-- Plans for upcoming work don't go in this repository; once the work lands, what lasts goes into the
-  design doc, these rules, the README or the changelog. The one exception is
-  [`docs/dev-logs/2026-12-31-agent-first-plan.md`](../dev-logs/2026-12-31-agent-first-plan.md),
-  the plan for the agent-first redesign, which is removed the same way once that work lands.
-- `docs/dev-logs/` holds contributor documents named for the day they were started,
-  `YYYY-MM-DD-name.md`. The design doc is there.
-- The design doc and `docs/architecture/` are for engine contributors. The site
+- `docs/dev-logs/` holds records named for the day they were written, `YYYY-MM-DD-name.md`: the
+  design as first written
+  ([`2026-11-29-iio2-design.md`](../dev-logs/2026-11-29-iio2-design.md)) and plans for upcoming
+  work. A date in the name means the file is history: don't update it to follow the code, and
+  don't cite it as what the code does now. Once planned work lands, what lasts goes into these
+  rules, the README, the docs site or the changelog, and the plan stays as it was.
+- `docs/architecture/` and `docs/dev-logs/` are for engine contributors. The site
   leaves them out (`srcExclude` in `docs/.vitepress/config.ts`), so a page links to them on
   GitHub.
 - The pages carry no inline scripts, since docs.iioengine.com's CSP allows only the site's own

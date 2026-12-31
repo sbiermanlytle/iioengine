@@ -1,7 +1,8 @@
 # Entities and behaviours
 
 Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. See also [dev-logs/2026-11-29-iio2-design.md](../dev-logs/2026-11-29-iio2-design.md#entity).
+instead of picking one. The design as first written is in
+[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#entity), which is not kept current.
 
 `src/core/entity.ts` (`Entity`, `EntityOptions`, `Behavior`) and `src/behaviors.ts`.
 
@@ -9,7 +10,7 @@ instead of picking one. See also [dev-logs/2026-11-29-iio2-design.md](../dev-log
 
 `EntityOptions` is a typed, readonly options object; an unknown option is a type error. A new
 entity property gets an option with a JSDoc saying its unit and default, a field on `Entity` set
-from it in the constructor, and a mention in the design doc's `Entity` section.
+from it in the constructor, and a mention on the docs site's entities page (`docs/guide/entities.md`).
 
 ## One behaviour object per entity, never shared
 
