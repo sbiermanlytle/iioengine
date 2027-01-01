@@ -102,13 +102,18 @@ and anything that can be rebuilt from the state are outside it, and no rule read
 
 **A canonical form.** The hash and the save must not depend on how the state came to be.
 
-- State is plain data: numbers, strings, booleans, arrays, typed arrays and plain objects. No
-  class instances, functions or references to the page.
-- A hash or a save walks an object's keys in sorted order, and the entries of a `Map` or `Set` in
-  sorted key order. Insertion order never reaches either.
-- A rule that walks a collection walks it in an order that follows from the state alone: an array
-  in index order, a map in sorted key order or in an order the rules themselves fixed.
-- `NaN` and infinities are never stored. `-0` and `0` hash alike.
+- State is plain data: numbers, strings, booleans, arrays, typed arrays, plain objects, and `Map`s
+  and `Set`s of those. No class instances, functions or references to the page.
+- **An object's keys are read in sorted order** by the hash and the save, so two objects built in
+  different orders are the same state. No rule depends on the order of an object's keys.
+- **The order of an array, a `Map` or a `Set` is part of the state**, because a rule that walks
+  one walks it in that order. The hash reads them in their own order, and a save writes a `Map`
+  or `Set` as a list in that order and rebuilds it in that order. Two maps with the same entries
+  added in different orders are different states, and the hash says so.
+- So the order in which things are added to a collection must itself follow from the seed and the
+  commands, never from the frame, a timer or the order a network or a worker answered in.
+- `NaN` and infinities are never stored. `-0` and `0` are different numbers to the hash; a rule
+  that can produce `-0` adds `0` to it.
 
 **How far it holds.**
 
