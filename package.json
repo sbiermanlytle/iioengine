@@ -69,7 +69,7 @@
     "docs:build": "npm run build -w docs"
   },
   "peerDependencies": {
-    "box2d3-wasm": "^6.0.0"
+    "box2d3-wasm": "^7.0.1"
   },
   "peerDependenciesMeta": {
     "box2d3-wasm": {
@@ -77,13 +77,13 @@
     }
   },
   "devDependencies": {
-    "@arethetypeswrong/cli": "^0.18.5",
+    "@arethetypeswrong/cli": "^0.18.6",
     "@vitest/coverage-v8": "^5.1.2",
-    "box2d3-wasm": "^6.0.0",
+    "box2d3-wasm": "^7.0.1",
     "happy-dom": "^21.0.4",
     "publint": "^0.3.25",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "workspaces": [

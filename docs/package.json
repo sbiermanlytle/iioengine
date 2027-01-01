@@ -12,10 +12,10 @@
   "devDependencies": {
     "parse5": "^8.1.1",
     "typedoc": "^0.28.20",
-    "typedoc-plugin-markdown": "^4.14.1",
+    "typedoc-plugin-markdown": "^4.14.2",
     "typedoc-vitepress-theme": "^1.1.4",
-    "typescript": "~6.0.3",
+    "typescript": "~7.1.2",
     "vitepress": "^1.6.4",
-    "vitepress-plugin-llms": "^1.15.0"
+    "vitepress-plugin-llms": "^1.16.0"
   }
 }
