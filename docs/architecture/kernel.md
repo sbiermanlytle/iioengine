@@ -76,7 +76,7 @@ game on the entity top never needs them.
 
 | Module | `iioengine/browser` |
 |---|---|
-| Input | `Input` |
+| Input | `Input`. Its owner steps it: `update()` at the start of each tick, `endStep()` at the end, `destroy()` when done. `Game` does this for the entity top; a game with a loop of its own does it itself |
 | Assets | `Assets`, `Sound` |
 | Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
 | Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |

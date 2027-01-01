@@ -47,6 +47,55 @@ const pointer = (type: string, init: PointerEventInit = {}) =>
     ...init,
   })
 
+describe('Input with no Game', () => {
+  // A game with a loop of its own steps the input itself, as the class's doc comment says.
+  function tick(input: Input, rules: () => void): void {
+    input.update()
+    rules()
+    input.endStep()
+  }
+
+  it('runs press handlers and reads a press as new for one tick only', () => {
+    const { input, el } = newInput()
+    input.map({ jump: ['space'] })
+    let jumps = 0
+    input.on('press', 'jump', () => jumps++)
+    const seen: boolean[] = []
+
+    el.dispatchEvent(key('keydown', 'Space', ' '))
+    tick(input, () => seen.push(input.wasPressed('jump')))
+    tick(input, () => seen.push(input.wasPressed('jump')))
+    expect(jumps).toBe(1)
+    expect(seen).toEqual([true, false])
+    expect(input.isDown('jump')).toBe(true)
+
+    el.dispatchEvent(key('keyup', 'Space', ' '))
+    tick(input, () => seen.push(input.wasReleased('jump')))
+    tick(input, () => seen.push(input.wasReleased('jump')))
+    expect(seen).toEqual([true, false, true, false])
+    input.destroy()
+  })
+
+  it('gives a press to the first of several ticks run in one frame, and to no later one', () => {
+    const { input, el } = newInput()
+    el.dispatchEvent(key('keydown', 'KeyA', 'a'))
+    const seen: boolean[] = []
+    for (let i = 0; i < 3; i++) tick(input, () => seen.push(input.wasPressed('a')))
+    expect(seen).toEqual([true, false, false])
+    input.destroy()
+  })
+
+  it('places the pointer in the world with the function it was given', () => {
+    const el = document.createElement('div')
+    document.body.appendChild(el)
+    const input = new Input(el, (screen, out) => out.set(screen.x / 10, screen.y / 10, 0))
+    el.dispatchEvent(pointer('pointermove', { clientX: 50, clientY: 20 }))
+    tick(input, () => {})
+    expect([input.pointer.world.x, input.pointer.world.y]).toEqual([5, 2])
+    input.destroy()
+  })
+})
+
 describe('Game', () => {
   it('returns a canvas it was given to the attributes and styles it had', () => {
     stubCanvasContext()

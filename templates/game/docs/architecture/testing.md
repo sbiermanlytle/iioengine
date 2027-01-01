@@ -17,8 +17,11 @@ Run it before every commit.
 - **Every rule of the game**, with no browser: build a state, issue commands, call `step`, read
   the state and the events.
 - **Every command**: the case it applies and each case it refuses.
-- **Determinism**: `checkDeterminism` over a fixed seed and script, and `replay` of a recorded
-  session with its hash written in the test.
+- **Determinism**: `checkDeterminism` over a fixed seed and script, comparing hashes along the
+  way; `replay` of a recorded session with its hash written in the test; the same script at
+  several frame rates and through a stalled frame, reaching the same hash at every tick; and a
+  save made part-way (with a command waiting), loaded, and played on to the same hashes as the
+  run that was never saved.
 - **Drawing and picking**, against a recorder in place of a canvas: what is drawn for a known
   state, and that a point on a tile picks that tile.
 - **The page layer**, under happy-dom: that input becomes commands, and that `destroy()` leaves

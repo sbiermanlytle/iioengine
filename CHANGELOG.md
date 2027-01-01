@@ -64,6 +64,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   below, with an `AGENTS.md` index, topic files in `docs/architecture/`, `iio.config.json` and one
   `npm run check`. It only creates files, and writes nothing if one is in the way. `--dry-run`
   prints what it would create.
+- `Input` works with no `Game`: `update()` and `endStep()` are documented public methods, for a
+  game with a loop of its own to call at the start and end of each tick.
 - **A reference game with a top of its own**, in `templates/game/` of the repository: islands on
   a hex grid, with its own state, commands, tick and draw loop on `iioengine/kernel`, layers that
   `npx iioengine check` holds, and tests that run it headless with `iioengine/harness`.

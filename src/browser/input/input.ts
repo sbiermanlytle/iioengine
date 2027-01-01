@@ -70,7 +70,9 @@ export interface Pointer {
 export type InputEvent = 'press' | 'release'
 
 /**
- * Keyboard, pointer and gamepad input, read once per update. Names are keys (`a`, `arrowleft`,
+ * Keyboard, pointer and gamepad input, read once per update. `Game` owns one and steps it. Used
+ * without a `Game`, it is stepped by its owner: `update()` at the start of each tick, `endStep()`
+ * at the end, `destroy()` when done. Names are keys (`a`, `arrowleft`,
  * `space`), `pointer` for the primary pointer button, `pointer:right` and `pointer:middle` for the
  * other mouse buttons, `pad:*` for gamepad buttons and stick directions, or action names set up
  * with `map()`. Once `pointer:right` is mapped or listened for, right clicks on the game no longer
@@ -102,7 +104,8 @@ export class Input {
 
   /**
    * Listens for input on `element`, which receives the keys (it must be focusable) and pointer events.
-   * `toWorld` turns a CSS pixel position into the ground point for `pointer.world`. `Game` makes one.
+   * `toWorld` turns a CSS pixel position into the ground point for `pointer.world`, by writing to
+   * `out`. `Game` makes one from its projection and camera; a game with its own view passes its own.
    */
   constructor(
     private readonly element: HTMLElement,
@@ -186,7 +189,12 @@ export class Input {
     return () => set.delete(fn)
   }
 
-  /** @internal Called at the start of each update. */
+  /**
+   * Starts an update: polls gamepads, places `pointer.world`, and runs the `on()` handlers for
+   * every press and release since the last update, in the order they happened. `Game` calls this
+   * at the start of each step. A game with a loop of its own calls it at the start of each tick,
+   * and `endStep()` at the end of the same tick.
+   */
   update(): void {
     this.pollGamepads()
     this.toWorld(this.pointer, this.pointer.world)
@@ -222,7 +230,11 @@ export class Input {
     return this.bindings.get(name) ?? [name]
   }
 
-  /** @internal Called at the end of each update. */
+  /**
+   * Ends an update: `wasPressed()` and `wasReleased()` are true only between `update()` and this.
+   * `Game` calls it at the end of each step; a game with a loop of its own calls it at the end of
+   * each tick. Without it a press would read as new on every tick.
+   */
   endStep(): void {
     this.pressed.clear()
     this.released.clear()

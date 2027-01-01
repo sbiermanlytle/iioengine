@@ -139,6 +139,12 @@ Devices become **actions** (`build`, `pan`, `select`), and the game handles acti
 pointer, touch and gamepad are adapters that produce the same actions, so a control is added once
 and bound per device.
 
+`Input` from `iioengine/browser` does the keyboard, pointer and gamepad part, with named actions
+(`input.map({ build: ['b', 'pad:a'] })`). A game with its own loop steps it: `input.update()` at
+the start of each tick, which runs the press and release handlers in the order things happened,
+and `input.endStep()` at the end, after which `wasPressed()` is false again. Input is read inside
+a tick only to issue commands; the rules never read a device.
+
 ## Tests
 
 Each of these has a test that fails when the rule is broken:
