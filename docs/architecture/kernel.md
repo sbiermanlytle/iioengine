@@ -20,7 +20,8 @@ with no browser types.
 
 - **It imports nothing from a top.** `Game`, `Scene` and `Entity` are built on the kernel, never
   the other way round.
-- **It can be used alone.** Taking the clock does not bring a scene with it.
+- **It can be used alone**, through its documented methods and nothing else. Taking the clock does
+  not bring a scene with it, and no module needs a caller to reach for something marked internal.
 - **It takes the strict form.** Explicit options, `out` arguments in place of new objects, no
   module-level state. Where a top wants a default or a shorter call, the top wraps the kernel.
 - **It states its cost**: what it allocates, and when.
@@ -63,16 +64,25 @@ Code moves from a game into the kernel only when all of these hold:
 To come: both entries, and the modules for seeded random numbers, hex grids, commands and events,
 caches, perf and platform.
 
-Today the modules that exist are exported from `iioengine` and can be used without `Game`:
+Today the modules that exist are exported from `iioengine`. Some work on their own; some only work
+inside the entity top, because `Game` drives them each step.
+
+**Work on their own today**, with no `Game`:
 
 | Module | Import today from `iioengine` |
 |---|---|
 | Clock | `Loop` |
 | Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
-| Collision tests | `overlap`, `SpatialHash`, `CollisionSystem` |
-| Input | `Input` |
+| Collision tests | `overlap`, `SpatialHash` |
 | Assets | `Assets` |
 | Drawing | `CanvasRenderer`, the `Renderer` type |
+
+**Need the entity top today.** Do not build a top of your own on these yet:
+
+| Export | Why | What a game with its own top does until the kernel has it |
+|---|---|---|
+| `Input` | `Game` calls two internal methods on it every step. Without them a press handler never fires and `wasPressed()` stays true from one tick to the next | Writes its own adapters: listeners on its canvas that turn device events into the game's actions, queued and handed to the tick ([A game with its own engine](bespoke-top.md#input)). They are short, and they are the game's to test |
+| `CollisionSystem` | It works on `Entity` objects and their tags | Uses `overlap` and `SpatialHash` on its own shapes |
 
 `iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
 `iioengine/kernel` exists, a game that runs the purity check keeps these imports out of its pure
