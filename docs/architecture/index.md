@@ -47,6 +47,21 @@ does not aim for it.
    frame to an image, time it. A person reads the report, not the code.
 8. **Promoted on second use.** Code moves into iio when a second top needs it, never before.
 
+## Three kinds of rule
+
+These pages hold rules of three strengths. Each page says which is which; where it does not, read
+a rule as a default.
+
+- **Invariants** hold for every game, whatever it is: drawing never changes game state, every
+  piece of state and every cache has one owner, nothing grows without a bound, pure layers stay
+  pure, a claim comes with a check.
+- **Defaults** are what to do unless the game has a stated reason not to: a fixed tick, drawing
+  between ticks, caching what does not change, budgets. Departing from one is fine; say why where
+  the next reader will see it.
+- **Recipes** are one good way, worked out on one kind of game: walking a grid in order, per-cell
+  buckets, typed arrays per cell, a particular set of draw passes. Use one when the game is of
+  that kind. A different game finds its own, and keeps the invariants.
+
 ## The layers
 
 ```
