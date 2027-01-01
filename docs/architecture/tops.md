@@ -12,22 +12,31 @@ rewriting the game.
 |---|---|---|
 | **The entity top** (`iioengine`) | iio. A `Scene` holds `Entity` objects; behaviours and collision handlers change them; `Game` projects, sorts and draws every entity each frame | a small game, a demo, a tutorial, a preview: tens to hundreds of things on screen, rules that fit behaviours and handlers |
 | **A template** (`iioengine/templates/*`, to come) | iio. A whole game is started from a manifest of images and settings | showing art in a playable scene with no game code |
-| **A top of the game's own** | the game. Its state, tick and render loop are written for it, on the kernel | anything large or long-lived: a simulation, a strategy game, thousands of tiles, saves, opponents |
+| **A top of the game's own** | the game. Its state, tick and render loop are written for it, on the kernel | a game whose rules need a state of their own: a simulation that must replay exactly, a map of thousands of tiles, drawing the entity renderer cannot organize |
 
 ## How to pick
 
-Pick the game's own top when any of these is true:
+Start from the entity top. It is less code, its recipes are in `GUIDE.md`, and it carries a game a
+long way: opponents, waves, scores, levels and a saved high score all fit it. A top of the game's
+own costs a tick, a draw loop, input handling and tests that the entity top gives for nothing, so
+it needs a reason. Pick it when one of these is true of the game:
 
-- **There are thousands of things**, most of them tiles or other things that do not each need an
-  object. The entity top makes one object per thing and sorts them all every frame.
-- **The game is saved and loaded**, or must give the same result from the same inputs. That needs
-  state in one place, changed only by commands.
-- **Something other than the player changes the world**: opponents, waves, an economy. Those are
-  easiest as code that issues the same commands a player does.
-- **The game will live for months** and be changed by many sessions. Layers a machine checks are
-  what keeps that work sound.
+- **The state must stand apart from what is drawn.** The rules need one authoritative state that
+  is plain data, changed only by commands, and the things on screen are only a picture of it. On
+  the entity top the entities are the state.
+- **The game must replay exactly, or its saves are more than a few values.** A recorded session
+  that must end the same way, a save that must keep playing as if never saved, a simulation a
+  test steps for thousands of ticks. That is [the determinism contract](bespoke-top.md#determinism),
+  and it needs state in one place.
+- **The entity model is the measured limit.** One object per thing, all sorted every frame, costs
+  more than the frame budget on the game's real scene, and the measurement says so. A guess that
+  it will does not count: most of a game's things are fewer than they feel.
+- **Drawing needs an organization the entity renderer cannot give**: a map walked in grid order,
+  layers cached as images, passes that share work across thousands of tiles.
 
-Otherwise use the entity top. It is less code, and its recipes are in `GUIDE.md`.
+A game's size, its length of development or its having opponents is not a reason by itself. When
+none of the four holds, the entity top is the right choice, and a game that outgrows it will know
+which of the four it hit.
 
 Do not mix them. A game with its own top does not also keep a `Scene` of entities mirroring its
 state: every thing would be stored twice and copied each tick. It uses kernel modules directly.
