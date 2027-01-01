@@ -3,7 +3,14 @@
 Part of [Architecture](index.md). For a game with [a top of its own](bespoke-top.md). The entity
 top draws for you; its rules are on the pages for each view.
 
+Each section says which kind of rule it is ([how to read these pages](index.md#three-kinds-of-rule)).
+The invariants hold for every game. The recipes here were worked out on a large game drawn on a
+grid; a racer, a platformer or a game of particles keeps the invariants and chooses its own
+recipe.
+
 ## The renderer reads, never writes
+
+*Invariant.*
 
 A frame is drawn from the game state, the view state and how far the frame falls between two
 ticks. The renderer changes none of them. A pass decides nothing about the game, so there is
@@ -11,7 +18,7 @@ little in it to get wrong.
 
 ## Budgets
 
-A game states its budgets and the scene they are measured on. A starting point:
+*Default.* A game states its budgets and the scene they are measured on. A starting point:
 
 | | Target |
 |---|---|
@@ -24,8 +31,12 @@ A change that adds work to every frame states its measured cost on the reference
 
 ## The frame
 
-One orchestrator fills a view object each frame and calls the passes in order. A pass is a
-function, or a small class when it owns a cache, in its own file.
+*Invariant:* one function owns the frame. It fills a view object and calls the passes in a fixed
+order, and nothing else draws. A pass is a function, or a small class when it owns a cache, in its
+own file.
+
+*Recipe, for a game on a grid.* Which passes there are is the game's choice; these five suit a
+map seen from above:
 
 1. **Backdrop.**
 2. **World pass**, back to front, visible rows only. Draw order comes from walking the grid in
@@ -37,16 +48,22 @@ function, or a small class when it owns a cache, in its own file.
 Before the world pass, things that move are put into per-cell buckets in arrays that are kept and
 reset between frames, so the loop does a lookup and not a search.
 
+A game with no grid still draws in a fixed, stated order, and still finds what is on screen
+without searching everything: by a spatial hash, by sorted lanes, by whatever its world is made
+of.
+
 ## When to redraw
 
-Draw a frame only if something visible could have changed since the last frame drawn. Otherwise
+*Default.* Draw a frame only if something visible could have changed since the last frame drawn. Otherwise
 return without touching the canvas. Draw when any of these is true:
 
 - **A tick changed something that is drawn**, moving or not: a thing built, removed, damaged or
   recoloured, a number on screen. The state keeps a counter that every such change raises; the
   renderer draws when the counter differs from the one it last drew. A rule written as "is
   anything moving?" misses a building placed while the world stands still.
-- **Something is moving.**
+- **Something is moving**, or has not yet been drawn where it stopped (below).
+- **A cache that is on screen has work left.** Caches are built a little each frame; stop drawing
+  while one is unfinished and it stays unfinished for as long as the scene is idle.
 - **The view changed**: the camera, the canvas size, what is hovered or selected.
 - **An animation is running** that plays outside the simulation.
 
@@ -54,12 +71,23 @@ When in doubt, draw: a frame too many costs a little, and a frame too few shows 
 that is not the one being simulated.
 
 While anything is moving, draw every frame, not only the frames in which a tick ran. A frame shows
-each moving thing part-way between its last two ticks, and how far that is changes on every
-frame; skip the frames between ticks and movement is shown at the tick rate, in steps. When a tick
-ends with nothing moving, draw one more frame, so everything is shown where it stopped, and then
-stop.
+each moving thing part-way between where it was one tick ago and where it is now, and how far
+along that is changes on every frame; skip the frames between ticks and movement is shown at the
+tick rate, in steps.
+
+Stopping needs care, because the tick in which a thing arrives is not the frame in which it is
+shown there. A thing that moved from 0 to 10 in the last tick, drawn a quarter of the way into
+the next one, is drawn at 2.5. If that is the last frame, it stays at 2.5 on a canvas nobody
+repaints. So a thing counts as moving, for drawing, **while where it was a tick ago differs from
+where it is now**, which holds for one tick longer than the rules call it moving. Keep drawing
+until a tick has ended with every thing where it was the tick before; the frames after that all
+show the settled positions, and the first of them is the last one needed. A game that would
+rather stop at once draws that final frame with everything at its current position, ignoring how
+far into the tick the frame is.
 
 ## Caches
+
+*Default: cache what does not change. Invariant: every cache has one owner and a bound.*
 
 Most of a frame's speed comes from not redoing work. Every cache follows the same rules.
 
@@ -75,7 +103,8 @@ Most of a frame's speed comes from not redoing work. Every cache follows the sam
 
 ## Hot-path rules
 
-For code that runs per cell per frame, or per unit per frame:
+*Default, for code that runs per cell per frame, or per unit per frame.* Each is a rule until a
+measurement on the game's scene says otherwise:
 
 - **No allocation.** No array or object literals, no closures, no spread, no `.map` or `.filter`,
   no keys built from strings. Reuse scratch arrays the pass owns.
@@ -84,17 +113,17 @@ For code that runs per cell per frame, or per unit per frame:
 - **Set `fillStyle`, `globalAlpha` and the composite operation only when the value changes**, and
   restore them at the end of the pass.
 - **Skip draws with no effect**: zero alpha, zero size, off screen.
-- **Read per-cell data from the typed arrays.**
+- On a grid, **read per-cell data from the typed arrays.**
 
 ## Resolution
 
-The canvas backing store is its CSS size times the device's pixel ratio, up to a cap. Drawing code
+*Default.* The canvas backing store is its CSS size times the device's pixel ratio, up to a cap. Drawing code
 works in CSS pixels; the scale is applied once in the frame's base transform. A game may step the
 scale down when frames stay over budget and back up when they recover.
 
 ## Measuring
 
-Measure before optimizing, and after. Estimates made by reading code are often wrong.
+*Invariant.* Measure before optimizing, and after. Estimates made by reading code are often wrong.
 
 - Time a few coarse spans of the frame, never per cell: reading the clock thousands of times a
   frame costs more than what it measures.
