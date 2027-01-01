@@ -20,7 +20,8 @@ with no browser types.
 
 - **It imports nothing from a top.** `Game`, `Scene` and `Entity` are built on the kernel, never
   the other way round.
-- **It can be used alone.** Taking the clock does not bring a scene with it.
+- **It can be used alone**, through its documented methods and nothing else. Taking the clock does
+  not bring a scene with it, and no module needs a caller to reach for something marked internal.
 - **It takes the strict form.** Explicit options, `out` arguments in place of new objects, no
   module-level state. Where a top wants a default or a shorter call, the top wraps the kernel.
 - **It states its cost**: what it allocates, and when.

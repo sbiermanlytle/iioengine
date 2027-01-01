@@ -80,6 +80,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   entity API, a template, or an engine of the game's own), the kernel, checks, the harness,
   formats and MCP, and private layers. It describes iio as designed; each page's Status section
   says what exists today and what is to come.
+- The Markdown copies of the docs' pages, which agents read from `/llms.txt`, link to each other
+  correctly: a folder's index page (`/architecture.md`, `/tutorials.md`) had relative links that
+  led to missing pages, and no page was served at `<folder>/index.md`. The links in
+  `/llms-full.txt` are whole addresses.
 
 ### Fixed
 
