@@ -186,7 +186,7 @@ The full API is in the [physics guide](docs/guide/physics.md) and the doc commen
 
 Changes in each release are in [CHANGELOG.md](CHANGELOG.md).
 
-## Coming from iio 1
+## Coming from iio Engine 1
 
 iio 2 is a rewrite, not an upgrade: iio 1 code does not run on it. What changed:
 
@@ -207,7 +207,7 @@ iio 1 is kept in [`archived-v1/`](archived-v1/), with its demos, and stays on np
 npm install iioengine@1
 ```
 
-## Using iio with coding agents
+## Using iio Engine with coding agents
 
 The package ships a guide for coding agents building games with iio: [`GUIDE.md`](GUIDE.md), at
 `node_modules/iioengine/GUIDE.md` once installed, so it always matches your version. It covers the
