@@ -262,6 +262,15 @@ describe('hex grid', () => {
     }
   })
 
+  it('finds the tile that holds a point far from the origin', () => {
+    const far = 2 ** 45
+    for (const [col, row] of [[far, 0], [far - 1, far], [-far, far - 1], [1 - far, -far]] as const) {
+      const x = hexCenterX(col, R)
+      const y = hexCenterY(col, row, R)
+      for (const [cx, cy] of hexCorners(R)) expect(hexAt(x + cx * 0.9, y + cy * 0.9, R)).toEqual([col, row])
+    }
+  })
+
   it('writes into the pair it is given', () => {
     const out: [number, number] = [0, 0]
     expect(hexNeighbor(3, 3, HEX_DIRECTIONS.N, out)).toBe(out)
