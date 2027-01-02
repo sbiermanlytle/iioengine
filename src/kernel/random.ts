@@ -40,7 +40,8 @@ export function makeRng(seed: number): Rng {
 /**
  * A whole number from `min` up to but not including `max`, drawn from `random`. Throws a
  * `RangeError`, drawing nothing, unless both are whole numbers and `max` is above `min` by at most
- * 2^32, as many values as one draw can tell apart.
+ * 2^32, the size of one draw. Every number of a range of up to 2^26 can come up; in a much wider one
+ * some never do, as the generator gives fewer than half of the 2^32 values a draw could have.
  */
 export function randomInt(random: RandomState, min: number, max: number): number {
   if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max <= min) {
