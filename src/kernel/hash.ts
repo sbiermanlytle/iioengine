@@ -79,8 +79,11 @@ function isTypedArray(view: ArrayBufferView): boolean {
   return Object.prototype.hasOwnProperty.call(Object.getPrototypeOf(view), 'BYTES_PER_ELEMENT')
 }
 
-/** How many objects deep a state may go: well inside what any machine's stack takes, so the limit is the same on all. */
-const MAX_NESTING = 1000
+/**
+ * How many objects deep a state may go. Each level takes some of the stack: a worker with 0.4 MB of
+ * it takes about 350, so this is met first unless the caller has used most of the stack already.
+ */
+const MAX_NESTING = 200
 
 function feed(h: Hasher, value: unknown, path: string, nesting: number): void {
   if (value === null) return h.text('null')
@@ -182,7 +185,7 @@ function feed(h: Hasher, value: unknown, path: string, nesting: number): void {
  * to a typed array are not looked for, but for one that hides its `length`, `buffer`, `byteLength`,
  * `byteOffset` or `constructor`, which throws. A hole in an array differs from an item set to `undefined`.
  * An object built to pass for another kind, by a forged prototype, is not looked for either, and may
- * hash wrongly. State that holds itself, or is nested more than 1000 deep, throws too.
+ * hash wrongly. State that holds itself, or is nested more than 200 deep, throws too.
  * Walks the whole value once; allocates the list of keys of each object and array.
  */
 export function hashState(state: unknown): string {
