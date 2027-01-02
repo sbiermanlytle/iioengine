@@ -40,7 +40,8 @@ export class Clock {
   /**
    * Starts a frame at `nowMs` milliseconds, adding the time since the last one. Returns false for
    * the first frame after construction or `reset()`, which has no earlier frame to measure from and
-   * so owes no ticks.
+   * so owes no ticks. A time earlier than the last frame's counts as no time passed, and the next
+   * frame is measured from it.
    */
   frame(nowMs: number): boolean {
     this.taken = 0
@@ -48,7 +49,7 @@ export class Clock {
       this.last = nowMs
       return false
     }
-    this.accumulator += Math.min((nowMs - this.last) / 1000, this.maxFrame)
+    this.accumulator += Math.max(0, Math.min((nowMs - this.last) / 1000, this.maxFrame))
     this.last = nowMs
     return true
   }
