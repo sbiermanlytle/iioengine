@@ -92,7 +92,8 @@ the one of those that holds the pure layers. Options of the game's that turn che
 files (`noCheck`, `declaration` and the like) do not count here.
 
 A package the pure layers import fails the rule when its types declare values for every file, as
-`@types/node` does with `process`, whether the package does so itself or asks for another that does.
+`@types/node` does with `process`, whether the package does so itself or asks for another that does, and whether it ships
+`.d.ts` files or its TypeScript source.
 
 By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` and `localeCompare`;
 and the ways of reaching them without naming them: `Math` written any way but `Math.name`,

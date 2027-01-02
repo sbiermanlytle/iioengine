@@ -732,6 +732,17 @@ describe('type-checking the pure layers with no browser', () => {
       write('src/sim/uses.ts', "import 'leaky'\nexport const a = Host.uptime()\n")
       expect(rules()).toEqual(['pure/library tsconfig.json'])
     }
+    // A package may ship its source in place of `.d.ts` files.
+    const ship = (source: string) => {
+      write('node_modules/raw/package.json', JSON.stringify({ name: 'raw', version: '1.0.0', types: 'index.ts' }))
+      write('node_modules/raw/index.ts', source)
+    }
+    ship('declare global {\n  var host: { uptime(): number }\n}\nexport const raw = 1\n')
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw + host.uptime()\n")
+    expect(rules()).toEqual(['pure/library tsconfig.json'])
+    ship('const own = 1\nexport const raw = own\n')
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw\n")
+    expect(rules()).toEqual([])
     // An abstract class of the package's own is no global.
     add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
     write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
