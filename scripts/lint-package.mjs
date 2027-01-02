@@ -3,16 +3,16 @@
 // module, bundler and node10 consumers. Two findings are expected and skipped, each for the
 // entries named below only; every other rule applies to every entry.
 //
-// - `iioengine`: `require` loads the UMD build but gets the ES declarations (publint
+// - `iioengine`: Node's `require` loads the ES build (`module-sync`), but a tool that does not know
+//   that condition gets the UMD build, with the ES declarations (publint
 //   EXPORTS_TYPES_INVALID_FORMAT at exports["."].types, attw false-esm). One declaration tree
 //   keeps one `Game` type, so a CommonJS game can pass the core's Game to `iioengine/box2d`, whose
 //   declarations are ES; a second, CommonJS tree would make the two Games incompatible.
 //   TypeScript's node20/nodenext modes read a require of ES declarations as Node's require(esm),
 //   which gives the same namespace shape as the UMD exports.
-// - `iioengine/box2d`: ES only, like box2d3-wasm, which it loads with `import()`, so attw's
-//   cjs-resolves-to-esm (a `require` gets the ES build) is expected.
-// - `iioengine/kernel` and `iioengine/browser`: ES only too, with the same finding. They are for a
-//   game with layers of its own, which is built as ES modules.
+// - `iioengine/box2d`, `iioengine/kernel` and `iioengine/browser`: ES builds only, which `require`
+//   loads too in every Node version `engines` allows, so attw's cjs-resolves-to-esm (a `require`
+//   gets the ES build) is expected.
 //
 //   npm run lint:package               build, then lint
 //   npm run lint:package -- --no-build lint the current dist/
