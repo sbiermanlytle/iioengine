@@ -162,6 +162,20 @@ describe('checkDeterminism', () => {
     expect(started).toBe(0)
   })
 
+  it('refuses a step or an issue that returns a promise, whose work would go unhashed', () => {
+    let outside = 0
+    const late = async (state: State): Promise<void> => {
+      state.tick++
+      await Promise.resolve()
+      state.value = ++outside
+    }
+    expect(() => checkDeterminism({ create: () => create(4), step: late, ticks: 5, hashEvery: 1 })).toThrow('`step` returned a promise')
+    const script = [{ tick: 0, command: { kind: 'double' } as const }]
+    expect(() => runHeadless({ state: create(4), step, issue: late, script, ticks: 1 })).toThrow('`issue` returned a promise')
+    // Any other value a step gives back is ignored.
+    expect(runHeadless({ state: { tick: 0 }, step: (state) => ++state.tick, ticks: 2 }).ticks).toBe(2)
+  })
+
   it('fails runs that part and come together again', () => {
     let run = 0
     const strays = { create: () => ({ tick: 0, value: 0, run: run++ }), ticks: 6, select: (s: { tick: number; value: number }) => [s.tick, s.value] }
@@ -237,6 +251,47 @@ describe('Perf', () => {
     }
     for (const frames of [0, -1, 2.5, Number.NaN]) expect(() => perfRun({ perf, draw, frames })).toThrow('frames must be')
     for (const warmup of [-1, 0.5, Number.NaN]) expect(() => perfRun({ perf, draw, warmup })).toThrow('warmup must be')
+  })
+
+  it('perfRun refuses to answer when the drawing timed no frame', () => {
+    const perf = new Perf({ spans: ['sim', 'draw'] })
+    const other = new Perf({ spans: ['sim', 'draw'] })
+    other.enabled = true
+    const draw = (): void => {
+      other.begin()
+      other.end()
+    }
+    expect(() => perfRun({ perf, draw, frames: 2, warmup: 0 })).toThrow('timed no frames')
+    expect(perf.enabled).toBe(false)
+  })
+
+  it('leaves out a frame it was switched on or reset in the middle of', () => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    c.pass(50_000)
+    const endFrame = (): void => {
+      c.pass(5)
+      perf.lap(0)
+      perf.end()
+    }
+    perf.begin()
+    perf.enabled = true
+    endFrame()
+    expect(perf.snapshot().frames).toBe(0)
+    frame(perf, c, 2, 3)
+    expect(perf.snapshot()).toMatchObject({ frames: 1, worst: 5, spans: { sim: 2, draw: 3 } })
+    perf.begin()
+    perf.reset()
+    endFrame()
+    expect(perf.snapshot().frames).toBe(0)
+    // Switched off during one frame and on during a later one.
+    perf.begin()
+    perf.enabled = false
+    endFrame()
+    perf.begin()
+    perf.enabled = true
+    endFrame()
+    expect(perf.snapshot().frames).toBe(0)
   })
 
   it('keeps only the last frames of its window, and a span never lapped counts as nothing', () => {
@@ -345,6 +400,17 @@ describe('Perf', () => {
     valid = false
     queue.shift()?.()
     await expect(promise).rejects.toThrow('went away')
+  })
+
+  it('perfLive rejects with the error a callback throws', async () => {
+    const queue: (() => void)[] = []
+    const valid = (): boolean => {
+      throw new Error('no scene')
+    }
+    const promise = perfLive({ now: () => 0, request: (cb) => queue.push(cb), valid })
+    expect(() => queue.shift()?.()).not.toThrow()
+    await expect(promise).rejects.toThrow('no scene')
+    expect(queue).toEqual([])
   })
 
   it('perfGate fails only over the budget by more than the noise', () => {

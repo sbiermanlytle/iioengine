@@ -21,7 +21,8 @@ export interface PerfRunOptions<S extends string> {
  * version of the code with another. `perfLive` says what a player sees.
  *
  * Whether the frames draw or one throws, `perf` is left as it was found (enabled or not) with its
- * records cleared. Throws a `RangeError`, drawing nothing, for a `frames` or `warmup` it cannot run.
+ * records cleared. Throws a `RangeError`, drawing nothing, for a `frames` or `warmup` it cannot run,
+ * and an `Error` if `draw` timed no frame on `perf`: its 0 ms would pass any budget.
  */
 export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnapshot<S> {
   const { perf, draw } = options
@@ -39,7 +40,9 @@ export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnaps
       }
       draw(i)
     }
-    return perf.snapshot()
+    const result = perf.snapshot()
+    if (result.frames === 0) throw new Error('iio: perfRun timed no frames; `draw` must call begin() and end() on the `perf` it was given')
+    return result
   } finally {
     perf.enabled = wasEnabled
     perf.reset()
@@ -104,7 +107,7 @@ export interface PerfLiveOptions {
 /**
  * Counts the frames the browser shows over a few seconds, with the game running normally. The page
  * must be visible and in front, or the browser throttles it. Frames are timed by the clock when
- * each arrives. Rejects if `valid` returns false on the way.
+ * each arrives. Rejects if `valid` returns false on the way, or if it or another callback throws.
  */
 export function perfLive(options: PerfLiveOptions = {}): Promise<{ fps: number; worstGapMs: number }> {
   const seconds = options.seconds ?? 3
@@ -115,7 +118,15 @@ export function perfLive(options: PerfLiveOptions = {}): Promise<{ fps: number; 
     let last = 0
     let frames = 0
     let worst = 0
+    /** Runs in a frame callback, where an error thrown would reach nobody waiting on the promise. */
     const frame = (): void => {
+      try {
+        count()
+      } catch (error) {
+        reject(error)
+      }
+    }
+    const count = (): void => {
       const time = now()
       if (options.valid && !options.valid()) {
         reject(new Error('iio: what was being measured went away during the measurement'))

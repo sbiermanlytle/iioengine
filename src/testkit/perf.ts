@@ -30,6 +30,9 @@ export interface PerfSnapshot<S extends string = string> {
  * than most of what it measures. To find what a part of a loop costs, switch it off and time the
  * frame again (`perfAblate`).
  *
+ * A frame counts only if timing was on when it began: switched on part-way through one, or reset
+ * there, it records from the next `begin()`.
+ *
  * While `enabled` is false every call returns at once. Recording a frame allocates nothing;
  * `snapshot()` allocates and sorts.
  */
@@ -47,6 +50,8 @@ export class Perf<S extends string = string> {
   private cursor = 0
   private frameStart = 0
   private lapStart = 0
+  /** Whether `begin()` has been called for a frame that has not ended: timing may be switched on part-way through one. */
+  private begun = false
 
   /** Creates a timer that is not enabled. Throws if a span name is repeated or `window` is under 1. */
   constructor(options: PerfOptions<S>) {
@@ -72,10 +77,12 @@ export class Perf<S extends string = string> {
     }
     this.count = 0
     this.cursor = 0
+    this.begun = false
   }
 
   /** Call at the start of a frame. */
   begin(): void {
+    this.begun = this.enabled
     if (!this.enabled) return
     this.frameStart = this.lapStart = this.now()
     this.spanTimes.fill(0, this.cursor * this.spans.length, (this.cursor + 1) * this.spans.length)
@@ -83,7 +90,7 @@ export class Perf<S extends string = string> {
 
   /** Call when span number `span` (an index into `spans`) has finished. A span never lapped counts as 0. */
   lap(span: number): void {
-    if (!this.enabled) return
+    if (!this.enabled || !this.begun) return
     const time = this.now()
     this.spanTimes[this.cursor * this.spans.length + span] = time - this.lapStart
     this.lapStart = time
@@ -91,7 +98,8 @@ export class Perf<S extends string = string> {
 
   /** Call at the end of a frame. */
   end(): void {
-    if (!this.enabled) return
+    if (!this.enabled || !this.begun) return
+    this.begun = false
     this.totals[this.cursor] = this.now() - this.frameStart
     this.cursor = (this.cursor + 1) % this.window
     if (this.count < this.window) this.count++
