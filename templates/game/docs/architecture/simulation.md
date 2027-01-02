@@ -5,7 +5,7 @@ Everything in `src/sim/`.
 ## State
 
 `GameState` (`sim/state.ts`) is everything two players loading the same save would have to agree
-on: the tick number, the generator, the tiles, the commands waiting and the events not yet read.
+on: the tick number, the generator, the tiles and the commands waiting.
 What only one player's screen needs (the camera, the tile under the pointer) is not in it.
 
 ## The tick
@@ -26,18 +26,27 @@ What only one player's screen needs (the camera, the tile under the pointer) is 
 
 ## Events
 
-What happened in a tick goes on `state.events`, with numbers, never references into state.
-Nothing in `sim/` draws, plays a sound or touches the page; the page reads events for that.
+`step` returns what happened in its tick, as events with numbers, never references into state.
+They are not part of the state, so they are never saved or hashed. Nothing in `sim/` draws, plays a
+sound or touches the page; the page reads events for that.
 
 ## Determinism
 
 - **All chance comes from `state.random`** (`nextRandom`, `randomInt` from `iioengine/kernel`), or
   from a seed inside a command. Never `Math.random`.
 - **No clock.** Never `Date` or `performance`.
+- **Only arithmetic that is the same in every browser**: `+ - * / %`, the bitwise operators, and
+  `Math.sqrt`, `floor`, `ceil`, `round`, `trunc`, `abs`, `sign`, `min`, `max`, `imul`, `fround` and
+  `clz32`. Never `**` or the rest of `Math` (`sin`, `pow`, `exp`, `hypot` and so on), whose last
+  digits differ between browsers. The linter does not catch this yet; review does.
+- **No `NaN` or infinity in the state.**
 - **No order that is not written down.** Walk arrays and `Map`s, whose order is fixed; do not
   depend on the order of an object's keys that were added at different times.
 - The same seed and the same commands always give the same state. `tests/sim.test.ts` holds this
-  with `checkDeterminism`, and a recorded session with `replay`.
+  with `checkDeterminism`, comparing every tick, and a recorded session with `replay`.
+- **A recording holds the whole session**: what the first state was made from (here the seed; add
+  the map, difficulty or settings when the game has them), every command with its tick, refused
+  ones too, and the tick it ended at.
 
 ## Status
 

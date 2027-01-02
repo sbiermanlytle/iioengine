@@ -5,7 +5,8 @@ Reference: [`docs/architecture/simulation.md`](../../docs/architecture/simulatio
 - **Commands are the only way in.** Outside this folder a command is queued with `issue`; `step`
   applies it on the next tick. Nothing else writes to a `GameState`.
 - **`step` takes no time argument**; durations in state are ticks.
-- **What happened goes on `state.events`**, with numbers, never references into state.
+- **What happened is what `step` returns**, as events with numbers, never references into state.
+  Events are not part of the state.
 - **A refused command changes nothing.** Check everything first, then change.
 - **`applyCommand` never throws for a command a player could issue.** It returns
   `{ ok: false, reason }`.

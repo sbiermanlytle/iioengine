@@ -8,8 +8,8 @@ The iio Engine linter reads a game's source without running it and holds it to t
 
 ## The rules
 
-Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs nothing
-installed but iio Engine.
+Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs iio Engine
+installed and, for a game with pure layers, TypeScript.
 
 | Rule | What it holds |
 |---|---|
