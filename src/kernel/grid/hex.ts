@@ -112,7 +112,10 @@ export function hexDistance(colA: number, rowA: number, colB: number, rowB: numb
   return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr))
 }
 
-/** Column and row of the tile whose hexagon holds the world point (`x`, `y`). */
+/**
+ * Column and row of the tile whose hexagon holds the world point (`x`, `y`). Good to about 2^45
+ * tiles from the origin; much further out, `x` and `y` are themselves rounded by part of a tile.
+ */
 export function hexAt(x: number, y: number, radius: number, out: HexPair = [0, 0]): HexPair {
   // Fractional axial coordinates, measured from the centre of tile (0, 0).
   const py = y - hexHalfHeight(radius)
