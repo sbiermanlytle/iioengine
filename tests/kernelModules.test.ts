@@ -74,6 +74,19 @@ describe('seeded random numbers', () => {
     expect(random).toEqual(seededRandom(3))
     expect(randomInt(random, -1, 0)).toBe(-1)
   })
+
+  it('draws odd and even numbers over the widest range, and refuses a wider one', () => {
+    const random = seededRandom(1)
+    let odd = 0
+    for (let i = 0; i < 1000; i++) odd += randomInt(random, 0, 2 ** 32) % 2
+    expect(odd).toBeGreaterThan(400)
+    expect(odd).toBeLessThan(600)
+    const before = { ...random }
+    for (const [min, max] of [[0, 2 ** 32 + 1], [0, 2 ** 33], [-(2 ** 32), 1]] as const) {
+      expect(() => randomInt(random, min, max), `${min} to ${max}`).toThrow(RangeError)
+    }
+    expect(random).toEqual(before)
+  })
 })
 
 describe('noise', () => {
@@ -212,6 +225,12 @@ describe('hex grid', () => {
     }
   })
 
+  it('keeps every step at 1 where halves no longer fit in a number', () => {
+    const col = -(2 ** 52)
+    const row = 2 ** 53 - 11
+    for (let dir = 0; dir < 6; dir++) expect(hexDistance(col, row, ...hexNeighbor(col, row, dir)), `direction ${dir}`).toBe(1)
+  })
+
   it('refuses a radius that is not a scale', () => {
     for (const radius of [0, -1, NaN, Infinity]) {
       for (const use of [() => hexAt(10, 10, radius), () => hexCorners(radius), () => hexHalfHeight(radius), () => hexCenterX(1, radius), () => hexCenterY(1, 1, radius)]) {
@@ -285,6 +304,27 @@ describe('hashState', () => {
     expect(() => hashState({ a: Object.assign(new Map(), { gold: 1 }) })).toThrow('the field "gold" of a Map at a')
     expect(() => hashState({ a: Object.assign(new Set(), { gold: 1 }) })).toThrow('the field "gold" of a Set at a')
     expect(hashState(new DataView(new ArrayBuffer(2)))).toMatch(/^[0-9a-f]{16}$/)
+  })
+
+  it('refuses a getter without running it, and a non-enumerable field', () => {
+    let runs = 0
+    const live = { get gold() { return ++runs } }
+    expect(() => hashState({ a: live })).toThrow('a getter or setter at a.gold')
+    expect(() => hashState({ a: { set gold(_: number) {} } })).toThrow('a getter or setter at a.gold')
+    expect(() => hashState({ a: Object.defineProperty([1], 0, { get: () => ++runs, enumerable: true }) })).toThrow('a getter or setter at a[0]')
+    expect(runs).toBe(0)
+    const hidden = { value: 10, enumerable: false }
+    expect(() => hashState({ a: Object.defineProperty({}, 'gold', hidden) })).toThrow('a non-enumerable field at a.gold')
+    expect(() => hashState({ a: Object.defineProperty([1], 0, hidden) })).toThrow('a non-enumerable field at a[0]')
+    expect(() => hashState({ a: Object.defineProperty([1], 'gold', hidden) })).toThrow('the field "gold" of an array at a')
+    expect(() => hashState({ a: Object.defineProperty(new Map(), 'gold', hidden) })).toThrow('the field "gold" of a Map at a')
+    expect(hashState(Object.freeze({ a: Object.freeze([1]) }))).toBe(hashState({ a: [1] }))
+  })
+
+  it('tells a hole in an array from an item set to undefined', () => {
+    expect(hashState(new Array(1))).not.toBe(hashState([undefined]))
+    expect(hashState(new Array(2))).toBe(hashState(new Array(2)))
+    expect(hashState(new Array(2))).not.toBe(hashState(new Array(1)))
   })
 
   it('reads a typed array by its own bytes, not its whole buffer', () => {

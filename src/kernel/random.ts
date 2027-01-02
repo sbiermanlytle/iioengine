@@ -39,11 +39,13 @@ export function makeRng(seed: number): Rng {
 
 /**
  * A whole number from `min` up to but not including `max`, drawn from `random`. Throws a
- * `RangeError`, drawing nothing, unless both are whole numbers and `max` is above `min`.
+ * `RangeError`, drawing nothing, unless both are whole numbers and `max` is above `min` by at most
+ * 2^32, as many values as one draw can tell apart.
  */
 export function randomInt(random: RandomState, min: number, max: number): number {
   if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max <= min) {
     throw new RangeError(`iio: randomInt needs whole numbers with max above min, got ${min} and ${max}`)
   }
+  if (max - min > 2 ** 32) throw new RangeError(`iio: randomInt draws from at most 2^32 numbers, got ${min} to ${max}`)
   return min + Math.floor(nextRandom(random) * (max - min))
 }
