@@ -21,6 +21,11 @@
         "browser",
         "entity"
       ]
+    },
+    "testkit": {
+      "imports": [
+        "kernel"
+      ]
     }
   },
   "sizes": {

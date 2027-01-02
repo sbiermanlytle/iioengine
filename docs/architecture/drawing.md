@@ -143,7 +143,7 @@ scale down when frames stay over budget and back up when they recover.
 
 ## Status
 
-This page is a recipe a game follows today on the Canvas 2D API. To come: the perf spans, runner
-and overlay from `iioengine/testkit`; a cache helper in `iioengine/browser` that enforces the
+This page is a recipe a game follows today on the Canvas 2D API, with the perf spans, runner and
+overlay from `iioengine/testkit`. To come: a cache helper in `iioengine/browser` that enforces the
 cache rules; and a batched drawing backend behind iio Engine's `Renderer` interface for scenes Canvas
 cannot draw within budget.

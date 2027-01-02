@@ -10,13 +10,14 @@ iio Engine 2 is a 2D game engine for the browser in TypeScript: one entity model
 projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D road), with
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
 physics is a second entry point, `iioengine/box2d`; the kernel on its own is `iioengine/kernel`,
-and the parts that need a page are `iioengine/browser`. How a game is built on
+the parts that need a page are `iioengine/browser`, and the tools for checking a game (headless
+runs, replay, perf) are `iioengine/testkit`. How a game is built on
 iio (which game state model to use, the kernel, the linter, the test kit, formats) is the spec in
 [`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |
 |---|---|
-| `src/` | The engine, in layers that `iio.config.json` lists and `npm run lint` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), and `index.ts` (the public API). `kernel/index.ts` and `browser/index.ts` are the entries `iioengine/kernel` and `iioengine/browser`, and `index.ts` re-exports both |
+| `src/` | The engine, in layers that `iio.config.json` lists and `npm run lint` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), `testkit/` (`iioengine/testkit`: headless runs, replay, perf tools; imports only `kernel/`), and `index.ts` (the public API). `kernel/index.ts` and `browser/index.ts` are the entries `iioengine/kernel` and `iioengine/browser`, and `index.ts` re-exports both |
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
@@ -35,7 +36,7 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 | `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
 | `npm run typecheck` | `tsc` over `src`, `tests`, `demos` and `docs/tutorials` |
 | `npm run lint` | iio Engine's own `iioengine lint` on `src`: the layers, that `kernel/` needs no browser, clock or chance, file sizes, and `!` |
-| `npm run build` | `dist/`: ES build of the four entries, UMD build of the core, declarations |
+| `npm run build` | `dist/`: ES build of the five entries, UMD build of the core, declarations |
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |
 | `npm run lint:package` | `publint` and Are the Types Wrong for every entry |
 | `npm run dev` | The demos at `http://localhost:5173/demos/` |

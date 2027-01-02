@@ -45,7 +45,7 @@ try {
   for (const file of scripts) {
     check(!readFileSync(join(dist, file), 'utf8').includes('box2d3-wasm'), `dist/${file} does not reference box2d3-wasm`)
   }
-  for (const entry of ['kernel', 'browser']) {
+  for (const entry of ['kernel', 'browser', 'testkit']) {
     check(existsSync(join(dist, `${entry}.js`)) && existsSync(join(dist, entry, 'index.d.ts')), `dist/${entry}.js and its declarations are present`)
   }
   check(existsSync(join(dist, 'box2d.js')), 'dist/box2d.js is present')
@@ -146,6 +146,29 @@ export const hash = new SpatialHash(4)
     kernelTypes = String(e.stdout || e.message)
   }
   check(kernelTypes === '', `iioengine/kernel typechecks with no browser types${kernelTypes ? `\n${kernelTypes}` : ''}`)
+
+  // The test kit in a Node test of a game: the same strict type-check, and it runs.
+  writeFileSync(
+    join(app, 'testkit.mts'),
+    `
+import { checkDeterminism, type FingerprintCanvas, type PerfOverlayParent } from 'iioengine/testkit'
+const result = checkDeterminism({ create: () => ({ tick: 0 }), step: (state) => void state.tick++, ticks: 5, hashEvery: 1 })
+if (!result.ok) throw new Error('the same game ran two ways')
+export type Uses = [FingerprintCanvas, PerfOverlayParent]
+`,
+  )
+  let testkitOut = ''
+  try {
+    execFileSync(
+      process.execPath,
+      [tsc, '--ignoreConfig', '--strict', '--module', 'nodenext', '--target', 'es2022', '--lib', 'es2022', '--types', '', 'testkit.mts'],
+      { cwd: app, encoding: 'utf8' },
+    )
+    execFileSync(process.execPath, ['testkit.mjs'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (e) {
+    testkitOut = String(e.stdout || e.stderr || e.message)
+  }
+  check(testkitOut === '', `iioengine/testkit typechecks with no browser types and runs in Node${testkitOut ? `\n${testkitOut}` : ''}`)
   writeFileSync(
     join(app, 'kernel.mjs'),
     `
@@ -172,11 +195,12 @@ import iio = require('iioengine')
 import kernel = require('iioengine/kernel')
 import browser = require('iioengine/browser')
 import physics = require('iioengine/box2d')
+import testkit = require('iioengine/testkit')
 async function main() {
   const imported = await import('iioengine')
   const shared = iio.Vec2 === kernel.Vec2 && iio.Input === browser.Input && iio.Vec2 === imported.Vec2
   const css: string = iio.Color.parse(new kernel.Color(1, 2, 3)).toCss()
-  console.log(shared && css === 'rgba(1,2,3,1)' && typeof physics.box2d === 'function' ? 'OK' : 'DIFFERENT')
+  console.log(shared && css === 'rgba(1,2,3,1)' && typeof physics.box2d === 'function' && typeof testkit.replay === 'function' ? 'OK' : 'DIFFERENT')
 }
 void main()
 `,

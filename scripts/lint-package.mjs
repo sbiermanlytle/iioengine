@@ -10,8 +10,8 @@
 //   declarations are ES; a second, CommonJS tree would make the two Games incompatible.
 //   TypeScript's node20/nodenext modes read a require of ES declarations as Node's require(esm),
 //   which gives the same namespace shape as the UMD exports.
-// - `iioengine/box2d`, `iioengine/kernel` and `iioengine/browser`: ES builds only, which `require`
-//   loads too in every Node version `engines` allows, so attw's cjs-resolves-to-esm (a `require`
+// - `iioengine/box2d`, `iioengine/kernel`, `iioengine/browser` and `iioengine/testkit`: ES builds
+//   only, which `require` loads too in every Node version `engines` allows, so attw's cjs-resolves-to-esm (a `require`
 //   gets the ES build) is expected.
 //
 //   npm run lint:package               build, then lint
@@ -60,7 +60,7 @@ try {
   )
   const tarball = join(work, packed[0].filename)
   lint(bin('attw'), [tarball, '--entrypoints', '.', '--ignore-rules', 'false-esm'])
-  lint(bin('attw'), [tarball, '--entrypoints', './box2d', './kernel', './browser', '--ignore-rules', 'cjs-resolves-to-esm'])
+  lint(bin('attw'), [tarball, '--entrypoints', './box2d', './kernel', './browser', './testkit', '--ignore-rules', 'cjs-resolves-to-esm'])
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

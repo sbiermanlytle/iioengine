@@ -60,7 +60,7 @@ iio Engine kernel           iioengine/kernel       environment-independent modul
 
  shared across all layers
 iio Engine linter           npx iioengine lint     layer imports, purity, sizes
-iio Engine test kit         iioengine/testkit      headless runs, replay, timing    (to come)
+iio Engine test kit         iioengine/testkit      headless runs, replay, timing
 iio Engine formats          iioengine/formats      manifest and scene schemas      (to come)
 ```
 
@@ -92,11 +92,13 @@ Available today:
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
 - `iioengine/kernel` and `iioengine/browser`, with the modules [The kernel](kernel.md) lists under
   Status.
+- `iioengine/testkit`: headless runs, replay, the determinism check and the perf tools
+  ([The test kit](test-kit.md)).
 - `npx iioengine lint`, which holds a game's layers to their rules ([The linter](linter.md)).
   iio Engine's own source is held by it: the kernel is a layer that type-checks with no browser.
 
 To come:
 
-- `iioengine/testkit`, `iioengine/formats` and `iioengine/templates/*`.
+- `iioengine/formats` and `iioengine/templates/*`.
 - `npx iioengine init`.
 - Varia MCP, described in [Formats and MCP](formats-and-mcp.md).

@@ -27,6 +27,10 @@
     "./browser": {
       "types": "./dist/browser/index.d.ts",
       "default": "./dist/browser.js"
+    },
+    "./testkit": {
+      "types": "./dist/testkit/index.d.ts",
+      "default": "./dist/testkit.js"
     }
   },
   "typesVersions": {
@@ -39,6 +43,9 @@
       ],
       "browser": [
         "./dist/browser/index.d.ts"
+      ],
+      "testkit": [
+        "./dist/testkit/index.d.ts"
       ]
     }
   },

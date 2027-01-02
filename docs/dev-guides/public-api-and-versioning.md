@@ -4,8 +4,8 @@ Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, sa
 instead of picking one.
 
 `src/index.ts` (the `iioengine` entry), `src/kernel/index.ts` (`iioengine/kernel`),
-`src/browser/index.ts` (`iioengine/browser`), `src/box2d/index.ts` (`iioengine/box2d`),
-`package.json`, `CHANGELOG.md`.
+`src/browser/index.ts` (`iioengine/browser`), `src/testkit/index.ts` (`iioengine/testkit`),
+`src/box2d/index.ts` (`iioengine/box2d`), `package.json`, `CHANGELOG.md`.
 
 ## `src/index.ts` is the API
 
@@ -73,8 +73,8 @@ a release.
 
 ## Packaging
 
-The ES build has four entries (`iioengine`, `iioengine/box2d`, `iioengine/kernel`,
-`iioengine/browser`) sharing chunks, so a class is the same object whichever entry it came from. In
+The ES build has five entries (`iioengine`, `iioengine/box2d`, `iioengine/kernel`,
+`iioengine/browser`, `iioengine/testkit`) sharing chunks, so a class is the same object whichever entry it came from. In
 `package.json`, `module-sync` gives Node's `require` that same ES build for `iioengine`, `module` gives
 it to a `require` that a bundler such as Vite follows, and the other entries use `default`, not `import`, so `require` loads them too; no entry may use top-level `await`,
 which `require` refuses. The UMD build is the core only, with its own copies of the classes, for

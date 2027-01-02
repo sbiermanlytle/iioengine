@@ -38,6 +38,12 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   browser types. `iioengine/browser` holds the parts that need a page: sprites, `CanvasRenderer`,
   `Input`, `Assets` and `Loop`. Both are ES modules only, which `require` loads too in Node.
   `iioengine` exports everything in them, as the same objects in Node and in ES module builds.
+- **`iioengine/testkit`**, a new entry point with the tools for showing a change works without a
+  person looking: `runHeadless` steps a game with no browser from a state and a command script and
+  hashes where it ends; `replay` plays a recording again; `checkDeterminism` runs the same game
+  several times and says at which tick two runs part; `Perf` times a frame by span, with
+  `perfRun`, `perfAblate`, `perfLive`, `perfGate` and an on-screen `createPerfOverlay`; and
+  `frameFingerprint` hashes a canvas. For tests and development builds; ES modules only.
 - **Kernel modules for a game with rules of its own**, from `iioengine/kernel` (and `iioengine`):
   - Seeded random numbers: `seededRandom(seed)` gives a `RandomState` (plain data, so it saves
     with the game), `nextRandom(state)` draws from it, `randomInt` draws a whole number, and
@@ -58,9 +64,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Changed
 
-- The source is in three layers, `src/kernel/` (maths, `Clock`, projections, `Camera`, collision
+- The source is in layers, `src/kernel/` (maths, `Clock`, projections, `Camera`, collision
   tests), `src/browser/` (sprites, the renderer, input, assets, `Loop`) and `src/entity/` (`Game`,
-  `Scene`, `Entity`, behaviours), each importing only the ones before it. iio's own
+  `Scene`, `Entity`, behaviours), each importing only the ones before it, and `src/testkit/`, which
+  imports only `src/kernel/`. iio Engine's own
   `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
   exported from `iioengine` moved or changed.
 - `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.

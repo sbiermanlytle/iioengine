@@ -11,7 +11,7 @@ usable one at a time. The iio game state model is built on it, and a game with
 | Entry | Runs | Holds |
 |---|---|---|
 | `iioengine/kernel` | anywhere: Node, a worker, a page | the clock, seeded random numbers, grids, projections, camera maths, collision tests, commands and events, state hashes, saves |
-| `iioengine/browser` | in a page | input, assets and audio, the `Renderer` and its backends, caches, perf spans, platform services |
+| `iioengine/browser` | in a page | input, assets and audio, the `Renderer` and its backends, caches, platform services |
 
 What each has so far, and what is to come, is under [Status](#status).
 
@@ -47,7 +47,7 @@ with no browser types.
 | Assets | A manifest, a loader, sprite sheets, audio that starts when the browser allows | browser |
 | Drawing | The `Renderer` interface and its backends | browser |
 | Caches | Keyed, bounded, lazy, built within a time budget per frame | browser |
-| Perf | Spans of a frame, an overlay, a runner for a fixed scene | browser |
+| Perf | Spans of a frame, an overlay, a runner for a fixed scene | test kit |
 | Platform | Storage, device facts, page visibility, error reports | browser |
 
 ## What stays in a game
@@ -91,8 +91,8 @@ UMD build, for `<script>` tags and older tools, has its own copies: do not mix i
 game that uses either on its own relies on something that may change.
 
 To come: square and isometric grid helpers, lines on a hex grid, a command queue and event list,
-and versioned saves in the kernel; caches, perf and platform in the browser entry. `Input` has
-named actions bound to keys and buttons (`input.map`).
+and versioned saves in the kernel; caches and platform in the browser entry. `Input` has named
+actions bound to keys and buttons (`input.map`). Perf spans are in [the test kit](test-kit.md).
 
 One exception to the kernel's rules stands: `Color.random()` uses unseeded chance. A pure layer
 that must give the same result every run does not call it; it keeps a `RandomState` in its state

@@ -10,19 +10,65 @@ Claims that a game remains playable, produces consistent results, or maintains i
 
 ## The tools
 
-The following tools will be available through `iioengine/testkit` (to come).
+All from `iioengine/testkit`. It is for tests and development builds; a shipped game does not
+import it.
 
-| Tool | Purpose |
-|---|---|
-| Headless run | Runs the game without a browser for a specified number of ticks, using an initial state and a command script. |
-| State hash | Helps detect changes in game behavior by comparing the final state hashes of two runs. Matching hashes indicate consistent results. |
-| Replay | Replays a recorded session to verify that it produces the expected final state. |
-| Input script | Sends simulated device events to the input adapters and captures the resulting actions. |
-| Perf `run` | Measures drawing-call execution time in a reference scene and reports the mean, median, 95th percentile, and worst-case duration. |
-| Perf `ablate` | Estimates the performance cost of individual rendering components by disabling each component in turn and repeating the measurement. |
-| Perf `live` | Measures the actual frame rate achieved in the browser. |
-| Perf gate | Fails a performance check when a scene exceeds its budget by more than the measured noise. |
-| Render to image | Renders a single frame to a PNG for visual inspection or comparison with a saved reference image. |
+| Tool | Function | What it answers |
+|---|---|---|
+| Headless run | `runHeadless` | Step the game without a browser for a number of ticks, from a state and a command script |
+| State hash | `hashState` | Did this change alter the game's rules? Two runs with the same hash ended in the same state |
+| Replay | `replay` | Does a recorded session still end the same way? |
+| Determinism | `checkDeterminism` | Does the same seed and script reach the same state every run, and if not, at which tick do two runs part (with `hashEvery`)? |
+| Perf spans | `Perf`, `createPerfOverlay` | Where does a frame's time go, by coarse span |
+| Perf run | `perfRun` | What does a frame of the reference scene cost: mean, median, 95th percentile, worst |
+| Perf ablate | `perfAblate` | Which part of the frame costs what: the same run with each part switched off in turn |
+| Perf live | `perfLive` | How many frames does the browser really show in a second |
+| Perf gate | `perfGate` | Fail when a scene is over its budget by more than the measured noise |
+| Frame fingerprint | `frameFingerprint` | Do two builds draw the same picture of a scene |
+| Input script (to come) | | Feed device events to the input adapters and read the actions that come out |
+| Render to image (to come) | | Draw one frame of a scene to a PNG, to look at or to compare with a kept one |
+
+## A headless run
+
+The game gives the test kit its own state, step and way of issuing a command; the test kit owns
+nothing of the game.
+
+```ts
+import { checkDeterminism, runHeadless } from 'iioengine/testkit'
+import { createGameState, issue, step } from '../src/sim'
+
+const script = [{ tick: 0, command: { kind: 'build', tile: 12 } }]
+
+// In a test: the rules reach the same state at every tick, every run.
+const result = checkDeterminism({ create: () => createGameState(1), step, issue, script, ticks: 600, hashEvery: 1 })
+expect(result.ok).toBe(true)
+
+// In a pull request: the hash before and after a change to the rules.
+console.log(runHeadless({ state: createGameState(1), step, issue, script, ticks: 600 }).hash)
+```
+
+`hashEvery: 1` compares the runs at every tick. Without it only their ends are compared, so runs that
+part and come together again pass.
+
+A scripted command is plain data too, and the game is handed a copy of it. The copy leaves
+out fields added to a typed array and makes a resizable buffer a fixed one. `step`, `issue`, and the
+`draw` and `skip` of the perf tools below are not async.
+
+`hashState` reads plain data only and throws on anything else, naming where it is. Pass `select`
+to hash the part of the state that is the rules' and leave out what is not.
+
+## Timing a frame
+
+```ts
+import { Perf, perfAblate, perfRun } from 'iioengine/testkit'
+
+const perf = new Perf({ spans: ['setup', 'tiles', 'overlay'] })
+// The renderer calls perf.begin(), perf.lap(0), perf.lap(1), perf.lap(2), perf.end() each frame.
+
+// What draw does outside begin and end is not timed.
+const run = () => perfRun({ perf, frames: 120, draw: () => renderer.draw(scene) }).mean
+console.table(perfAblate({ parts: ['shadows', 'roads'], skip: (part, off) => (renderer.skip[part] = off), run }))
+```
 
 ## Reference scenes
 
@@ -48,12 +94,10 @@ Include the following evidence in a pull request, depending on the type of chang
 
 ## Status
 
-Available today:
+Available today: everything in the table above not marked "to come". The iio game state model's `Scene` steps
+without a browser (`scene.step(dt)`), so a game that uses it can run headless in a test too.
 
-- The built-in game state model supports headless execution through `scene.step(dt)`. Games that use the built-in model can already run without a browser in automated tests.
-- Games with a custom game state model must currently implement their own timing instrumentation and test runner, following the guidance in [Drawing](drawing.md).
-
-To come:
-
-- All tools in `iioengine/testkit`.
-- Rendering to images outside the browser will require a canvas implementation. This will be an optional development dependency, not a runtime dependency.
+To come: the input script; render to image, which needs
+a canvas outside a browser and will be an optional development dependency, never a runtime one;
+and running the determinism check from `npx iioengine lint`. Until then a game calls
+`checkDeterminism` from a test, which its one check command already runs.
