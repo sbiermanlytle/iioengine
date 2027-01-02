@@ -14,13 +14,16 @@ export interface HeadlessOptions<S, C = never> {
   readonly step: (state: S) => void
   /** How many ticks to run. */
   readonly ticks: number
-  /** Commands to issue on the way, in any order; those for the same tick keep their order here. */
+  /**
+   * Commands to issue on the way, in any order; those for the same tick keep their order here. They
+   * are plain data: the game is handed a copy of each, so nothing it does to one changes the script.
+   */
   readonly script?: readonly ScriptedCommand<C>[]
   /** Hands a command to the game, as the page would; required when there is a `script`. */
   readonly issue?: (state: S, command: C) => void
   /** What of the state to hash. Defaults to the whole state; leave out what is not part of the rules. */
   readonly select?: (state: S) => unknown
-  /** Also record the hash every this many ticks, to find the tick two runs part at. */
+  /** Also record the hash every this many ticks, to find the tick two runs part at. A whole number, 1 or more. */
   readonly hashEvery?: number
 }
 
@@ -40,7 +43,8 @@ export interface HeadlessResult {
  * give the same hash exactly when the game's rules are deterministic and unchanged.
  *
  * Throws a `RangeError` for a script entry whose tick is not a whole number from 0 up to `ticks`
- * (it would never be issued), and an `Error` for a script with no `issue`.
+ * (it would never be issued) and for a `hashEvery` that is not a whole number from 1, and an
+ * `Error` for a script with no `issue`.
  */
 export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): HeadlessResult {
   const { state, step, ticks } = options
@@ -48,6 +52,8 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
   const issue = options.issue
   if (script.length > 0 && !issue) throw new Error('iio: a script needs `issue` to hand its commands to the game')
   if (!Number.isInteger(ticks) || ticks < 0) throw new RangeError('iio: ticks must be a whole number, 0 or more')
+  const every = options.hashEvery
+  if (every !== undefined && (!Number.isInteger(every) || every < 1)) throw new RangeError('iio: hashEvery must be a whole number, 1 or more')
   const byTick = new Map<number, C[]>()
   for (const entry of script) {
     if (!Number.isInteger(entry.tick) || entry.tick < 0 || entry.tick >= ticks) {
@@ -58,13 +64,12 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
     else byTick.set(entry.tick, [entry.command])
   }
   const select = options.select ?? ((s: S): unknown => s)
-  const every = options.hashEvery
   const checkpoints: [number, string][] = []
   for (let tick = 0; tick < ticks; tick++) {
     const due = byTick.get(tick)
-    if (due && issue) for (const command of due) issue(state, command)
+    if (due && issue) for (const command of due) issue(state, structuredClone(command))
     step(state)
-    if (every !== undefined && every > 0 && (tick + 1) % every === 0) checkpoints.push([tick + 1, hashState(select(state))])
+    if (every !== undefined && (tick + 1) % every === 0) checkpoints.push([tick + 1, hashState(select(state))])
   }
   return { ticks, hash: hashState(select(state)), checkpoints }
 }
@@ -121,13 +126,17 @@ export interface DeterminismResult {
 /**
  * Runs the same game from scratch several times and compares where each ends and, with
  * `hashEvery`, each checkpoint on the way: pass 1 to compare every tick, since runs can part and
- * come together again. `create` must build a new state every time, from a fixed seed. A game that reads the clock, unseeded chance or the
- * order of an unordered collection in its rules fails this.
+ * come together again. `create` must build a new state every time, from a fixed seed. A game that
+ * reads the clock, unseeded chance or the order of an unordered collection in its rules fails this.
+ *
+ * `runs` defaults to 2. Throws a `RangeError` if it is not a whole number from 2, since fewer runs
+ * compare nothing.
  */
 export function checkDeterminism<S, C = never>(
   game: Omit<HeadlessOptions<S, C>, 'state'> & { readonly create: () => S; readonly runs?: number },
 ): DeterminismResult {
-  const runs = Math.max(2, game.runs ?? 2)
+  const runs = game.runs ?? 2
+  if (!Number.isInteger(runs) || runs < 2) throw new RangeError('iio: runs must be a whole number, 2 or more')
   const results: HeadlessResult[] = []
   for (let i = 0; i < runs; i++) results.push(runHeadless({ ...game, state: game.create() }))
   const first = results[0]

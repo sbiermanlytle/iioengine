@@ -9,9 +9,9 @@ export interface PerfRunOptions<S extends string> {
    * seeded scene and move only what must move between frames, so two runs draw the same frames.
    */
   readonly draw: (frame: number) => void
-  /** Frames to time. Defaults to 120. */
+  /** Frames to time, a whole number from 1. Defaults to 120. */
   readonly frames?: number
-  /** Frames drawn and thrown away first, so caches are warm. Defaults to 30. */
+  /** Frames drawn and thrown away first, so caches are warm: a whole number from 0. Defaults to 30. */
   readonly warmup?: number
 }
 
@@ -21,12 +21,14 @@ export interface PerfRunOptions<S extends string> {
  * version of the code with another. `perfLive` says what a player sees.
  *
  * Whether the frames draw or one throws, `perf` is left as it was found (enabled or not) with its
- * records cleared.
+ * records cleared. Throws a `RangeError`, drawing nothing, for a `frames` or `warmup` it cannot run.
  */
 export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnapshot<S> {
   const { perf, draw } = options
   const frames = options.frames ?? 120
   const warmup = options.warmup ?? 30
+  if (!Number.isInteger(frames) || frames < 1) throw new RangeError('iio: frames must be a whole number, 1 or more')
+  if (!Number.isInteger(warmup) || warmup < 0) throw new RangeError('iio: warmup must be a whole number, 0 or more')
   const wasEnabled = perf.enabled
   perf.enabled = false
   try {
@@ -143,15 +145,18 @@ export interface PerfGateResult {
   readonly message: string
 }
 
+/** Milliseconds allowed for rounding: 12.4 - 12 comes out a little over 0.4. */
+const ROUNDING_MS = 1e-9
+
 /**
  * Whether a measured frame time is within its budget. `noiseMs` is the gap between two runs of the
- * same build on this machine: a figure over the budget by less than that is not a failure, because
- * it cannot be told from a figure under it.
+ * same build on this machine: a figure over the budget by no more than that is not a failure,
+ * because it cannot be told from a figure under it.
  */
 export function perfGate(meanMs: number, budget: { readonly budgetMs: number; readonly noiseMs?: number }): PerfGateResult {
   const noise = budget.noiseMs ?? 0
   const overMs = meanMs - budget.budgetMs
-  const ok = overMs <= noise
+  const ok = overMs <= noise + ROUNDING_MS
   const figures = `${meanMs.toFixed(2)} ms against a budget of ${budget.budgetMs.toFixed(2)} ms (noise ${noise.toFixed(2)} ms)`
   return { ok, overMs, message: ok ? `within budget: ${figures}` : `over budget by ${overMs.toFixed(2)} ms: ${figures}` }
 }
