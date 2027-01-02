@@ -28,7 +28,7 @@ const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
  * The tokens of `source`. Each is `{ kind, text, line }`, where `kind` is `word`, `number`,
  * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
  * when it has a `${}`), `regex`, `tag` (a whole JSX element) or `punct` (one character, or `++`,
- * `--` or `${`). The code inside each `${}` of a template, and each `{}` of an element, comes before
+ * `--`, `...` or `${`). The code inside each `${}` of a template, and each `{}` of an element, comes before
  * the template's or element's own token, after a `${` of its own.
  *
  * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
@@ -154,6 +154,7 @@ export function tokens(text, onComment, jsx = false) {
       if (source.startsWith('</', i)) {
         const close = JSX_CLOSES.exec(source.slice(i, i + 400))
         if (!close || close[1] !== name) return false
+        for (const c of close[0]) if (c === '\n') line++
         i += close[0].length
         return true
       }
@@ -253,6 +254,10 @@ export function tokens(text, onComment, jsx = false) {
         // Nothing starts with a regular expression after one, so it ends a value: `n++ / 2`.
         push('punct', c + c, { value: true })
         i += 2
+      } else if (source.startsWith('...', i)) {
+        // Whole, so that what is spread is not taken for a member: `...import.meta.glob("./*.ts")`.
+        push('punct', '...')
+        i += 3
       } else if (c === '!') {
         // `a != b` compares, and a `!` that starts a line is "not": nothing is written `value⏎!`.
         const last = out[out.length - 1]
