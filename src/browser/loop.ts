@@ -2,7 +2,7 @@ import { Clock } from '../kernel/clock.js'
 
 /** Options for `new Loop()`. Defaults suit the browser; tests pass their own clock and scheduler. */
 export interface LoopOptions {
-  /** Seconds per update. */
+  /** Seconds per update. Read once, when the loop is created. */
   readonly step: number
   /** Most updates to run for one frame, so a long pause does not freeze the page catching up. Defaults to 8. */
   readonly maxSteps?: number
