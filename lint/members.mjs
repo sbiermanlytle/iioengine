@@ -14,6 +14,13 @@ function membersOf(list, open) {
   if (isPunct(prev, ['=', '(', ',', '[', '?', '&', '|']) || is(prev, 'word', 'return')) return 'object'
   // `a: {` is an object and `case a: {` a block, so there the words before it are read.
   const afterColon = is(prev, 'punct', ':')
+  // `work: {` names a block where a statement starts, which is not among the members of something.
+  if (afterColon && list[open - 2]?.kind === 'word') {
+    const before = list[open - 3]
+    const startsStatement = !before || isPunct(before, [';', '{', '}', ')', ':']) || (before.kind !== 'punct' && (before.endLine ?? before.line) < list[open - 2].line)
+    const outer = openedBy(list, open)
+    if (startsStatement && (outer < 0 || (is(list[outer], 'punct', '{') && membersOf(list, outer) === null))) return null
+  }
   for (let k = afterColon ? open - 2 : open - 1; k >= 0; k--) {
     const token = list[k]
     if (isPunct(token, [')', ']'])) k = openedBy(list, k)
