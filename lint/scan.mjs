@@ -315,7 +315,7 @@ export function startsMember(list, i) {
 }
 
 /** Whether the parameter that starts at `k` has a type: `a: T`, `a?: T`, `...a: T[]` or `{ a }: T`. */
-function hasType(list, k) {
+export function hasType(list, k) {
   if (is(list[k], 'punct', '...')) k++
   if (is(list[k], 'punct', '{') || is(list[k], 'punct', '[')) {
     let depth = 0
