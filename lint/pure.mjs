@@ -1,6 +1,6 @@
 // The purity rules of `npx iioengine lint`, for the layers marked `pure` in iio.config.json.
 //
-// Two checks together hold a pure layer to running anywhere and giving the same result:
+// Two rules together hold a pure layer to running anywhere and giving the same result:
 //
 // - `browserFindings` type-checks the pure layers with the game's own compiler, but with only the
 //   language's library and no ambient types. A name such as `document`, `Image`, `setTimeout` or
@@ -39,7 +39,7 @@ export const RULES = {
   },
   'pure/chance': {
     why: 'A pure layer gives the same result on every run; unseeded chance cannot be replayed.',
-    fix: 'Use a seeded generator kept in the game\'s state. `Math` is written only as `Math.name`, so the check can see what is read from it.',
+    fix: 'Use a seeded generator kept in the game\'s state. `Math` is written only as `Math.name`, so the linter can see what is read from it.',
   },
   'pure/locale': {
     why: 'The result would depend on the language and time zone of the machine.',

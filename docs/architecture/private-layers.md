@@ -46,5 +46,5 @@ game's decision. iio Engine has to work under whatever the game chooses, and mak
 
 ## Status
 
-True today: all of this page. iio Engine's exports are `iioengine` and `iioengine/box2d`; a private layer
-builds on those.
+True today: all of this page. iio Engine's exports are `iioengine`, `iioengine/kernel`, `iioengine/browser`
+and `iioengine/box2d`; a private layer builds on those.

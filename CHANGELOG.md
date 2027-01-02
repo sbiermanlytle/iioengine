@@ -43,7 +43,7 @@ All notable changes to iio Engine are listed here, newest first. The format is b
     `makeRng(seed)` is the same generator as a function. The same seed gives the same sequence on
     every machine.
   - Noise: `makeNoise(rng)` (2D simplex) and `fbm` (layered).
-  - Hex grids (flat-top, odd columns half a tile lower): `hexCenterX`, `hexCenterY`, `hexCorners`,
+  - Hex grids (flat-top, odd columns half a tile lower): `hexCenterX`, `hexCenterY`, `hexHalfHeight`, `hexCorners`,
     `hexNeighbor`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset`, `HEX_DIRECTIONS`.
   - `hashState(state)`: a 16-digit hash of plain data, the same for the same state on every run,
     for comparing two runs of a game.

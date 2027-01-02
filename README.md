@@ -225,7 +225,7 @@ This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing
 A game with layers of its own can hold them to their rules with `npx iioengine lint`, which reads
 the layer table and size limits from an `iio.config.json` in the game's root and exits 1 when a
 folder imports one it may not. [The linter](https://docs.iioengine.com/architecture/linter)
-describes the file and what each check holds.
+describes the file and what each rule holds.
 
 ## Developing
 
@@ -262,7 +262,7 @@ are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's
 | `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
 | `npm run lint` | Runs iio Engine's own `npx iioengine lint` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
 | `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks every entry loads, that `iioengine/kernel` type-checks with no browser types, and that Box2D stays optional. |
-| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
+| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for every entry). |
 
 The tests run in Node; no browser is needed. Tests that touch the DOM (canvas, input, clicks)
 start with `// @vitest-environment happy-dom`, which runs them under
@@ -285,7 +285,7 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 
 `test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
-On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `check`, `coverage`, the build,
+On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `lint`, `coverage`, the build,
 `test:package`, `lint:package`, the docs build (`docs:build`, which fails on a dead link or a TypeDoc
 warning) and a dry run of the npm publish on Node 22 and 24 for every pull
 request and push to `main`; pull requests need it green to merge.
