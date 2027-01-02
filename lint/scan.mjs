@@ -450,12 +450,12 @@ function functionEnd(list, open) {
 }
 
 /**
- * Where the name `require` is the file's own, when the one at `i` gives it to something: the first
- * index and the one it ends before, or null when it does not. One made with `createRequire` loads modules like the usual
- * one, and a `declare` says the usual one is there. So does a parameter with no type, which is how a
- * module's wrapper is handed it.
+ * Where the name at `i`, `require` or `module`, is the file's own, when it is given to something there:
+ * the first index and the one it ends before, or null when it is not. A `require` made with
+ * `createRequire` loads modules like the usual one, and a `declare` says the usual one is there. So does
+ * a parameter with no type, which is how a module's wrapper is handed them.
  */
-function ownRequire(list, i) {
+function ownName(list, i) {
   const prev = list[i - 1]
   const next = list[i + 1]
   if (is(list[i - 2], 'word', 'declare')) return null
@@ -503,19 +503,24 @@ export function importsOf(source, jsx = false) {
   const found = []
   /** The entries that are calls of `require`, with where each is, and where that is a name of the file's own. */
   const required = new Map()
-  const own = []
+  const own = { require: [], module: [] }
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
+    if (is(token, 'word', 'module')) {
+      const scope = ownName(list, i)
+      if (scope) own.module.push(scope)
+      continue
+    }
     if (is(token, 'word', 'require')) {
       // `require?.(` calls it too.
       const open = is(list[i + 1], 'punct', '?') && is(list[i + 2], 'punct', '.') ? i + 3 : i + 1
-      const scope = ownRequire(list, i)
+      const scope = ownName(list, i)
       // `module.require(` is the usual one, and that of anything else is a method.
       const ofModule = is(list[i - 1], 'punct', '.') && is(list[i - 2], 'word', 'module') && !is(list[i - 3], 'punct', '.')
-      if (scope) own.push(scope)
+      if (scope) own.require.push(scope)
       else if (is(list[open], 'punct', '(') && !is(list[open + 1], 'punct', ')') && (ofModule || !is(list[i - 1], 'punct', '.')) && !is(list[i - 1], 'punct', '#') && !is(list[i - 1], 'word', 'function') && !isMethod(list, i)) {
         const entry = callEntry(list, open + 1, 'require', token.line)
-        if (!ofModule) required.set(entry, i)
+        required.set(entry, { at: i, name: ofModule ? 'module' : 'require' })
         found.push(entry)
       }
       continue
@@ -551,14 +556,19 @@ export function importsOf(source, jsx = false) {
     if (is(list[k], 'word', 'from') && literal(list[k + 1]) !== null) {
       found.push({ kind: 'exact', specifier: literal(list[k + 1]), line: token.line })
       // `import { check as require } from`, and not `import { require as load } from`.
-      if (token.text === 'import' && list.slice(i + 1, k).some((item, at) => is(item, 'word', 'require') && !is(list[i + at + 2], 'word', 'as'))) own.push([0, list.length])
+      if (token.text === 'import') {
+        for (let at = i + 1; at < k; at++) if ((is(list[at], 'word', 'require') || is(list[at], 'word', 'module')) && !is(list[at + 1], 'word', 'as')) own[list[at].text].push([0, list.length])
+      }
     } else if (token.text === 'import' && is(list[k], 'punct', '=') && is(list[k + 1], 'word', 'require') && is(list[k + 2], 'punct', '(')) {
       found.push(callEntry(list, k + 3, 'require', token.line))
       // Read here, so not again as a call.
       i = k + 1
     }
   }
-  return found.filter((entry) => !required.has(entry) || !own.some(([from, to]) => required.get(entry) >= from && required.get(entry) < to))
+  return found.filter((entry) => {
+    const call = required.get(entry)
+    return !call || !own[call.name].some(([from, to]) => call.at >= from && call.at < to)
+  })
 }
 
 /**
