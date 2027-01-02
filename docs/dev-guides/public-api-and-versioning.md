@@ -18,7 +18,7 @@ the unit of each number, since agents and editors read it from the `.d.ts` files
 
 A function with more than one or two settings takes an options object with a named, exported,
 `readonly` interface (`GameOptions`, `TopDownOptions`, `BodyOptions`), each field documented with
-its unit and default. No argument guessing (iio 1's `create(...)` sniffed types; iio 2 does not).
+its unit and default. No argument guessing (iio Engine 1's `create(...)` sniffed types; iio 2 does not).
 
 ```ts
 // Don't
@@ -46,7 +46,7 @@ export function topDown(options: TopDownOptions = {}): Projection
 
 Several games can share a page and React can mount and unmount them, so a `Game` owns everything it
 adds: listeners on its own canvas, a `ResizeObserver`, an audio context. `destroy()` removes all of
-it, removes a canvas iio created, and restores a passed-in canvas's `width`, `height`, `style`,
+it, removes a canvas iio Engine created, and restores a passed-in canvas's `width`, `height`, `style`,
 `tabindex`, `role` and `aria-label` (#52). Don't override what the page set: `tabindex`, `role` and
 the label are added only when missing (#46 review). No module-level state that outlives a game.
 
@@ -59,15 +59,15 @@ here or left to the game. Adding a dev dependency is fine when a check needs it.
 ## Code from private projects
 
 This repository is public and MIT-licensed, and what is merged here stays published. Games built
-on iio can be private, and their owners may keep features private until after
+on iio Engine can be private, and their owners may keep features private until after
 a release.
 
 - Don't copy, port or closely rewrite code from a private project here on your own judgement. Ask
   its owner first, name the files, and wait for a yes. A yes covers that code only.
 - Say in the PR where the code came from and that it was approved.
-- Without asking, you may fix iio so a private project can use it, add an export or option it
+- Without asking, you may fix iio Engine so a private project can use it, add an export or option it
   needs, and write new code here from iio's own code and public knowledge.
-- iio never imports a private package. A private layer builds on what `package.json` exports; when
+- iio Engine never imports a private package. A private layer builds on what `package.json` exports; when
   that is not enough, the public API changes here, in the open.
 
 ## Packaging

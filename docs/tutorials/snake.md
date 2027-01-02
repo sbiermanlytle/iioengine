@@ -26,7 +26,7 @@ The snake is a list of entities, head first. `game.every(1 / 8, step)` calls `st
 second, in game time: it stops when the game is paused.
 
 Each step moves the snake one cell without moving every segment: the tail becomes the new head,
-one cell ahead of the old one. `savePrev()` tells iio this is a jump, not a slide, so it doesn't
+one cell ahead of the old one. `savePrev()` tells iio Engine this is a jump, not a slide, so it doesn't
 draw the tail gliding across the board. Running into the wall starts again.
 
 <<< ./snake/step-2.ts

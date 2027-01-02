@@ -7,9 +7,9 @@ instead of picking one.
 
 | File | What it is | Change it when |
 |---|---|---|
-| `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
+| `README.md` | What iio Engine is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
-| `docs/architecture/` | The spec for agents building games on iio: the layers, the tops, the kernel, checks, the test kit, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
+| `docs/architecture/` | The spec for agents building games on iio Engine: the layers, the game state models, the kernel, the linter, the test kit, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
 | `docs/dev-guides/` | These rules, and the current word on how the engine's own code is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
 | `docs/dev-logs/` | Dated records: the design as first written, plans | never, once written |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |
@@ -31,11 +31,11 @@ commits and PR descriptions, not in docs or comments.
 
 ## The name is iio Engine
 
-The engine is "iio Engine". A title, a heading, a link's text and the first mention on a page say
-"iio Engine", and so does any sentence whose subject is the engine as a whole. After that, "iio" is
-fine as shorthand on the same page. "iio" on its own can also mean the company, which these docs do
-not talk about, so a page never opens with it. Code stays as it is: the package is `iioengine`, and
-a game's import is `iio`.
+The engine is "iio Engine". Every paragraph, list item, table row and heading that mentions it says
+"iio Engine" the first time; after that, "iio" is fine as shorthand within the same one. Nothing
+opens with "iio" alone: on its own it can be read as something other than the engine. The one set
+phrase is "the iio game state model", which the overview defines. Code stays as it is: the package
+is `iioengine`, and a game's import is `iio`.
 
 ## The docs site
 
@@ -58,7 +58,7 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   paths, as the source is laid out. `/llms-full.txt` joins every page into one file, so the
   build makes its links whole addresses on the site. The build fails on a link in the published
   Markdown, `llms.txt` or `llms-full.txt` that leads nowhere.
-- `docs/architecture/` is the spec, and it is timeless: it says how a game is built on iio, with
+- `docs/architecture/` is the spec, and it is timeless: it says how a game is built on iio Engine, with
   no dates, no history and no plans. What it describes that is not built yet is marked "to come"
   and listed in the page's Status section. It is on the site, so its pages follow the site's
   rules.
