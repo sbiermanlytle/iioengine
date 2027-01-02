@@ -35,8 +35,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   projections, `Camera`, the collision tests, `SpatialHash` and the maths. Its declarations name
   nothing of the browser, so a game's pure layers can import it and still type-check with no
   browser types. `iioengine/browser` holds the parts that need a page: sprites, `CanvasRenderer`,
-  `Input`, `Assets` and `Loop`. Both are ES modules only. `iioengine` exports everything in them,
-  as the same objects.
+  `Input`, `Assets` and `Loop`. Both are ES modules only, which `require` loads too in Node.
+  `iioengine` exports everything in them, as the same objects in Node and in ES module builds.
 - `Clock`: the fixed-step accounting on its own. Give it the time of each frame and it says how
   many ticks are owed, with a cap on catching up, and how far the time is into the next tick. It
   reads no clock and needs no page; `Loop` is now built on it.
@@ -51,6 +51,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
   exported from `iioengine` moved or changed.
 - `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.
+- In Node, `require('iioengine')` now loads the same ES module as `import`, not the UMD build, so a
+  program that uses both has one copy of each class. Tools that do not know the `module-sync`
+  condition still get the UMD build. `require('iioengine/box2d')` works, where its types said it
+  did and Node refused it.
 - `Loop` reads `step` once, when it is created. Changing it on the options object afterwards, which
   was never documented, has no effect.
 - `Loop` counts a frame time earlier than the last one as no time passed. It used to draw with an
