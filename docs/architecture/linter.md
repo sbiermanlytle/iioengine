@@ -65,20 +65,21 @@ The table in the game's docs is written from this file, and the linter fails whe
 ## What the layer rule reads
 
 It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
-`import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
+`import x = require("…")`, `require()` calls, and `@import` in stylesheets. A path that starts with `/` is read from
 the project's root, as a bundler reads it; one that starts with `//` in a stylesheet is another site's address, and passes. A path to a layer's folder (`../sim`) is that layer's index
 file. What follows a `?` in a path, as in `./map.ts?raw`, is left out. A layer that imports code outside
 `root` by its path fails, since that code is not read and could import any layer; a picture or a data
 file may be outside, and a test may use helpers there. Package names are not in a layer and pass.
 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
-`require()` call on its own, a path outside `root` whose ending is not one of code
+`require` under another name (`const load = createRequire(…)`) or called in a file that gives the
+name `require` to something of its own, a path outside `root` whose ending is not one of code
 (`../../vite.config`), JSX in a `.js` file, an import on the same line as a
 function, a class or a generic type written out and then divided (`function () {} / 2`,
 `n as Score<number> / 2`), a data file with the name of the layer's folder beside it (`src/sim.json`,
 which a path to `src/sim` may load), or what a `.md` file says.
 
-It refuses although harmless: any `import()` whose path is not one plain string, every
+It refuses although harmless: any `import()` or `require()` whose path is not one plain string, every
 `import.meta.glob`, CSS Modules, an `@import` written inside a CSS string, and a regular expression
 with import text in it that starts a line after a type or a `declare` with no semicolon, a labelled
 block or a `break` to a label. The line of a finding does not count the Unicode line separators.
@@ -100,7 +101,7 @@ A package the pure layers import fails the rule when its types declare values fo
 `@types/node` does with `process`, whether the package does so itself or asks for another that does, and whether it ships
 `.d.ts` files or its TypeScript source.
 
-It refuses any import of a stylesheet there, and a `declare` of a value (`declare const document: …`, or one
+It refuses any import of a stylesheet there, `.css` or one of the languages that build to it (`.scss`, `.less`, `.pcss` and the like), and a `declare` of a value (`declare const document: …`, or one
 in `declare global`), which makes the compiler take a name that does not exist when the code runs. A
 `declare` of types alone passes, and so does `declare const brand: unique symbol`.
 
@@ -112,7 +113,7 @@ and the ways of reaching them without naming them: `Math` written any way but `M
 `globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
 
 It does not see: a member read by a name put together when the code runs, what a package the
-pure layer imports does when it runs, or, with TypeScript older than 5.6, an import of a file that is
+pure layer imports does when it runs, a `declare const brand: unique symbol` read as a value, or, with TypeScript older than 5.6, an import of a file that is
 neither code nor a stylesheet for its effect alone (`import './a.png'`).
 
 It refuses although harmless: `Date` as a type or as a local variable's name, the refused member

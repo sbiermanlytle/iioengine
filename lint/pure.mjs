@@ -170,13 +170,16 @@ export function uncheckedFindings(path, source) {
   return out
 }
 
+/** A path to a stylesheet, in any of the languages a build turns into CSS. */
+const STYLESHEET = /\.(css|pcss|postcss|scss|sass|less|styl|stylus)(\?.*)?$/
+
 /**
  * Findings for stylesheets a pure file imports. The compiler takes one that has its types beside it
  * (`a.css.d.ts`), and only a browser's build can load it.
  */
 export function stylesheetFindings(path, source) {
   return importsOf(source, mayHoldJsx(path))
-    .filter((item) => item.kind === 'exact' && /\.css(\?.*)?$/.test(item.specifier))
+    .filter((item) => item.kind === 'exact' && STYLESHEET.test(item.specifier))
     .map((item) => finding('pure/browser', path, `imports "${item.specifier}", a stylesheet`, item.line))
 }
 
@@ -191,26 +194,39 @@ export function declareFindings(path, source) {
     const prev = list[i - 1]
     return !prev || prev.line < list[i].line || ';{}'.includes(prev.text) || ['declare', 'export', 'abstract'].includes(prev.text)
   }
-  /** Whether a declaration of a value starts at `i`: `const a`, and not a member named `const`. */
-  const declaresValue = (i) => list[i]?.kind === 'word' && VALUE_DECLARATION.has(list[i].text) && list[i + 1]?.kind === 'word' && starts(i) && !(is(list[i + 2], 'punct', ':') && is(list[i + 3], 'word', 'unique') && is(list[i + 4], 'word', 'symbol'))
+  /**
+   * The token that names the value declared by the declaration at `i`: `a` of `const a`, `const { a }`
+   * or `const mark: unique symbol, a: number`. Undefined when it declares none, as where `const` is the
+   * name of a member.
+   */
+  const valueAt = (i) => {
+    if (list[i]?.kind !== 'word' || !VALUE_DECLARATION.has(list[i].text) || !starts(i)) return undefined
+    let k = i + 1
+    // `const enum A` is named after both words.
+    if (is(list[k], 'word', 'enum')) k++
+    while (is(list[k + 1], 'punct', ':') && is(list[k + 2], 'word', 'unique') && is(list[k + 3], 'word', 'symbol')) {
+      if (!is(list[k + 4], 'punct', ',')) return undefined
+      k += 5
+    }
+    if (is(list[k], 'punct', '{') || is(list[k], 'punct', '[')) return list.slice(k).find((token) => token.kind === 'word')
+    return list[k]?.kind === 'word' ? list[k] : undefined
+  }
   const out = []
   for (let i = 0; i < list.length; i++) {
     if (!is(list[i], 'word', 'declare') || !starts(i)) continue
     const at = is(list[i + 1], 'word', 'abstract') ? i + 2 : i + 1
-    let found = declaresValue(at) ? at : -1
+    let found = valueAt(at)
     const block = is(list[at], 'word', 'global') || (['namespace', 'module'].includes(list[at]?.text) && list[at + 1]?.kind === 'word')
     if (block) {
       let depth = 0
-      for (let k = at + 1; k < list.length && found < 0; k++) {
+      for (let k = at + 1; k < list.length && !found; k++) {
         if (is(list[k], 'punct', '{')) depth++
         else if (is(list[k], 'punct', '}')) {
           if (--depth === 0) break
-        } else if (depth > 0 && declaresValue(k)) found = k
+        } else if (depth > 0) found = valueAt(k)
       }
     }
-    // `const enum A` is named after both words.
-    const name = list[is(list[found + 1], 'word', 'enum') ? found + 2 : found + 1]?.text
-    if (found >= 0) out.push(finding('pure/declare', path, `\`${name}\` is declared, and nothing here gives it a value`, list[found].line))
+    if (found) out.push(finding('pure/declare', path, `\`${found.text}\` is declared, and nothing here gives it a value`, found.line))
   }
   return out
 }

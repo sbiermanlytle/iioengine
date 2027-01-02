@@ -205,6 +205,23 @@ describe('reading imports', () => {
     expect(importsOf(`export const base = import.meta.url`)).toEqual([])
   })
 
+  it('reads a call of require', () => {
+    expect(exact('const { a } = require("./a"), b = require(`./b`)\nexports.c = require("./c").c')).toEqual(['./a', './b', './c'])
+    expect(exact('import { createRequire } from "node:module"\nconst require = createRequire(import.meta.url)\nrequire("./a")')).toEqual(['node:module', './a'])
+    expect(exact('declare function require(path: string): unknown\nrequire("./a")')).toEqual(['./a'])
+    expect(importsOf('require("./" + name)\nif (a) require(b)').map((found) => `${found.kind} ${found.specifier}`)).toEqual(['unreadable require(…)', 'unreadable require(…)'])
+    // Once, and not again as a call.
+    expect(importsOf('import type a = require("./a")')).toHaveLength(1)
+  })
+
+  it('does not take another thing called require for a module', () => {
+    for (const source of ['loader.require("./a")', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'const a = "require(b)" // require("./a")']) {
+      expect(importsOf(source)).toEqual([])
+    }
+    expect(exact('import { check as require } from "./check"\nrequire(a > 0)')).toEqual(['./check'])
+    expect(exact('import { require as load } from "./check"\nrequire("./a")')).toEqual(['./check', './a'])
+  })
+
   it('reports an import that is worked out when the code runs', () => {
     expect(importsOf('export const load = (path) => import(path);')[0]?.kind).toBe('unreadable')
     expect(importsOf('export const load = (name) => import(`./${name}`);')[0]?.kind).toBe('unreadable')
@@ -494,6 +511,14 @@ describe('the command', () => {
     expect(lint(project).findings.filter((found) => found.rule === 'layers/import').map((found) => found.file)).toEqual(kinds.map((kind) => `src/sim/bad.${kind}`).sort())
   })
 
+  it('holds a call of require to the layer rule', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, kinds: ['ts', 'js', 'cjs'] }))
+    write('src/sim/a.cjs', "exports.draw = require('../render/draw')\n")
+    write('src/sim/b.js', "const load = (name) => require('../render/' + name)\n")
+    write('src/render/c.cjs', "exports.state = require('../sim/state')\n")
+    expect(lint(project).findings.map((found) => `${found.rule} ${found.file}`)).toEqual(['layers/import src/sim/a.cjs', 'layers/unreadable src/sim/b.js'])
+  })
+
   it('holds a Markdown file to the size limit and to a listed folder', () => {
     write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, sizes: { warn: 4, max: 5 } }))
     write('src/sim/rules.md', 'rule\n'.repeat(6))
@@ -594,6 +619,10 @@ describe('values a pure file declares', () => {
       'declare global { var document: { title: string } }',
       'declare global { interface Window { a: 1 } namespace Host { const a: number } }',
       'declare namespace Host { function now(): number }',
+      'declare const { document }: { document: { title: string } }',
+      'declare const [host]: number[]',
+      'declare const brand: unique symbol, document: { title: string }',
+      'declare global { const mark: unique symbol, other: unique symbol, host: number }',
     ]) {
       expect(lines(source)).toEqual([1])
     }
@@ -603,6 +632,7 @@ describe('values a pure file declares', () => {
   it('allows types, the mark of a type, and what is not a declaration', () => {
     for (const source of [
       'declare const brand: unique symbol\nexport type Id = number & { readonly [brand]: true }',
+      'declare const a: unique symbol, b: unique symbol',
       'declare global { interface Array<T> { const: T; function(): T } }',
       'declare namespace Shapes { interface Box { w: number } }',
       'declare module "./map" { interface Map { a: 1 } }',
@@ -819,6 +849,21 @@ describe('type-checking the pure layers with no browser', () => {
       write('src/sim/uses.ts', source)
       expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
     }
+  })
+
+  it('refuses a stylesheet of any kind, from a package too', () => {
+    for (const kind of ['pcss', 'scss', 'less']) {
+      write(`node_modules/styled/a.${kind}`, '')
+      write(`node_modules/styled/a.${kind}.d.ts`, 'export {}\n')
+      write(`src/sim/${kind}.ts`, `import 'styled/a.${kind}'\nexport const a = 1\n`)
+    }
+    expect(rules()).toEqual(['pure/browser src/sim/less.ts:1', 'pure/browser src/sim/pcss.ts:1', 'pure/browser src/sim/scss.ts:1'])
+  })
+
+  it('reports what else is wrong on the line of a stylesheet', () => {
+    write('src/sim/uses.ts', "import './uses.css'; export const title = document.title\n")
+    const found = lint(project).findings
+    expect(found.map((item) => item.message)).toEqual(['imports "./uses.css", a stylesheet', expect.stringContaining("'document'")])
   })
 
   it('refuses a name that is only declared', () => {
