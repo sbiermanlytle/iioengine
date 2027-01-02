@@ -273,6 +273,7 @@ describe('a scripted command', () => {
     expect(run(new Build())).toThrow(TypeError)
     expect(run({ at: { build: new Build() } })).toThrow(/scripted for tick 2 is not plain data .*at\.build/)
     expect(run({ then: () => 1 })).toThrow('not plain data')
+    expect(run(Object.defineProperty(new Uint8Array(3), 'length', { value: 1 }))).toThrow('the field "length" of a typed array')
     expect(ticks).toBe(0)
   })
 })
@@ -386,6 +387,39 @@ describe('Perf', () => {
       process.off('unhandledRejection', listen)
     }
     expect(unhandled).toEqual([])
+  })
+
+  it.each([
+    ['begins a frame twice', 'begin lap begin lap end'],
+    ['ends a frame twice', 'begin lap end lap end'],
+    ['begins a frame it does not end', 'begin lap end begin lap'],
+    ['ends a frame it did not begin', 'lap end begin lap end'],
+  ])('perfRun refuses a drawing that %s, whose work would go untimed', (_what, calls) => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    const draw = (): void => {
+      for (const call of calls.split(' ')) {
+        if (call === 'begin') perf.begin()
+        else if (call === 'end') perf.end()
+        else c.pass(50)
+      }
+    }
+    expect(() => perfRun({ perf, draw, frames: 1, warmup: 1 })).toThrow('frame 1 was timed only in part')
+    expect(perf.unpaired).toBe(0)
+  })
+
+  it('goes on after a frame that threw before its end, and counts it as unpaired', () => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    perf.enabled = true
+    perf.begin()
+    expect(perf.unpaired).toBe(1)
+    c.pass(50)
+    frame(perf, c, 2, 3)
+    expect(perf.snapshot()).toMatchObject({ frames: 1, mean: 5 })
+    expect(perf.unpaired).toBe(1)
+    perf.reset()
+    expect(perf.unpaired).toBe(0)
   })
 
   it('perfRun refuses to answer when the drawing timed no frame', () => {

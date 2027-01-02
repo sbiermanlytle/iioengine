@@ -65,6 +65,7 @@ import { Perf, perfAblate, perfRun } from 'iioengine/testkit'
 const perf = new Perf({ spans: ['setup', 'tiles', 'overlay'] })
 // The renderer calls perf.begin(), perf.lap(0), perf.lap(1), perf.lap(2), perf.end() each frame.
 
+// What draw does outside begin and end is not timed.
 const run = () => perfRun({ perf, frames: 120, draw: () => renderer.draw(scene) }).mean
 console.table(perfAblate({ parts: ['shadows', 'roads'], skip: (part, off) => (renderer.skip[part] = off), run }))
 ```
