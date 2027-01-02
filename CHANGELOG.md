@@ -76,10 +76,12 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
   exported from `iioengine` moved or changed.
 - `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.
-- In Node, `require('iioengine')` now loads the same ES module as `import`, not the UMD build, so a
-  program that uses both has one copy of each class. Tools that do not know the `module-sync`
-  condition still get the UMD build. `require('iioengine/box2d')` works, where its types said it
-  did and Node refused it.
+- In Node, and in bundlers that read the `module` condition, such as Vite, `require('iioengine')`
+  now loads the same ES module as `import`, not the UMD build, so a program that uses both has one
+  copy of each class. Other tools still get the UMD build. The exports of an ES module are
+  read-only, so a test can no longer replace one on the object `require` returns
+  (`mock.method(require('iioengine'), 'start')` throws); mock the module instead.
+- `require('iioengine/box2d')` works, where its types said it did and Node refused it.
 - `Loop` reads `step` once, when it is created. Changing it on the options object afterwards, which
   was never documented, has no effect.
 - `Loop` counts a frame time earlier than the last one as no time passed. It used to draw with an

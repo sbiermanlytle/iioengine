@@ -12,6 +12,7 @@
     ".": {
       "types": "./dist/index.d.ts",
       "module-sync": "./dist/iio.js",
+      "module": "./dist/iio.js",
       "import": "./dist/iio.js",
       "require": "./dist/iio.umd.cjs"
     },
