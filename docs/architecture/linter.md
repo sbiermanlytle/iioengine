@@ -74,12 +74,13 @@ file may be outside, and a test may use helpers there. Package names are not in 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
 `require()` call on its own, a path outside `root` whose ending is not one of code
 (`../../vite.config`), JSX in a `.js` file, an import on the same line as a
-function or class written out and then divided (`function () {} / 2`), or what a `.md` file says.
+function, a class or a generic type written out and then divided (`function () {} / 2`,
+`n as Score<number> / 2`), or what a `.md` file says.
 
 It refuses although harmless: any `import()` whose path is not one plain string, every
 `import.meta.glob`, CSS Modules, an `@import` written inside a CSS string, and a method named `import`
 whose parameters have no types and whose `{` is on the next line, which reads as a call and a block. A regular expression that starts a line
-after a type or a `declare` with no semicolon is read as a division, so import text in it counts. The
+after a type or a `declare` with no semicolon, a labelled block or a `break` to a label is read as a division, so import text in it counts. The
 line of a finding does not count the Unicode line separators.
 
 ## What the purity rule reads

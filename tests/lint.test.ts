@@ -80,6 +80,18 @@ describe('reading imports', () => {
     expect(exact("const a = `use ${\n  // don't wait }\n  import('../ui/x')\n}`")).toEqual(['../ui/x'])
   })
 
+  it('reads on after a division it cannot tell from a regular expression', () => {
+    expect(importsOf('const a = b as Score<number> / 2\nimport("./a")')).toEqual([{ kind: 'exact', specifier: './a', line: 2 }])
+    expect(exact('const a = (b as Score<number>) / 2; import("./a")')).toEqual(['./a'])
+    expect(importsOf(String.raw`const a = b > /[/]import "..\/ui\/hud"/.test(text)`)).toEqual([])
+  })
+
+  it('reads on after a private member with the name of a keyword', () => {
+    for (const word of ['break', 'continue', 'return']) {
+      expect(exact(`class A { #${word} = 4; go() { const a = this.#${word} / 2; return import("./a") } }`)).toEqual(['./a'])
+    }
+  })
+
   it('reads a regular expression after a break or a continue', () => {
     for (const word of ['break', 'continue']) {
       expect(importsOf(`for (;;) { ${word}\n/import ".\\/a"/.test(text) }`)).toEqual([])

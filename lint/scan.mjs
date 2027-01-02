@@ -83,6 +83,18 @@ export function tokens(text, onComment, jsx = false) {
     i++
   }
 
+  /** Where the regular expression that opens at `i` ends, past its closing `/`; -1 if none closes it on its line. */
+  const regexEnd = () => {
+    let inClass = false
+    for (let k = i + 1; k < n && !/[\n\u2028\u2029]/.test(source[k]); k++) {
+      if (source[k] === '\\') k++
+      else if (source[k] === '[') inClass = true
+      else if (source[k] === ']') inClass = false
+      else if (source[k] === '/' && !inClass) return k + 1
+    }
+    return -1
+  }
+
   /** Where a `<` was found not to open an element, so it is not tried again. */
   const notElements = new Set()
 
@@ -223,26 +235,18 @@ export function tokens(text, onComment, jsx = false) {
         template()
       } else if (jsx && c === '<' && !afterValue() && element()) {
         continue
-      } else if (c === '/' && !afterValue() && out[out.length - 1]?.text !== '<') {
-        // `</` closes a tag.
+      } else if (c === '/' && !afterValue() && out[out.length - 1]?.text !== '<' && regexEnd() > 0) {
+        // `</` closes a tag, and a `/` that nothing closes divides.
         const start = i
-        let inClass = false
-        i++
-        while (i < n && source[i] !== '\n' && (inClass || source[i] !== '/')) {
-          if (source[i] === '\\') i++
-          else if (source[i] === '[') inClass = true
-          else if (source[i] === ']') inClass = false
-          i++
-        }
-        i++
+        i = regexEnd()
         while (i < n && /[a-z]/i.test(source[i])) i++
         push('regex', source.slice(start, i))
       } else if (/[A-Za-z_$]/.test(c) || c > '\x7f') {
         const start = i
         while (i < n && (/[\w$]/.test(source[i]) || (source[i] > '\x7f' && !/\s/.test(source[i])))) i++
         const text = source.slice(start, i)
-        // `o.in` is a member's name, not the keyword.
-        push('word', text, { value: !EXPRESSION_AFTER_WORD.has(text) || out[out.length - 1]?.text === '.' })
+        // `o.in` and `#in` are a member's name, not the keyword.
+        push('word', text, { value: !EXPRESSION_AFTER_WORD.has(text) || ['.', '#'].includes(out[out.length - 1]?.text) })
       } else if (/[0-9]/.test(c)) {
         const start = i
         while (i < n && /[\w.]/.test(source[i])) i++
