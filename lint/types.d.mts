@@ -1,4 +1,4 @@
-// Types shared by the checks' declaration files.
+// Types shared by the linter's declaration files.
 
 /** One import found in a file. */
 export interface FoundImport {

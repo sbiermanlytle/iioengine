@@ -8,7 +8,7 @@ This guide explains how to build a game with iio Engine. It is written for codin
 
 iio Engine is a complete 2D game engine. Its built-in game state model (referred to as "the iio game state model" in these docs) provides the game loop, objects, collision detection, input handling, asset loading, camera, five views, and rendering. The game defines its own levels, art, and gameplay rules.
 
-Games that outgrow the built-in model can use iio Engine as a foundation for a custom architecture. A game can manage its own state, simulation, and rendering while using the same shared kernel, checks, and testing tools. It does not need to reimplement timing, input handling, or asset loading. This modular foundation is part of iio's planned architecture.
+Games that outgrow the built-in model can use iio Engine as a foundation for a custom architecture. A game can manage its own state, simulation, and rendering while using the same shared kernel, linter, and test kit. It does not need to reimplement timing, input handling, or asset loading. This modular foundation is part of iio's planned architecture.
 
 iio is designed for coding agents as well as human developers. Agents can generate code quickly, but verifying its correctness is expensive. A utility that only saves a few lines of code adds another API to learn without providing much value.
 
@@ -59,7 +59,7 @@ iio Engine kernel           iioengine/kernel       environment-independent modul
                             iioengine/browser      browser-dependent modules       (to come)
 
  shared across all layers
-iio Engine checks           npx iioengine check    layer imports, purity, sizes
+iio Engine linter           npx iioengine lint     layer imports, purity, sizes
 iio Engine test kit         iioengine/testkit      headless runs, replay, timing    (to come)
 iio Engine formats          iioengine/formats      manifest and scene schemas      (to come)
 ```
@@ -76,7 +76,8 @@ Both the private layers and the built-in game state model are optional.
 | [A custom game state model](custom-game-state-model.md) | Layers, import rules, state, commands, fixed ticks, events, and saves | When building or modifying a game with a custom state model |
 | [Drawing](drawing.md) | Frames, render passes, caches, performance-critical code, and budgets | When implementing per-frame rendering in a game with a custom state model |
 | [The kernel](kernel.md) | Shared modules, their design rules, and which responsibilities belong in game code | When deciding whether to implement a feature in the game or use a shared module |
-| [Checks and specs](checks.md) | Automated checks, configuration, limitations, and documentation requirements for coding agents | When setting up a game or resolving a failed check |
+| [The linter](linter.md) | The rules `npx iioengine lint` holds, its configuration, and its limitations | When setting up a game or resolving a linter failure |
+| [Agent docs](agent-docs.md) | The documentation a game keeps for its coding agents | When setting up a game or writing a rule down |
 | [The test kit](test-kit.md) | Headless execution, state hashing, input replay, performance measurement, and rendering to images | When verifying that a change works |
 | [Formats and MCP](formats-and-mcp.md) | Asset manifests, scene descriptions, and Varia MCP, which provides agents without shell access with iio's guide, documentation, and formats | When reading or writing a manifest, or building without an installed package |
 | [Private layers](private-layers.md) | Extending iio without publishing the resulting code | When keeping shared or game-specific features private |
@@ -90,7 +91,7 @@ Available today:
 - The built-in game state model, `iioengine`, including its five views, collision detection, input handling, asset loading, and camera.
 - Optional Box2D physics, `iioengine/box2d`.
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
-- `npx iioengine check`, which holds a game's layers to their rules ([Checks and specs](checks.md)).
+- `npx iioengine lint`, which holds a game's layers to their rules ([The linter](linter.md)).
   iio's own source is held by it: the kernel is a layer that type-checks with no browser.
 
 To come:

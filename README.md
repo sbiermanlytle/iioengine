@@ -222,9 +222,9 @@ this line to your `AGENTS.md` (or `CLAUDE.md`) by hand:
 This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing game code.
 ```
 
-A game with layers of its own can hold them to their rules with `npx iioengine check`, which reads
+A game with layers of its own can hold them to their rules with `npx iioengine lint`, which reads
 the layer table and size limits from an `iio.config.json` in the game's root and exits 1 when a
-folder imports one it may not. [Checks and specs](https://docs.iioengine.com/architecture/checks)
+folder imports one it may not. [The linter](https://docs.iioengine.com/architecture/linter)
 describes the file and what each check holds.
 
 ## Developing
@@ -260,7 +260,7 @@ are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's
 | `npm test` | Runs every test in `tests/` once with Vitest. |
 | `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
 | `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
-| `npm run check` | Runs iio's own `npx iioengine check` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
+| `npm run lint` | Runs iio's own `npx iioengine lint` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
 | `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks both entries load, and that Box2D stays optional. |
 | `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
 

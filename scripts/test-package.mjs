@@ -150,7 +150,7 @@ void main()
   check(!agentsOut.includes('is not there yet'), 'npx iioengine agents finds the installed guide')
   check(existsSync(join(app, '.claude', 'skills', 'iioengine', 'SKILL.md')), 'npx iioengine agents writes the skill')
 
-  // `npx iioengine check` runs from the installed package, with nothing else installed for it.
+  // `npx iioengine lint` runs from the installed package, with nothing else installed for it.
   mkdirSync(join(app, 'src', 'sim'), { recursive: true })
   mkdirSync(join(app, 'src', 'render'), { recursive: true })
   writeFileSync(join(app, 'iio.config.json'), JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
@@ -158,23 +158,23 @@ void main()
   writeFileSync(join(app, 'src', 'render', 'draw.ts'), "import { state } from '../sim/state'\nexport const shown = state.tick\n")
   let checkOut = ''
   try {
-    checkOut = execFileSync(npx, ['--no-install', 'iioengine', 'check'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    checkOut = execFileSync(npx, ['--no-install', 'iioengine', 'lint'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   } catch (e) {
     checkOut = String(e.stdout)
   }
   // The project has no compiler of its own, so the pure layer cannot be type-checked: the check says so.
-  check(checkOut.includes('[pure/compiler]') && checkOut.includes('1 error(s)'), 'npx iioengine check reads the layout and asks for a compiler to check the pure layer')
+  check(checkOut.includes('[pure/compiler]') && checkOut.includes('1 error(s)'), 'npx iioengine lint reads the layout and asks for a compiler to check the pure layer')
   writeFileSync(join(app, 'iio.config.json'), JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } } }))
-  checkOut = execFileSync(npx, ['--no-install', 'iioengine', 'check'], { cwd: app, encoding: 'utf8' })
-  check(checkOut.includes('0 error(s)'), 'npx iioengine check passes a sound layout')
+  checkOut = execFileSync(npx, ['--no-install', 'iioengine', 'lint'], { cwd: app, encoding: 'utf8' })
+  check(checkOut.includes('0 error(s)'), 'npx iioengine lint passes a sound layout')
   writeFileSync(join(app, 'src', 'sim', 'bad.ts'), "import { shown } from '../render/draw'\nexport const copy = shown\n")
   let checkCode = 0
   try {
-    execFileSync(npx, ['--no-install', 'iioengine', 'check', '--json'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    execFileSync(npx, ['--no-install', 'iioengine', 'lint', '--json'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   } catch (e) {
     checkCode = e.status
   }
-  check(checkCode === 1, 'npx iioengine check exits 1 when a layer imports one it may not')
+  check(checkCode === 1, 'npx iioengine lint exits 1 when a layer imports one it may not')
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

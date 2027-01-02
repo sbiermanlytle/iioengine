@@ -15,12 +15,12 @@ iio (which game state model to use, the kernel, checks, the test kit, formats) i
 
 | Path | What is there |
 |---|---|
-| `src/` | The engine, in layers that `iio.config.json` lists and `npm run check` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), and `index.ts` (the public API) |
+| `src/` | The engine, in layers that `iio.config.json` lists and `npm run lint` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), and `index.ts` (the public API) |
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
 | `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), including the spec for agents building games in `docs/architecture/`; plus the rules for changing the engine in `docs/dev-guides/` and the dated records in `docs/dev-logs/` (the design as first written, plans), which the site leaves out and nothing links to |
-| `bin/`, `checks/` | The `iioengine` command a game runs (`agents`, `check`) and the checks behind `check`: plain Node `.mjs` with `.d.mts` types beside them, shipped in the package |
+| `bin/`, `lint/` | The `iioengine` command a game runs (`agents`, `lint`) and the linter behind `lint`: plain Node `.mjs` with `.d.mts` types beside them, shipped in the package |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
 | `archived-v1/` | iio 1, kept as it was. Never edit it |
 
@@ -33,7 +33,7 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 | `npm test` | Every test once (`npx vitest run tests/scene.test.ts -t "timers"` for one) |
 | `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
 | `npm run typecheck` | `tsc` over `src`, `tests`, `demos` and `docs/tutorials` |
-| `npm run check` | iio's own `iioengine check` on `src`: the layers, that `kernel/` needs no browser, clock or chance, file sizes, and `!` |
+| `npm run lint` | iio's own `iioengine lint` on `src`: the layers, that `kernel/` needs no browser, clock or chance, file sizes, and `!` |
 | `npm run build` | `dist/`: ES build of both entries, UMD build of the core, declarations |
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |
 | `npm run lint:package` | `publint` and Are the Types Wrong for both entries |
@@ -41,7 +41,7 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 | `npm run docs:dev` | The docs site at `http://localhost:5173/`, with the API reference generated first |
 | `npm run docs:build` | The docs site into `docs/.vitepress/dist/`; fails on a dead link or a TypeDoc warning |
 
-Before opening a PR, run `npm run typecheck`, `npm run check`, `npm run coverage` and `npm run build`; run
+Before opening a PR, run `npm run typecheck`, `npm run lint`, `npm run coverage` and `npm run build`; run
 `test:package` and `lint:package` too when you touch `package.json`, `src/index.ts`, `src/box2d/`
 or the build config, and `docs:build` when you touch `docs/` or the doc comments of exports.
 
@@ -57,7 +57,7 @@ The reasons and examples are in the files below.
 6. Positions, sizes and speeds are world units, never pixels, except on `fixed` entities.
 7. Nothing avoidable allocated per frame or per pair in draw and collision paths: reuse scratch vectors, cache derived shapes.
 8. Respect `yUp`: anything that turns world y into screen y, or draws points or rotations, works in y-up views too.
-9. No DOM or browser APIs in `Scene`, `Entity`, behaviours or collisions; they run in Node. Nothing in `src/kernel/` names the browser, the clock or unseeded chance, and each layer imports only the layers below it; `npm run check` holds both.
+9. No DOM or browser APIs in `Scene`, `Entity`, behaviours or collisions; they run in Node. Nothing in `src/kernel/` names the browser, the clock or unseeded chance, and each layer imports only the layers below it; `npm run lint` holds both.
 10. Move entities during the update (behaviours, `onUpdate`, timers, `onAfterUpdate`, collision handlers), after `savePrev`, so drawing interpolates.
 11. Validate every scale (unit, tile size, zoom, lengths divided by) with `checkScale`; reject bad numbers with a `RangeError` saying `iio: …`.
 12. A feature works in every projection, including y-up `sideScroller` and perspective `road`, and has a test there.
