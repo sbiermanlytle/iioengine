@@ -332,6 +332,20 @@ describe('hashState', () => {
     expect(hashState(whole.subarray(1, 3))).toBe(hashState(new Uint8Array([1, 2])))
   })
 
+  it('refuses a field that hides what a typed array says of itself', () => {
+    const hides: [string, unknown][] = [['length', 1], ['byteLength', 1], ['byteOffset', 1], ['buffer', new ArrayBuffer(3)], ['constructor', 5]]
+    for (const [name, value] of hides) {
+      for (const enumerable of [true, false]) {
+        const grid = Object.defineProperty(new Uint8Array([1, 2, 3]), name, { value, enumerable })
+        expect(() => hashState({ grid })).toThrow(`the field "${name}" of a typed array at grid`)
+      }
+    }
+    const view = Object.defineProperty(new DataView(new ArrayBuffer(3)), 'byteLength', { value: 1 })
+    expect(() => hashState({ view })).toThrow('the field "byteLength" of a typed array at view')
+    // Any other is not looked for.
+    expect(hashState(Object.assign(new Uint8Array([1, 2]), { owner: 5 }))).toBe(hashState(new Uint8Array([1, 2])))
+  })
+
   it('counts a property set to undefined as missing', () => {
     expect(hashState({ a: 1, b: undefined })).toBe(hashState({ a: 1 }))
   })
