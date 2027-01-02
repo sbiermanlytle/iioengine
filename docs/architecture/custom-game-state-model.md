@@ -198,4 +198,4 @@ replace the islands with your game and keep the layout.
 `iioengine/kernel` supplies the clock, the seeded generator, noise, hex grid maths, the state
 hash, projections, camera and collision tests today, and `npx iioengine lint` holds the layers.
 To come: modules for a command
-queue, saves and input actions ([The kernel](kernel.md)); until then a game writes those itself.
+queue and saves ([The kernel](kernel.md)); until then a game writes those itself.
