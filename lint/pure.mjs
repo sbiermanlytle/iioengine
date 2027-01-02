@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path'
 import { mayHoldJsx, readsImports } from './layers.mjs'
-import { EXPRESSION_AFTER_WORD, importsOf, tokens } from './scan.mjs'
+import { importsOf, isMethod, openedBy, startsMember, tokens } from './scan.mjs'
 
 /** What each rule is for and the plain way to satisfy it, by rule id. */
 export const RULES = {
@@ -91,18 +91,16 @@ const DESCRIPTOR_MEMBER = /^getOwnPropertyDescriptors?$/
 
 const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
 
-/** Words that may stand before the name of a field, as in `readonly Date: number`. */
-const FIELD_MODIFIER = new Set(['readonly', 'static', 'public', 'protected', 'private', 'override', 'abstract', 'declare', 'accessor'])
-
 /**
- * Whether the name at `i`, with a `:` after it, is that of a property or a field: `{ Date: 1 }` or
- * `readonly Date: number`. In `x ? Date : y` and `x ? new Date : y` it is a value.
+ * Whether the word at `i` is the name of a property, a field or a method: `{ Date: 1 }`, `readonly
+ * Date?: number` or `Date() {}`. In `x ? Date : y` and `x ? new Date : y` it is a value.
  */
 function isKey(list, i) {
-  const prev = list[i - 1]
-  if (!is(list[i + 1], 'punct', ':')) return false
-  if (prev?.kind === 'word') return FIELD_MODIFIER.has(prev.text) || (prev.line < list[i].line && !EXPRESSION_AFTER_WORD.has(prev.text))
-  return is(prev, 'punct', '{') || is(prev, 'punct', ',') || is(prev, 'punct', ';')
+  // `#Date` is a name of the class's own.
+  if (is(list[i - 1], 'punct', '#')) return true
+  if (is(list[i + 1], 'punct', '(')) return isMethod(list, i)
+  const optional = is(list[i + 1], 'punct', '?') ? 1 : 0
+  return is(list[i + 1 + optional], 'punct', ':') && !is(list[i - 1], 'punct', '*') && startsMember(list, i)
 }
 
 /**
@@ -131,8 +129,10 @@ export function nameFindings(path, source) {
     } else if (DESCRIPTOR_MEMBER.test(token.text)) {
       out.push(finding('pure/reach', path, `\`${token.text}\` hands over any member`, token.line))
     } else if (token.text === 'constructor') {
-      // A class declares `constructor(`; read as a member or taken apart it reaches `Date` and `Function`.
-      if (member || is(next, 'punct', ':')) out.push(finding('pure/reach', path, '`constructor` reaches `Date` and `Function` without naming them', token.line))
+      // A class declares `constructor(`; read as a member or taken apart, as in `{ constructor }` or
+      // `{ constructor: a }`, it reaches `Date` and `Function`.
+      const apart = is(next, 'punct', ':') || ([',', '}', '='].includes(next?.text) && (is(prev, 'punct', '{') || is(prev, 'punct', ',')) && is(list[openedBy(list, i)], 'punct', '{'))
+      if (member || apart) out.push(finding('pure/reach', path, '`constructor` reaches `Date` and `Function` without naming them', token.line))
     } else if (member || key) {
       continue
     } else if (token.text === 'Math') {

@@ -296,8 +296,23 @@ function literal(token) {
 
 const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
 
-/** Words that may come before a method's name. */
-const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 'override', 'abstract'])
+/** Words that may come before the name of a method or a field. */
+const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 'override', 'abstract', 'readonly', 'declare', 'accessor'])
+
+/**
+ * Whether the word at `i` stands where the name of a member of a class, a type or an object does. A
+ * member may start on the line after a field with no semicolon, which ends in a value or in a type
+ * such as `T<U>`.
+ */
+export function startsMember(list, i) {
+  const prev = list[i - 1]
+  // `*a() {}` is a method, and `b * a` is not.
+  if (is(prev, 'punct', '*')) return startsMember(list, i - 1)
+  if (prev?.kind === 'punct' && '{},;#'.includes(prev.text)) return true
+  if (prev?.kind === 'word' && MODIFIERS.has(prev.text)) return true
+  const fieldEnds = prev !== undefined && (prev.value || (is(prev, 'punct', '>') && !is(list[i - 2], 'punct', '=')))
+  return fieldEnds && (prev.endLine ?? prev.line) < list[i].line
+}
 
 /** Whether the parameter that starts at `k` has a type: `a: T`, `a?: T`, `...a: T[]` or `{ a }: T`. */
 function hasType(list, k) {
@@ -328,20 +343,16 @@ function anyHasType(list, k) {
 }
 
 /**
- * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
+ * Whether the word at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
  * `import(path: string): void`: it stands where a member starts, and its list of parameters is
  * followed by a body or a type. A module's name in a string is never a parameter. A `{` on the next
- * line may be a block after a call, so there a parameter must have a type. A member may also
- * start on the line after a field with no semicolon, which ends in a value or in a type such as `T<U>`.
+ * line may be a block after a call, so there a parameter must have a type.
  */
-function isMethod(list, i) {
+export function isMethod(list, i) {
   const prev = list[i - 1]
-  // A setter, which in a type has no body and no type after its parameter.
-  if (is(prev, 'word', 'set') && prev.line === list[i].line) return true
-  const opens = prev?.kind === 'punct' ? '{},;*#'.includes(prev.text) : prev?.kind === 'word' && MODIFIERS.has(prev.text)
-  const fieldEnds = prev !== undefined && (prev.value || (is(prev, 'punct', '>') && !is(list[i - 2], 'punct', '=')))
-  const starts = opens || (fieldEnds && (prev.endLine ?? prev.line) < list[i].line)
-  if (!starts || literal(list[i + 2]) !== null) return false
+  // A getter or a setter, which in a type may have no body and no type after its parameter.
+  if ((is(prev, 'word', 'set') || is(prev, 'word', 'get')) && prev.line === list[i].line) return true
+  if (!startsMember(list, i) || literal(list[i + 2]) !== null) return false
   let depth = 0
   for (let k = i + 1; k < list.length; k++) {
     if (is(list[k], 'punct', '(')) depth++
@@ -381,7 +392,7 @@ function callEntry(list, k, name, line) {
 }
 
 /** The index of the bracket that is open at `i`; -1 when none is. */
-function openedBy(list, i) {
+export function openedBy(list, i) {
   let depth = 0
   for (let k = i - 1; k >= 0; k--) {
     const { kind, text } = list[k]
