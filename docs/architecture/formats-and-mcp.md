@@ -11,8 +11,8 @@ package.
 
 | Part | Job |
 |---|---|
-| **iio** | The base games are built on. It owns the formats: the asset manifest and the scene description. It is files and commands in the game's repository, and runs no server |
-| **Varia MCP** | A remote MCP server, run by iio's maker. It gives an agent iio's guide, docs, templates and formats as tools |
+| **iio Engine** | The base games are built on. It owns the formats: the asset manifest and the scene description. It is files and commands in the game's repository, and runs no server |
+| **Varia MCP** | A remote MCP server, run by iio Engine's maker. It gives an agent iio's guide, docs, templates and formats as tools |
 
 ## The formats
 
@@ -23,15 +23,15 @@ From `iioengine/formats` (to come), each published as JSON Schema with a parser.
   settings.
 - **Scene description.** A scene's view, its grid and the things placed in it, as plain data. A
   template loads it; a game with a custom game state model reads it into its own state.
-- **A version in every file.** iio ships the migration from each old version, with a fixture per
+- **A version in every file.** iio Engine ships the migration from each old version, with a fixture per
   version in its tests.
 - **Parsed, never cast.** A parser returns a typed value or a list of errors.
 
 ## Varia MCP
 
-A remote MCP server. Its tools are about building on iio:
+A remote MCP server. Its tools are about building on iio Engine:
 
-- **The guide and the docs** for a version of iio: the agents' guide, these architecture pages,
+- **The guide and the docs** for a version of iio Engine: the agents' guide, these architecture pages,
   the guide pages and the API reference, to read whole or to search.
 - **The templates**, each with the schema of its settings.
 - **The formats**: the schemas, and a check of a manifest or a scene description against them
@@ -45,10 +45,10 @@ the list when you connect; do not call a tool it does not list.
 What to rely on:
 
 - **With a shell, prefer the package.** In a repository with `node_modules`, read the guide and
-  the types from the installed package, and run there whichever of iio's commands that version
+  the types from the installed package, and run there whichever of iio Engine's commands that version
   has ([The linter](linter.md#status) says which exist): they match the installed version
   exactly. Varia MCP is for an agent that has no shell, or no project yet.
-- **A tool says which version of iio it answers for.** Ask for the version the game has
+- **A tool says which version of iio Engine it answers for.** Ask for the version the game has
   installed.
 - **It reads and writes nothing in the game's repository.** What it returns is text and files for
   you to place.
@@ -58,7 +58,7 @@ What to rely on:
 - The engine itself runs no server and needs none. The checks and the test kit are commands in the
   game's repository, where an agent already has a shell.
 - It holds no user data and makes no art. Art made elsewhere reaches a game as files and a
-  manifest valid against iio's schema, whoever made them.
+  manifest valid against iio Engine's schema, whoever made them.
 
 ## Status
 

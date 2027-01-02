@@ -11,7 +11,7 @@ source under the MIT license.
 npm install iioengine
 ```
 
-iio ships as an ES module with TypeScript types, and has no runtime dependencies. There is also a
+iio Engine ships as an ES module with TypeScript types, and has no runtime dependencies. There is also a
 UMD build, `dist/iio.umd.cjs`, for `require`.
 
 ## A first game
@@ -41,7 +41,7 @@ game.collide('car', 'wall', undefined, { response: 'block' })
 game.camera.follow(car)
 ```
 
-`iio.start` takes a CSS selector, a container (iio adds a canvas that fills it) or a `<canvas>`. The
+`iio.start` takes a CSS selector, a container (iio Engine adds a canvas that fills it) or a `<canvas>`. The
 camera starts at world `[0, 0]`, the middle of the screen.
 
 Swap `iio.isometric(...)` for `iio.topDown({ unit: 32 })` and the same game is drawn from above.
@@ -81,7 +81,7 @@ that must never change. For physics (`iioengine/box2d`), use a bundler.
 ## Mounting in React or another framework
 
 One `Game` per mount, destroyed on unmount. `destroy()` stops the loop and removes the listeners
-and the canvas iio added, so games can be mounted and unmounted freely.
+and the canvas iio Engine added, so games can be mounted and unmounted freely.
 
 ```ts
 import * as iio from 'iioengine'
