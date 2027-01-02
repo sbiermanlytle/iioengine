@@ -94,13 +94,22 @@ export class Camera {
     return this
   }
 
-  /** @internal Called before each update. */
+  /**
+   * Remembers where the camera is, as the position `view(alpha)` draws from. `Game` calls this
+   * before each step. A game with a loop of its own calls it at the start of each tick, before
+   * it moves the camera, and `update()` at the end of the same tick; without it `view(alpha)`
+   * draws part-way from wherever the camera last was when this was called.
+   */
   savePrev(): void {
     this.prev.copy(this.pos)
     this.prevZoom = this.zoom
   }
 
-  /** @internal Called after each update. */
+  /**
+   * Moves the camera towards the target it follows, if any, and keeps it inside its bounds.
+   * `Game` calls this after each step; a game with a loop of its own calls it at the end of each
+   * tick, after its rules have moved the target.
+   */
   update(): void {
     const t = this.target
     if (t) {

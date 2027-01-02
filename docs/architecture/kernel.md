@@ -73,8 +73,8 @@ UMD build, for `<script>` tags and older tools, has its own copies: do not mix i
 | Module | `iioengine/kernel` |
 |---|---|
 | Clock | `Clock` |
-| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
-| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`, `SpatialHash` |
+| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`; `Camera`, which its owner steps: `savePrev()` at the start of each tick and `update()` at the end, so `view(alpha)` draws between the two and `follow()` tracks its target (anything with `removed` and `worldPos(out)`) |
+| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`; `SpatialHash`, which builds a string key per cell and returns a new `Set` per query, so it is for setup and occasional queries, not for code that runs per thing per frame |
 | Random numbers and noise | `seededRandom`, `nextRandom`, `makeRng`, `randomInt`; `makeNoise`, `fbm` |
 | Grids | hex: `hexCenterX`, `hexCenterY`, `hexHalfHeight`, `hexCorners`, `hexNeighbor`, `HEX_DIRECTIONS`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset` (flat-top, odd columns half a tile lower) |
 | State hashes | `hashState` |
@@ -82,13 +82,10 @@ UMD build, for `<script>` tags and older tools, has its own copies: do not mix i
 
 | Module | `iioengine/browser` |
 |---|---|
-| Input | `Input` |
-| Assets | `Assets`, `Sound` |
+| Input | `Input`. Its owner steps it: `update()` at the start of each tick, `endStep()` at the end, `destroy()` when done. `Game` does this for the iio game state model; a game with a loop of its own does it itself |
+| Assets | `Assets`, `Sound`. A game with no `Game` calls `assets.unlockAudio()` itself on the player's first key or pointer press (`input.onFirstGesture`) |
 | Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
 | Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |
-
-`Input` and `Camera` are stepped through methods still marked internal (`Game` calls them), so a
-game that uses either on its own relies on something that may change.
 
 To come: square and isometric grid helpers, lines on a hex grid, a command queue and event list,
 and versioned saves in the kernel; caches and platform in the browser entry. `Input` has named

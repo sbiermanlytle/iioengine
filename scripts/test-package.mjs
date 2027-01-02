@@ -329,7 +329,7 @@ console.log(dependency.Color === Color && dependency.Color.parse(new Color(1, 2,
     initCheck = String(e.stdout) + String(e.stderr)
     console.error(initCheck)
   }
-  check(initPassed && initCheck.includes('10 file(s), 0 error(s), 0 warning(s)'), 'the game init lays out installs and passes its own npm run check')
+  check(initPassed && initCheck.includes('11 file(s), 0 error(s), 0 warning(s)'), 'the game init lays out installs and passes its own npm run check')
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

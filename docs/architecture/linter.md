@@ -187,6 +187,6 @@ failed check still commits.
 **The linter.** True today: `npx iioengine lint` with the layers, kinds, purity, sizes and assertions rules,
 `--json`, and `iio.config.json`.
 
-To come: the determinism check run by `npx iioengine lint` itself, and the rule that the docs' layer table matches the config. A game that wants those now writes them as scripts in its own repository.
+To come: the determinism check run by `npx iioengine lint` itself; the rule that the docs' layer table matches the config; and a rule that refuses, in pure layers, the `Math` functions and the `**` operator that JavaScript engines do not all compute alike ([the determinism contract](custom-game-state-model.md#determinism) lists the ones that are exact). A game that wants those now writes them as scripts in its own repository.
 
 **The agent docs.** True today: `npx iioengine init`, which lays these files out for a new game, and `npx iioengine agents`, which points a game's agents at the guide for the iio game state model.

@@ -66,8 +66,11 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   below, with an `AGENTS.md` index, topic files in `docs/architecture/`, `iio.config.json` and one
   `npm run check`. It only creates files, and writes nothing if one is in the way. `--dry-run`
   prints what it would create.
+- `Input` and `Camera` work with no `Game`: `Input.update()` and `endStep()`, and
+  `Camera.savePrev()` and `update()`, are documented public methods, for a game with a loop of
+  its own to call at the start and end of each tick.
 - **A reference game with a custom game state model**, in `templates/game/` of the repository: islands on
-  a hex grid, with its own state, commands, tick and draw loop on `iioengine/kernel`, layers that
+  a hex grid, with its own state, commands, tick, saves and draw loop on `iioengine/kernel`, layers that
   `npx iioengine lint` holds, and tests that run it headless with `iioengine/testkit`.
 - `npx iioengine lint` finds the game's TypeScript in a folder above the game too, so a game
   inside a larger repository is checked with that repository's compiler.
@@ -110,6 +113,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Fixed
 
+- `Input.destroy()` gives its element back the `touch-action` it had. Used without `Game`, it left
+  `touch-action: none` behind, so touches on that element could no longer scroll or zoom the page.
 - `box2d()` no longer creates a physics world for a game destroyed while Box2D was loading; that
   world was never freed. It now rejects with `GAME_DESTROYED_MESSAGE` instead.
 - The Color Grid, Drawing, Motion, Shapes and Snow demos describe their canvas with the page's

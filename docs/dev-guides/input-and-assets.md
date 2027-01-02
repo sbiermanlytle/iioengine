@@ -10,7 +10,8 @@ instead of picking one.
 
 Input listeners go on the game's canvas (focusable, `tabindex` 0 unless the page set one), so
 typing elsewhere on the page and other games on it are left alone. Only blur is heard on `window`,
-to release held keys. Everything is added through `Input.listen` so `destroy()` removes it. A
+to release held keys. Everything is added through `Input.listen` so `destroy()` removes it, and
+`destroy()` gives the element back the `touch-action` it had. A
 window-level `keydown` with `preventDefault` blocked typing in the host page (#46 review).
 
 ```ts
@@ -25,6 +26,10 @@ this.listen(element, 'keydown', (e) => { if (this.isBound(key)) e.preventDefault
 Changes are queued as they happen and replayed at the start of the next update, so press handlers
 run once per press, in the order presses happened (#58). `isDown` reads the state as of that
 update. Don't run game logic straight from DOM events.
+
+`Input` (and `Camera`, with `savePrev()` and `update()`) is also used with no `Game`, by a game with a loop of its own (`iioengine/browser`), so
+`update()` and `endStep()` are public API: whoever owns the `Input` calls them around each tick.
+Anything a step needs goes in one of those two, never in a third method only `Game` knows to call.
 
 ## Keys, buttons and pointers
 

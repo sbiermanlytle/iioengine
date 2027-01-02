@@ -7,9 +7,12 @@ export type Command = { kind: 'raise'; tile: number } | { kind: 'lower'; tile: n
 
 export type CommandResult = { ok: true } | { ok: false; reason: string }
 
-/** Queues a command. It takes effect at the start of the next tick, and events say what came of it. */
+/**
+ * Queues a command. It takes effect at the start of the next tick, and events say what came of it.
+ * The state keeps its own copy, in which a tile of `-0` is `0`, since a save cannot hold `-0`.
+ */
 export function issue(state: GameState, command: Command): void {
-  state.pending.push(command)
+  state.pending.push({ kind: command.kind, tile: command.tile + 0 })
 }
 
 /** Applies one command now, adding what happened to `events`, or says why not. Called by `step` only. */

@@ -30,6 +30,17 @@ What only one player's screen needs (the camera, the tile under the pointer) is 
 They are not part of the state, so they are never saved or hashed. Nothing in `sim/` draws, plays a
 sound or touches the page; the page reads events for that.
 
+## Saves
+
+`save(state)` writes the whole state as text with a format version; `load(text)` reads it back
+(`sim/save.ts`).
+
+- `load` checks every field and returns `{ ok: true, state }` or `{ ok: false, errors }`. It never
+  throws for bad text and never casts what it read.
+- A change to the shape of `GameState` raises `SAVE_VERSION`, and `load` migrates the version before
+  it. Keep a save of each old version in `tests/save.test.ts`, as text, and test that it still loads.
+- JSON turns `-0` into `0`, so no rule stores a `-0`.
+
 ## Determinism
 
 - **All chance comes from `state.random`** (`nextRandom`, `randomInt` from `iioengine/kernel`), or
@@ -50,5 +61,5 @@ sound or touches the page; the page reads events for that.
 
 ## Status
 
-True today: all of the above. Not here yet: saves, and more than one player (commands carry no
-owner).
+True today: all of the above. Not here yet: anywhere the page keeps a save, and more than one
+player (commands carry no owner).

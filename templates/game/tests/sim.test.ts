@@ -1,8 +1,9 @@
 // The rules, run with no browser. `npm run check` runs these after the linter.
 import { checkDeterminism, hashState, replay, runHeadless, type Recording } from 'iioengine/testkit'
-import { hexNeighbor } from 'iioengine/kernel'
+import { Clock, hexNeighbor } from 'iioengine/kernel'
 import { describe, expect, it } from 'vitest'
 import { issue, type Command } from '../src/sim/commands'
+import { load, save } from '../src/sim/save'
 import { createGame, MAX_LEVEL } from '../src/sim/state'
 import { step, TIDE_TICKS } from '../src/sim/step'
 
@@ -32,6 +33,57 @@ describe('the simulation', () => {
     // pull request, and record it again by running this test and copying the new hash.
     const recording: Recording<Command> = { start: 1, ticks: 600, script: SCRIPT, hash: '8418f6e3aab32ee2' }
     expect(replay(recording, { create: (seed) => createGame(seed), step, issue })).toEqual({ ok: true, hash: recording.hash, expected: recording.hash })
+  })
+
+  it('reaches the same state at every tick whatever the frame rate', () => {
+    /** Hashes after each tick of 2 seconds of play, with frames `frameMs` apart. */
+    function play(frameMs: (frame: number) => number): string[] {
+      const state = createGame(1)
+      const clock = new Clock({ step: 1 / 30, maxSteps: 1000, maxFrame: 10 })
+      const hashes: string[] = []
+      let now = 0
+      clock.frame(now)
+      for (let frame = 0; hashes.length < 60; frame++) {
+        clock.frame((now += frameMs(frame)))
+        while (clock.owed() && hashes.length < 60) {
+          for (const entry of SCRIPT) if (entry.tick === state.tick) issue(state, entry.command)
+          step(state)
+          hashes.push(hashState(state))
+          clock.take()
+        }
+      }
+      return hashes
+    }
+    const at60 = play(() => 1000 / 60)
+    expect(play(() => 1000 / 30)).toEqual(at60)
+    expect(play(() => 1000 / 144)).toEqual(at60)
+    // A frame that stalls for half a second, then catches up.
+    expect(play((frame) => (frame === 20 ? 500 : 1000 / 60))).toEqual(at60)
+  })
+
+  it('plays on from a save exactly as if it had never been saved', () => {
+    const run = (state: ReturnType<typeof createGame>, from: number, to: number): string[] => {
+      const hashes: string[] = []
+      for (let tick = from; tick < to; tick++) {
+        for (const entry of SCRIPT) if (entry.tick === tick) issue(state, entry.command)
+        step(state)
+        hashes.push(hashState(state))
+      }
+      return hashes
+    }
+    const whole = run(createGame(1), 0, 600)
+
+    const first = createGame(1)
+    run(first, 0, 17)
+    // A command is waiting when the save is made, and the generator is part-way through.
+    issue(first, { kind: 'raise', tile: 100 })
+    const uninterrupted = run(structuredClone(first), 17, 600)
+    const loaded = load(save(first))
+    if (!loaded.ok) throw new Error(loaded.errors.join('; '))
+    expect(hashState(loaded.state)).toBe(hashState(first))
+    expect(run(loaded.state, 17, 600)).toEqual(uninterrupted)
+    expect(whole).toHaveLength(600)
+    expect(new Set(whole).size).toBeGreaterThan(1)
   })
 
   it('applies a command at the next tick and reports it', () => {
