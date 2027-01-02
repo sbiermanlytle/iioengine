@@ -74,7 +74,11 @@ a release.
 ## Packaging
 
 The ES build has five entries (`iioengine`, `iioengine/box2d`, `iioengine/kernel`,
-`iioengine/browser`, `iioengine/testkit`) sharing chunks, so a class is the same object whichever entry it came from; the UMD build is the core only; declarations come
+`iioengine/browser`, `iioengine/testkit`) sharing chunks, so a class is the same object whichever entry it came from. In
+`package.json`, `module-sync` gives Node's `require` that same ES build for `iioengine`, and the other
+entries use `default`, not `import`, so `require` loads them too; no entry may use top-level `await`,
+which `require` refuses. The UMD build is the core only, with its own copies of the classes, for
+`<script>` tags and tools that do not know `module-sync`. Declarations come
 from `tsconfig.build.json` (NodeNext, one tree for ES module and CommonJS users, #68). Changes to
 `exports`, `files`, the build config or an entry point run `npm run test:package` and
 `npm run lint:package` (publint, Are the Types Wrong).
