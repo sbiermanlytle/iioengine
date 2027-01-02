@@ -11,7 +11,9 @@ usable one at a time. The iio game state model is built on it, and a game with
 | Entry | Runs | Holds |
 |---|---|---|
 | `iioengine/kernel` | anywhere: Node, a worker, a page | the clock, seeded random numbers, grids, projections, camera maths, collision tests, commands and events, state hashes, saves |
-| `iioengine/browser` | in a page | input, assets and audio, the `Renderer` and its backends, caches, perf spans, platform services |
+| `iioengine/browser` | in a page | input, assets and audio, the `Renderer` and its backends, caches, platform services |
+
+What each has so far, and what is to come, is under [Status](#status).
 
 They are separate so that a game's pure layers can import `iioengine/kernel` and still type-check
 with no browser types.
@@ -73,7 +75,7 @@ game that uses the iio game state model never needs them.
 | Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
 | Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`, `SpatialHash` |
 | Random numbers and noise | `seededRandom`, `nextRandom`, `makeRng`, `randomInt`; `makeNoise`, `fbm` |
-| Grids | hex: `hexCenterX`, `hexCenterY`, `hexCorners`, `hexNeighbor`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset` (flat-top, odd columns half a tile lower) |
+| Grids | hex: `hexCenterX`, `hexCenterY`, `hexHalfHeight`, `hexCorners`, `hexNeighbor`, `HEX_DIRECTIONS`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset` (flat-top, odd columns half a tile lower) |
 | State hashes | `hashState` |
 | Maths | `Vec2`, `Vec3`, `lerp`, `clamp`, `smoothstep`, `Color`, the easing functions |
 
@@ -84,9 +86,12 @@ game that uses the iio game state model never needs them.
 | Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
 | Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |
 
+`Input` and `Camera` are stepped through methods still marked internal (`Game` calls them), so a
+game that uses either on its own relies on something that may change.
+
 To come: square and isometric grid helpers, lines on a hex grid, a command queue and event list,
-and versioned saves in the kernel; actions and bindings, caches and platform in the browser
-entry. Perf spans are in [the test kit](test-kit.md).
+and versioned saves in the kernel; caches and platform in the browser entry. `Input` has named
+actions bound to keys and buttons (`input.map`). Perf spans are in [the test kit](test-kit.md).
 
 One exception to the kernel's rules stands: `Color.random()` uses unseeded chance. A pure layer
 that must give the same result every run does not call it; it keeps a `RandomState` in its state

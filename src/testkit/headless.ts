@@ -70,10 +70,16 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
 }
 
 /** A run that was recorded, to be played again later: how it started, what was issued, and how it ended. */
-export interface Recording<C> {
-  /** The seed the game was started from. */
-  readonly seed: number
+export interface Recording<C, I = number> {
+  /**
+   * Everything the game's state at tick 0 is made from: the seed alone if that is all there is,
+   * else the seed with the map, difficulty, settings and their versions, or the whole first state.
+   * `create` must not change it.
+   */
+  readonly start: I
+  /** How many ticks the session ran, which may be past its last command. */
   readonly ticks: number
+  /** Every command issued, the refused ones too. */
   readonly script: readonly ScriptedCommand<C>[]
   /** The hash the run ended with when it was recorded. */
   readonly hash: string
@@ -94,17 +100,17 @@ export interface ReplayResult {
  * difference means the rules changed since it was recorded: say in the pull request whether that
  * was meant, and record it again if so.
  */
-export function replay<S, C>(
-  recording: Recording<C>,
-  game: Pick<HeadlessOptions<S, C>, 'step' | 'issue' | 'select'> & { readonly create: (seed: number) => S },
+export function replay<S, C, I = number>(
+  recording: Recording<C, I>,
+  game: Pick<HeadlessOptions<S, C>, 'step' | 'issue' | 'select'> & { readonly create: (start: I) => S },
 ): ReplayResult {
-  const { hash } = runHeadless({ ...game, state: game.create(recording.seed), ticks: recording.ticks, script: recording.script })
+  const { hash } = runHeadless({ ...game, state: game.create(recording.start), ticks: recording.ticks, script: recording.script })
   return { ok: hash === recording.hash, hash, expected: recording.hash }
 }
 
 /** The result of `checkDeterminism()`. */
 export interface DeterminismResult {
-  /** Whether every run ended with the same hash. */
+  /** Whether every run ended with the same hash and, with `hashEvery`, had the same hash at every checkpoint. */
   readonly ok: boolean
   /** The hash of each run, in order. */
   readonly hashes: readonly string[]
@@ -113,8 +119,9 @@ export interface DeterminismResult {
 }
 
 /**
- * Runs the same game from scratch several times and compares where each ends. `create` must build
- * a new state every time, from a fixed seed. A game that reads the clock, unseeded chance or the
+ * Runs the same game from scratch several times and compares where each ends and, with
+ * `hashEvery`, each checkpoint on the way: pass 1 to compare every tick, since runs can part and
+ * come together again. `create` must build a new state every time, from a fixed seed. A game that reads the clock, unseeded chance or the
  * order of an unordered collection in its rules fails this.
  */
 export function checkDeterminism<S, C = never>(
@@ -135,5 +142,5 @@ export function checkDeterminism<S, C = never>(
       }
     }
   }
-  return { ok: hashes.every((hash) => hash === hashes[0]), hashes, divergedAt }
+  return { ok: divergedAt === null && hashes.every((hash) => hash === hashes[0]), hashes, divergedAt }
 }

@@ -230,7 +230,7 @@ describe('the command', () => {
   }
 
   beforeEach(() => {
-    project = mkdtempSync(join(tmpdir(), 'iioengine-check-'))
+    project = mkdtempSync(join(tmpdir(), 'iioengine-lint-'))
     write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } } }))
     write('src/main.ts', `import { draw } from './render/draw'\ndraw()\n`)
     write('src/sim/state.ts', 'export const state = { tick: 0 }\n')
@@ -278,6 +278,11 @@ describe('the command', () => {
     write('src/sim/b.ts', 'export const b = maybe!\n')
     write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, allow: { 'assertions/non-null': ['src/sim/a.ts'] } }))
     expect(lint(project).findings.map((found) => found.file)).toEqual(['src/sim/b.ts'])
+  })
+
+  it('says where the config is described, at an address a game can reach', () => {
+    rmSync(join(project, 'iio.config.json'))
+    expect(run(['lint']).out).toContain('https://docs.iioengine.com/architecture/linter')
   })
 
   it('reports a missing or broken config, and a root that is not there', () => {
