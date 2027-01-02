@@ -1,5 +1,5 @@
 /**
- * The parts of iio that need a page: sprites and the renderer that draws them, input, assets and
+ * The parts of iio Engine that need a page: sprites and the renderer that draws them, input, assets and
  * the frame loop. They can be used without `Game`.
  *
  *   import { CanvasRenderer, Input, Assets, Loop } from 'iioengine/browser'

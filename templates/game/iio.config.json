@@ -3,6 +3,6 @@
   "layers": {
     "sim": { "pure": true },
     "render": { "imports": ["sim"] },
-    "game": { "imports": ["sim", "render"] }
+    "game": { "imports": ["sim"] }
   }
 }

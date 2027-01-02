@@ -191,7 +191,7 @@ This page is a recipe a game follows; none of it needs anything from iio Engine 
 A small game built this way is in iio's repository, in
 [`templates/game/`](https://github.com/sbiermanlytle/iioengine/tree/main/templates/game): three
 layers (`sim`, `render`, `game`), commands and events, a seeded tide, its own draw loop, and tests
-that run it headless and replay a recording. `npx iioengine init my-game` lays a copy of it out as
+that run it headless and replay a recording. It has no saves yet. `npx iioengine init my-game` lays a copy of it out as
 a new game, with its `AGENTS.md`, its topic files in `docs/architecture/` and one `npm run check`;
 replace the islands with your game and keep the layout.
 

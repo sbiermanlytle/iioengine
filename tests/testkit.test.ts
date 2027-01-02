@@ -86,10 +86,23 @@ describe('replay', () => {
     { tick: 7, command: { kind: 'double' } as Command },
   ]
   const recorded = runHeadless({ state: create(9), step, ticks: 20, issue, script })
-  const recording: Recording<Command> = { seed: 9, ticks: 20, script, hash: recorded.hash }
+  const recording: Recording<Command> = { start: 9, ticks: 20, script, hash: recorded.hash }
 
   it('ends where the recording did while the rules are the same', () => {
     expect(replay(recording, { create, step, issue })).toEqual({ ok: true, hash: recorded.hash, expected: recorded.hash })
+  })
+
+  it('starts the game from everything the recording holds, not only a seed', () => {
+    const start = { seed: 9, bonus: 5 }
+    const from = (setup: { seed: number; bonus: number }): State => {
+      const state = create(setup.seed)
+      state.value += setup.bonus
+      return state
+    }
+    const { hash } = runHeadless({ state: from(start), step, ticks: 20, issue, script })
+    const played: Recording<Command, typeof start> = { start, ticks: 20, script, hash }
+    expect(replay(played, { create: from, step, issue }).ok).toBe(true)
+    expect(hash).not.toBe(recorded.hash)
   })
 
   it('says so when the rules changed', () => {
@@ -121,6 +134,18 @@ describe('checkDeterminism', () => {
     const result = checkDeterminism({ create: () => create(4), step: leaky, ticks: 20, hashEvery: 1 })
     expect(result.ok).toBe(false)
     expect(result.divergedAt).toBe(13)
+  })
+
+  it('fails runs that part and come together again', () => {
+    let run = 0
+    const strays = { create: () => ({ tick: 0, value: 0, run: run++ }), ticks: 6, select: (s: { tick: number; value: number }) => [s.tick, s.value] }
+    const stray = (state: { tick: number; value: number; run: number }): void => {
+      state.tick++
+      state.value = state.tick === 3 ? state.run : 0
+    }
+    expect(checkDeterminism({ ...strays, step: stray, hashEvery: 1 })).toMatchObject({ ok: false, divergedAt: 3 })
+    // With only the ends to compare, the same runs look alike.
+    expect(checkDeterminism({ ...strays, step: stray })).toMatchObject({ ok: true, divergedAt: null })
   })
 })
 

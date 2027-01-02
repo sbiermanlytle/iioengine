@@ -6,12 +6,16 @@ Everything in `src/render/`.
 
 - **One function owns the frame**: `draw` (`render/draw.ts`). Nothing else draws to the canvas.
 - Drawing reads state and never writes it. The same state and view always give the same picture.
+- **A frame in which nothing changed is not drawn.** `game/session.ts` marks the picture stale when
+  an event changes a tile, the pointer moves to another tile or the canvas is resized. Anything new
+  that changes the picture must mark it too.
 - Tiles are drawn back to front: rows from the far side, and within a row the even columns before
   the odd ones, which sit half a tile nearer.
 
 ## Layout and picking
 
-`render/layout.ts` is the one place that knows where a tile is on screen. Drawing and picking both
+`render/picture.ts` is what the rest of the game sees: `main.ts` makes one and hands it to the
+session. `render/layout.ts` is the one place that knows where a tile is on screen. Drawing and picking both
 read it, so a click lands on the tile that was drawn there. Do not re-derive the squash or the
 lift anywhere else.
 
@@ -32,5 +36,6 @@ lift anywhere else.
 
 ## Status
 
-True today: one draw function, a shared layout, back-to-front order. Not here yet: culling,
+True today: one draw function, a shared layout, back-to-front order, no drawing when nothing
+changed. Not here yet: culling,
 caches, perf spans in the frame, and a frame budget. Add each when a measurement asks for it.

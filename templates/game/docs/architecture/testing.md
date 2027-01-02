@@ -15,7 +15,7 @@ Run it before every commit.
 ## What must be tested
 
 - **Every rule of the game**, with no browser: build a state, issue commands, call `step`, read
-  the state and the events.
+  the state and the events it returns.
 - **Every command**: the case it applies and each case it refuses.
 - **Determinism**: `checkDeterminism` over a fixed seed and script, and `replay` of a recorded
   session with its hash written in the test.

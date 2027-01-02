@@ -18,7 +18,7 @@ import it.
 | Headless run | `runHeadless` | Step the game without a browser for a number of ticks, from a state and a command script |
 | State hash | `hashState` | Did this change alter the game's rules? Two runs with the same hash ended in the same state |
 | Replay | `replay` | Does a recorded session still end the same way? |
-| Determinism | `checkDeterminism` | Does the same seed and script reach the same state every run, and if not, at which tick do two runs part? |
+| Determinism | `checkDeterminism` | Does the same seed and script reach the same state every run, and if not, at which tick do two runs part (with `hashEvery`)? |
 | Perf spans | `Perf`, `createPerfOverlay` | Where does a frame's time go, by coarse span |
 | Perf run | `perfRun` | What does a frame of the reference scene cost: mean, median, 95th percentile, worst |
 | Perf ablate | `perfAblate` | Which part of the frame costs what: the same run with each part switched off in turn |
@@ -39,13 +39,16 @@ import { createGameState, issue, step } from '../src/sim'
 
 const script = [{ tick: 0, command: { kind: 'build', tile: 12 } }]
 
-// In a test: the rules reach the same state every run.
-const result = checkDeterminism({ create: () => createGameState(1), step, issue, script, ticks: 600 })
+// In a test: the rules reach the same state at every tick, every run.
+const result = checkDeterminism({ create: () => createGameState(1), step, issue, script, ticks: 600, hashEvery: 1 })
 expect(result.ok).toBe(true)
 
 // In a pull request: the hash before and after a change to the rules.
 console.log(runHeadless({ state: createGameState(1), step, issue, script, ticks: 600 }).hash)
 ```
+
+`hashEvery: 1` compares the runs at every tick. Without it only their ends are compared, so runs that
+part and come together again pass.
 
 `hashState` reads plain data only and throws on anything else, naming where it is. Pass `select`
 to hash the part of the state that is the rules' and leave out what is not.
@@ -89,7 +92,7 @@ Include the following evidence in a pull request, depending on the type of chang
 Available today: everything in the table above not marked "to come". The iio game state model's `Scene` steps
 without a browser (`scene.step(dt)`), so a game that uses it can run headless in a test too.
 
-To come: the input script, which waits on the input actions module; render to image, which needs
+To come: the input script; render to image, which needs
 a canvas outside a browser and will be an optional development dependency, never a runtime one;
 and running the determinism check from `npx iioengine lint`. Until then a game calls
 `checkDeterminism` from a test, which its one check command already runs.

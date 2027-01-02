@@ -49,7 +49,7 @@ All notable changes to iio Engine are listed here, newest first. The format is b
     `makeRng(seed)` is the same generator as a function. The same seed gives the same sequence on
     every machine.
   - Noise: `makeNoise(rng)` (2D simplex) and `fbm` (layered).
-  - Hex grids (flat-top, odd columns half a tile lower): `hexCenterX`, `hexCenterY`, `hexCorners`,
+  - Hex grids (flat-top, odd columns half a tile lower): `hexCenterX`, `hexCenterY`, `hexHalfHeight`, `hexCorners`,
     `hexNeighbor`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset`, `HEX_DIRECTIONS`.
   - `hashState(state)`: a 16-digit hash of plain data, the same for the same state on every run,
     for comparing two runs of a game.
@@ -72,9 +72,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Changed
 
-- The source is in three layers, `src/kernel/` (maths, `Clock`, projections, `Camera`, collision
+- The source is in layers, `src/kernel/` (maths, `Clock`, projections, `Camera`, collision
   tests), `src/browser/` (sprites, the renderer, input, assets, `Loop`) and `src/entity/` (`Game`,
-  `Scene`, `Entity`, behaviours), each importing only the ones before it. iio's own
+  `Scene`, `Entity`, behaviours), each importing only the ones before it, and `src/testkit/`, which
+  imports only `src/kernel/`. iio Engine's own
   `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
   exported from `iioengine` moved or changed.
 - `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.

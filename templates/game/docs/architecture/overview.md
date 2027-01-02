@@ -9,10 +9,12 @@ and from nothing else. `iio.config.json` holds this table for the machine, and
 | Layer | What it holds | May import | Pure |
 |---|---|---|---|
 | `sim/` | The game's state, commands, events and the tick | nothing | yes |
-| `render/` | The layout of the screen, the draw loop, picking | `sim` | no |
-| `game/` | One game being played on a page: the loop, the pointer, wiring | `sim`, `render` | no |
+| `render/` | The layout of the screen, drawing, picking | `sim` | no |
+| `game/` | One game being played on a page: the loop, the pointer | `sim` | no |
 
-`src/main.ts` is the page's entry. It may import any layer, and no layer imports it.
+`src/main.ts` is the page's entry. It may import any layer, and no layer imports it. It connects
+the layers: it makes the picture in `render/` and hands it to the session in `game/`, so neither
+imports the other.
 
 **Pure** means the layer runs with no browser: it type-checks with only the language's own
 library, and names no clock (`Date`, `performance`), no unseeded chance (`Math.random`) and no
@@ -29,7 +31,7 @@ pointer, keys ──► game/ ──issue(command)──► sim/ state ──►
 
 - The page never changes state directly. It issues a command; the next tick applies it.
 - Drawing reads state and never writes it.
-- What happened in a tick is reported as events, which the page reads and then empties.
+- What happened in a tick is returned by `step` as events, which the page reads.
 
 ## Adding a layer
 

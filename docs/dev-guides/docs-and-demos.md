@@ -138,7 +138,7 @@ at. Keep it small enough to read whole.
 - It imports iio Engine by package name only (`iioengine/kernel`, `iioengine/browser`,
   `iioengine/testkit`), never by a path into `src/`, so a copy runs unchanged against the package.
 - Its own tests (`templates/game/tests/`) run with iio Engine's, and `tests/templateGame.test.ts` runs
-  iio's checks on it: they pass as it is written, and fail when a layer rule is broken.
+  the iio Engine linter on it: it passes as written, and fails when a layer rule is broken.
 - A change to its rules changes the hash recorded in its replay test. Record it again, and say so
   in the PR.
 - When the spec in `docs/architecture/` changes how a game is laid out, this game changes in the

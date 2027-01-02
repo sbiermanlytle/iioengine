@@ -46,13 +46,19 @@ camera starts at world `[0, 0]`, which is the middle of the screen.
 ## Which game state model
 
 This guide is for the **iio game state model**: `Game`, `Scene`, `Entity`, behaviours and a projection. Use
-it for a small or medium game (an arcade game, a board game, a platformer, a racer), where iio Engine's
-update order and draw loop suit the game.
+it unless the game needs something in the list below.
 
-Build **a custom game state model** instead when the game is a simulation that must replay exactly (a
-strategy game, a city builder, anything with saves that must still load), draws thousands of
-tiles a frame with its own caches, or will grow past what one agent can hold in mind. Then the
-game owns its state, tick and draw loop, in layers that a check holds, and uses iio Engine's kernel
+Build **a custom game state model** instead when at least one of these holds:
+
+- The game needs one state object of plain data, changed only by commands.
+- It must replay a session exactly, or play on from a save exactly as if it had never been saved.
+- You measured a representative scene, and an entity for each object is over the frame budget.
+- It needs drawing the entity renderer cannot do, such as a map walked in grid order or layers
+  cached as images.
+
+The size of the game, how long it will take and having computer opponents are not reasons by
+themselves. With a custom model the
+game owns its state, tick and draw loop, in layers that the linter holds, and uses iio Engine's kernel
 (`iioengine/kernel`: clock, seeded chance, noise, hex maths, projections, collision tests) under
 them:
 
