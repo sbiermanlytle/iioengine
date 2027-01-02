@@ -120,7 +120,7 @@ export function importFindings(path, source, config, files = []) {
     if (!fromRoot && !specifier.startsWith('.')) continue
     const named = specifier.replace(QUERY, '')
     const target = posix.normalize(fromRoot ? named.slice(1) : posix.join(posix.dirname(path), named)).replace(/\/$/, '')
-    const allowed = allowedFiles.some((file) => isNamed(file, target, files))
+    const allowed = allowedFiles.some((file) => isNamed(file, target, files, config.root))
     if (!`${target}/`.startsWith(`${config.root}/`)) {
       // A picture or a data file, as "/public/art.png", imports nothing. A test may use its helpers.
       if (!allowed && isCode(target) && !TEST_FILE.test(path)) out.push(finding('layers/outside', path, `imports "${specifier}", code outside ${config.root}/`, item.line))
@@ -144,10 +144,14 @@ const isCode = (target) => CODE_FILE.test(target) || target.endsWith('.css') || 
 /** Whether a file called `target`, less its ending, is among `files`. */
 const isFile = (target, files) => files.some((file) => file.replace(CODE_FILE, '') === target)
 
-/** Whether an import of `target` is of `file`, one a row names: itself, or the index of a folder. */
-function isNamed(file, target, files) {
+/**
+ * Whether an import of `target` is of `file`, one a row names: itself, or the index of a folder.
+ * `files` are those under the root `root`; outside it, nothing says whether `"../../lib/x"` is a file
+ * or a folder, so there a row names it as the import does.
+ */
+function isNamed(file, target, files, root) {
   const module = target.replace(MODULE_EXTENSION, '')
-  return file === module || (file === `${module}/index` && !isFile(module, files))
+  return file === module || (file === `${module}/index` && module.startsWith(`${root}/`) && !isFile(module, files))
 }
 
 /** The layer whose own folder `target` is, as `"../sim"` names `src/sim/index.ts`, or null. */
