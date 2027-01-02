@@ -29,7 +29,7 @@ Each layer may import from its own directory and the layers explicitly listed in
 
 When a dependency cannot be provided through the entry file, the import table may allow access to a specific file rather than the entire layer.
 
-The game defines its import table in a single configuration file, which the linter's layer check reads.
+The game defines its import table in a single configuration file, which the linter's layer rule reads.
 
 This separation provides the following guarantees:
 
