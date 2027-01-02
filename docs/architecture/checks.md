@@ -143,4 +143,4 @@ True today: `npx iioengine check` with the layers, kinds, purity, sizes and asse
 `--json`, and `iio.config.json`; `npx iioengine init`; `npx iioengine agents`, which points a game's agents at the guide
 for the entity top.
 
-To come: the determinism check run by `npx iioengine check` itself, and the check that the docs' layer table matches the config. A game that wants those now writes them as scripts in its own repository.
+To come: the determinism check run by `npx iioengine check` itself; the check that the docs' layer table matches the config; and a rule that refuses, in pure layers, the `Math` functions and the `**` operator that JavaScript engines do not all compute alike ([the determinism contract](bespoke-top.md#determinism) lists the ones that are exact). A game that wants those now writes them as scripts in its own repository.
