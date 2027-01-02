@@ -210,12 +210,17 @@ describe('reading imports', () => {
     expect(exact('import { createRequire } from "node:module"\nconst require = createRequire(import.meta.url)\nrequire("./a")')).toEqual(['node:module', './a'])
     expect(exact('declare function require(path: string): unknown\nrequire("./a")')).toEqual(['./a'])
     expect(importsOf('require("./" + name)\nif (a) require(b)').map((found) => `${found.kind} ${found.specifier}`)).toEqual(['unreadable require(…)', 'unreadable require(…)'])
+    expect(exact('require?.("./a")')).toEqual(['./a'])
+    expect(importsOf('require?.(name)').map((found) => found.kind)).toEqual(['unreadable'])
+    // What a module's wrapper is handed, and a property of that name.
+    expect(exact('define((require, exports) => { exports.a = require("./a") })')).toEqual(['./a'])
+    expect(exact('const a = f({ b, require: 1 }, on ? require : null)\nrequire("./a")')).toEqual(['./a'])
     // Once, and not again as a call.
     expect(importsOf('import type a = require("./a")')).toHaveLength(1)
   })
 
   it('does not take another thing called require for a module', () => {
-    for (const source of ['loader.require("./a")', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'const a = "require(b)" // require("./a")']) {
+    for (const source of ['loader.require("./a")', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'export const f = (require: (n: string) => number, n: string) => require(n)', 'export function f(n: string, require?: (n: string) => number) { return require?.(n) }', 'const { a, require } = tools\nrequire(a)', 'export const f = ({ require }: Tools, n: string) => require(n)', 'const a = "require(b)" // require("./a")']) {
       expect(importsOf(source)).toEqual([])
     }
     expect(exact('import { check as require } from "./check"\nrequire(a > 0)')).toEqual(['./check'])
@@ -854,6 +859,21 @@ describe('type-checking the pure layers with no browser', () => {
     write('src/sim/a.ts', 'export { state } from "@sim/state"\nexport const a = new Image()\n')
     write('src/core/value.ts', 'export const value = document.title\n')
     expect(rules().sort()).toEqual(['pure/browser src/core/value.ts:1', 'pure/browser src/sim/a.ts:2'])
+  }, 15_000)
+
+  it('reads what one project imports of another, each with a root folder of its own', () => {
+    const options = { strict: true, composite: true, rootDir: '../../src/LAYER', outDir: '../../dist/LAYER', module: 'esnext', moduleResolution: 'bundler' }
+    const project = (layer: string, rest: object) => write(`projects/${layer}/tsconfig.json`, JSON.stringify({ compilerOptions: options, include: ['../../src/LAYER'], ...rest }).replaceAll('LAYER', layer))
+    write('iio.config.json', JSON.stringify({ layers: { core: { pure: true }, sim: { pure: true, imports: ['core'] }, render: {} } }))
+    write('tsconfig.json', JSON.stringify({ files: [], references: [{ path: './projects/core' }, { path: './projects/sim' }] }))
+    project('core', {})
+    project('sim', { references: [{ path: '../core' }] })
+    write('src/render/draw.ts', '')
+    write('src/core/k.ts', 'export const k = 1\n')
+    write('src/sim/a.ts', "export { k } from '../core/k'\n")
+    expect(rules()).toEqual([])
+    write('src/sim/b.ts', 'export const title = () => document.title\n')
+    expect(rules()).toEqual(['pure/browser src/sim/b.ts:1'])
   }, 15_000)
 
   it('refuses a file the compiler is told to pass over', () => {
