@@ -62,7 +62,7 @@ npx iioengine init my-game
 
 That lays out a small working game of this kind, with an `AGENTS.md` and topic files saying how
 its code is laid out; follow those, not this guide. How to choose, in full:
-<https://docs.iioengine.com/architecture/game-state-model>.
+<https://docs.iioengine.com/architecture/iio-game-state-model>.
 
 ## The mental model
 
