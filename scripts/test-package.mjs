@@ -164,6 +164,36 @@ console.log(clock.owed() && kernel.Vec2 === iio.Vec2 && kernel.Clock === iio.Clo
   const browserRun = execFileSync(process.execPath, ['browser.mjs'], { cwd: app, encoding: 'utf8' }).trim()
   check(browserRun === 'OK', `iioengine/browser loads and shares its classes with iioengine (got: ${browserRun})`)
 
+  // A CommonJS game: `require` of every entry type-checks, runs, and gives the objects `import` gives.
+  writeFileSync(
+    join(app, 'require.cts'),
+    `
+import iio = require('iioengine')
+import kernel = require('iioengine/kernel')
+import browser = require('iioengine/browser')
+import physics = require('iioengine/box2d')
+async function main() {
+  const imported = await import('iioengine')
+  const shared = iio.Vec2 === kernel.Vec2 && iio.Input === browser.Input && iio.Vec2 === imported.Vec2
+  const css: string = iio.Color.parse(new kernel.Color(1, 2, 3)).toCss()
+  console.log(shared && css === 'rgba(1,2,3,1)' && typeof physics.box2d === 'function' ? 'OK' : 'DIFFERENT')
+}
+void main()
+`,
+  )
+  let required = ''
+  try {
+    execFileSync(
+      process.execPath,
+      [tsc, '--ignoreConfig', '--strict', '--skipLibCheck', '--module', 'nodenext', '--target', 'es2022', '--lib', 'es2022,dom', '--rootDir', '.', '--outDir', 'required', 'require.cts'],
+      { cwd: app, encoding: 'utf8' },
+    )
+    required = execFileSync(process.execPath, [join('required', 'require.cjs')], { cwd: app, encoding: 'utf8' }).trim()
+  } catch (e) {
+    required = String(e.stdout || e.message)
+  }
+  check(required === 'OK', `a CommonJS game can require every entry, and shares classes with import (got: ${required})`)
+
   // The guide for coding agents ships at the path `npx iioengine agents` points them to.
   const guide = join(pkg, 'GUIDE.md')
   check(existsSync(guide), 'GUIDE.md is in the package')
