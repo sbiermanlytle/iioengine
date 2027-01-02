@@ -178,6 +178,11 @@ describe('hex grid', () => {
     }
   })
 
+  it('keeps its directions, which the neighbours are worked out from, fixed', () => {
+    expect(() => Object.assign(HEX_DIRECTIONS, { SE: 1 })).toThrow(TypeError)
+    expect(hexNeighbor(0, 0, 0)).toEqual([1, 0])
+  })
+
   it('spaces columns three quarters of a tile width apart, with the first row against y = 0', () => {
     expect(hexCenterX(1, R) - hexCenterX(0, R)).toBeCloseTo(1.5 * R, 6)
     expect(hexCenterY(0, 0, R)).toBeCloseTo(hexHalfHeight(R), 6)
