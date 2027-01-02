@@ -54,7 +54,7 @@
     "dist",
     "CHANGELOG.md",
     "bin",
-    "checks",
+    "lint",
     "GUIDE.md"
   ],
   "sideEffects": false,
@@ -83,7 +83,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "check": "node bin/iioengine.mjs check",
+    "lint": "node bin/iioengine.mjs lint",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "test:package": "node scripts/test-package.mjs",

@@ -1,4 +1,4 @@
-// The assertion rule of `npx iioengine check`: `!` (the non-null assertion) is only for a read by
+// The assertion rule of `npx iioengine lint`: `!` (the non-null assertion) is only for a read by
 // number from a list, `list[i]!`, which the compiler cannot prove is in range. Anywhere else it
 // hides a value that may be missing.
 //
