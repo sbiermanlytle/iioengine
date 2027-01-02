@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
 
 const root = resolve(fileURLToPath(import.meta.url), '../..')
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
@@ -193,6 +194,33 @@ void main()
     required = String(e.stdout || e.message)
   }
   check(required === 'OK', `a CommonJS game can require every entry, and shares classes with import (got: ${required})`)
+
+  // A bundled page whose CommonJS dependency requires iioengine: one copy of each class there too.
+  const dependency = join(app, 'node_modules', 'commonjs-dependency')
+  mkdirSync(dependency)
+  writeFileSync(join(dependency, 'package.json'), JSON.stringify({ name: 'commonjs-dependency', version: '1.0.0', main: 'index.js' }))
+  writeFileSync(join(dependency, 'index.js'), "exports.Color = require('iioengine').Color\n")
+  writeFileSync(
+    join(app, 'bundle.js'),
+    `
+import { Color } from 'iioengine/kernel'
+import dependency from 'commonjs-dependency'
+console.log(dependency.Color === Color && dependency.Color.parse(new Color(1, 2, 3)).toCss() === 'rgba(1,2,3,1)' ? 'OK' : 'DIFFERENT')
+`,
+  )
+  let bundled = ''
+  try {
+    await build({
+      root: app,
+      configFile: false,
+      logLevel: 'error',
+      build: { outDir: 'bundled', lib: { entry: 'bundle.js', formats: ['es'], fileName: () => 'bundle.mjs' } },
+    })
+    bundled = execFileSync(process.execPath, [join('bundled', 'bundle.mjs')], { cwd: app, encoding: 'utf8' }).trim()
+  } catch (e) {
+    bundled = String(e.stdout || e.message)
+  }
+  check(bundled === 'OK', `a Vite build shares classes with a CommonJS dependency (got: ${bundled})`)
 
   // The guide for coding agents ships at the path `npx iioengine agents` points them to.
   const guide = join(pkg, 'GUIDE.md')

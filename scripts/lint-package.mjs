@@ -3,8 +3,8 @@
 // module, bundler and node10 consumers. Two findings are expected and skipped, each for the
 // entries named below only; every other rule applies to every entry.
 //
-// - `iioengine`: Node's `require` loads the ES build (`module-sync`), but a tool that does not know
-//   that condition gets the UMD build, with the ES declarations (publint
+// - `iioengine`: `require` loads the ES build in Node (`module-sync`) and in bundlers (`module`), but
+//   a tool that knows neither condition gets the UMD build, with the ES declarations (publint
 //   EXPORTS_TYPES_INVALID_FORMAT at exports["."].types, attw false-esm). One declaration tree
 //   keeps one `Game` type, so a CommonJS game can pass the core's Game to `iioengine/box2d`, whose
 //   declarations are ES; a second, CommonJS tree would make the two Games incompatible.
