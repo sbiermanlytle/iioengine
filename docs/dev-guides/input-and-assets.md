@@ -10,7 +10,8 @@ instead of picking one.
 
 Input listeners go on the game's canvas (focusable, `tabindex` 0 unless the page set one), so
 typing elsewhere on the page and other games on it are left alone. Only blur is heard on `window`,
-to release held keys. Everything is added through `Input.listen` so `destroy()` removes it. A
+to release held keys. Everything is added through `Input.listen` so `destroy()` removes it, and
+`destroy()` gives the element back the `touch-action` it had. A
 window-level `keydown` with `preventDefault` blocked typing in the host page (#46 review).
 
 ```ts

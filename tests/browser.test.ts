@@ -85,6 +85,29 @@ describe('Input with no Game', () => {
     input.destroy()
   })
 
+  it('leaves the element as it found it when destroyed', () => {
+    const plain = document.createElement('div')
+    const styled = document.createElement('div')
+    styled.setAttribute('style', 'color: red; touch-action: pan-y;')
+    for (const el of [plain, styled]) {
+      const input = new Input(el, () => {})
+      expect(el.style.touchAction).toBe('none')
+      input.destroy()
+      input.destroy()
+    }
+    expect(plain.hasAttribute('style')).toBe(false)
+    expect([styled.style.touchAction, styled.style.color]).toEqual(['pan-y', 'red'])
+  })
+
+  it('keeps the styles the page set while the input was in use', () => {
+    const el = document.createElement('div')
+    const input = new Input(el, () => {})
+    el.style.touchAction = 'pan-x'
+    el.style.color = 'red'
+    input.destroy()
+    expect([el.style.touchAction, el.style.color]).toEqual(['pan-x', 'red'])
+  })
+
   it('places the pointer in the world with the function it was given', () => {
     const el = document.createElement('div')
     document.body.appendChild(el)

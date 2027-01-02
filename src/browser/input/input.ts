@@ -152,7 +152,21 @@ export class Input {
       if (e.pointerId === this.pressedBy) this.pointerUp()
       if (e.pointerId === this.extraBy) this.releaseExtraButtons()
     })
+    this.claimTouch(element)
+  }
+
+  /**
+   * Keeps touches on `element` from scrolling or zooming the page, until `destroy()` puts back what
+   * the page had. A value the page set in the meantime is left alone.
+   */
+  private claimTouch(element: HTMLElement): void {
+    const hadStyle = element.hasAttribute('style')
+    const before = element.style.touchAction
     element.style.touchAction = 'none'
+    this.cleanup.push(() => {
+      if (element.style.touchAction === 'none') element.style.touchAction = before
+      if (!hadStyle && element.getAttribute('style') === '') element.removeAttribute('style')
+    })
   }
 
   /** Names actions after one or more inputs: `map({ jump: ['space', 'w', 'pad:a'] })`. */
@@ -240,7 +254,10 @@ export class Input {
     this.released.clear()
   }
 
-  /** Stops listening for input. `Game.destroy()` calls this. */
+  /**
+   * Stops listening for input and gives the element back the `touch-action` it had. `Game.destroy()`
+   * calls this.
+   */
   destroy(): void {
     for (const fn of this.cleanup) fn()
     this.cleanup.length = 0

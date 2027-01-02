@@ -110,6 +110,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Fixed
 
+- `Input.destroy()` gives its element back the `touch-action` it had. Used without `Game`, it left
+  `touch-action: none` behind, so touches on that element could no longer scroll or zoom the page.
 - `box2d()` no longer creates a physics world for a game destroyed while Box2D was loading; that
   world was never freed. It now rejects with `GAME_DESTROYED_MESSAGE` instead.
 - The Color Grid, Drawing, Motion, Shapes and Snow demos describe their canvas with the page's
