@@ -93,6 +93,9 @@ describe('reading imports', () => {
       expect(exactJsx(`const a = <p>it's {import("./a")} <b on={() => import('./b')} {...rest} /> {/* don't */}</p>; import("./c")`)).toEqual(['./a', './b', './c'])
       expect(exactJsx(`const a = <>it's {ready ? <b>don't {import("./a")}</b> : null}</>\nimport("./b")`)).toEqual(['./a', './b'])
       expect(exactJsx(`const a = <List<Item> of={items}>it's</List>; import("./a")`)).toEqual(['./a'])
+      for (const name of ['Café', 'État', 'ui.Panel', 'svg:rect', 'my-tag', '$']) {
+        expect(exactJsx(`const a = <${name} b="c">press \` now</${name}>\nimport("./a")`)).toEqual(['./a'])
+      }
     })
 
     it('counts lines through an element', () => {
@@ -114,6 +117,14 @@ describe('reading imports', () => {
   it('reads an import past any space the language allows', () => {
     expect(exact('\ufeffimport { a } from "./a"')).toEqual(['./a'])
     expect(exact('import\u00a0{ a }\u00a0from\u00a0"./a"')).toEqual(['./a'])
+  })
+
+  it('ends a comment where the line does, whatever ends it', () => {
+    for (const end of ['\n', '\r\n', '\r', '\u2028', '\u2029']) {
+      expect(exact(`// why${end}import { a } from "./a"${end}// and${end}import "./b"`)).toEqual(['./a', './b'])
+    }
+    for (const end of ['\r\n', '\r']) expect(importsOf(`// why${end}${end}import "./a"`)[0]?.line).toBe(3)
+    expect(cssImportsOf('/* why */\r\r@import "./a.css";')[0]?.line).toBe(3)
   })
 
   it('reads names in quotes, and stops at the end of a clause', () => {
@@ -302,6 +313,8 @@ describe('kinds and sizes', () => {
     expect(lineCount('')).toBe(0)
     expect(lineCount('a\nb\n')).toBe(2)
     expect(lineCount('a\nb')).toBe(2)
+    expect(lineCount('a\r\nb\r\n')).toBe(2)
+    expect(lineCount('a\rb\r')).toBe(2)
   })
 
   it('warns over the warning line, fails over the limit, and lets a listed file over', () => {
