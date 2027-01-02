@@ -11,9 +11,9 @@ runs:
       shell: bash
     - run: npm run typecheck
       shell: bash
-    # iio's own `iioengine check` on src/: the layers in iio.config.json, and that the kernel
+    # iio's own `iioengine lint` on src/: the layers in iio.config.json, and that the kernel
     # type-checks with no browser.
-    - run: npm run check
+    - run: npm run lint
       shell: bash
     - run: npm run coverage
       shell: bash

@@ -1,4 +1,4 @@
-// The purity rules of `npx iioengine check`, for the layers marked `pure` in iio.config.json.
+// The purity rules of `npx iioengine lint`, for the layers marked `pure` in iio.config.json.
 //
 // Two checks together hold a pure layer to running anywhere and giving the same result:
 //
@@ -46,7 +46,7 @@ export const RULES = {
     fix: 'Format in a layer that is not pure, or compare and format without the locale.',
   },
   'pure/reach': {
-    why: 'This reaches any name by a route the checks cannot follow, the clock and the page included.',
+    why: 'This reaches any name by a route the linter cannot follow, the clock and the page included.',
     fix: 'Name what is used directly.',
   },
 }
