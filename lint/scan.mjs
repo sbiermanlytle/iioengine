@@ -285,11 +285,14 @@ const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 
  * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
  * `import(path: string): void`: it stands where a member starts, and its list of parameters is
  * followed by a body or a type. A module's name in a string is never a parameter. A `{` on the next
- * line may be a block after a call, so there the first parameter must have a type.
+ * line may be a block after a call, so there the first parameter must have a type. A member may also
+ * start on the line after a field with no semicolon, which ends in a value or in a type such as `T<U>`.
  */
 function isMethod(list, i) {
   const prev = list[i - 1]
-  const starts = prev?.kind === 'punct' ? '{},;*#'.includes(prev.text) : prev?.kind === 'word' && MODIFIERS.has(prev.text)
+  const opens = prev?.kind === 'punct' ? '{},;*#'.includes(prev.text) : prev?.kind === 'word' && MODIFIERS.has(prev.text)
+  const fieldEnds = prev !== undefined && (prev.value || (is(prev, 'punct', '>') && !is(list[i - 2], 'punct', '=')))
+  const starts = opens || (fieldEnds && (prev.endLine ?? prev.line) < list[i].line)
   if (!starts || literal(list[i + 2]) !== null) return false
   let depth = 0
   for (let k = i + 1; k < list.length; k++) {
