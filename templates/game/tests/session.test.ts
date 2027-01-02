@@ -33,6 +33,14 @@ describe('a session', () => {
     session.destroy()
   })
 
+  it('leaves the land alone for any button but the main one', () => {
+    const canvas = canvasOnPage()
+    const session = start(canvas)
+    for (const button of [1, 2]) canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: 400, clientY: 300, button }))
+    expect(session.state.pending).toEqual([])
+    session.destroy()
+  })
+
   it('draws a frame only when the picture would differ', () => {
     let next: FrameRequestCallback = () => {}
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => ((next = callback), 1))
