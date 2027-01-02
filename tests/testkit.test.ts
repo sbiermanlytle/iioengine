@@ -342,8 +342,10 @@ describe('Perf', () => {
   })
 
   it.each([
-    ['only some of the frames', (i: number) => (i === 0 ? 1 : 0), '1 were timed'],
-    ['two frames at a time', () => 2, 'more than 3 were timed'],
+    ['only some of the frames', (i: number) => (i === 0 ? 1 : 0), 'frame 1 was not timed'],
+    ['two frames at a time', () => 2, 'frame 0 was timed more than once'],
+    ['one frame twice and another not at all', (i: number) => [2, 0, 1][i] ?? 0, 'frame 0 was timed more than once'],
+    ['the last frame twice', (i: number) => (i === 2 ? 2 : 1), 'frame 2 was timed more than once'],
   ])('perfRun refuses to answer when the drawing timed %s', (_what, times, message) => {
     const c = clock()
     const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
@@ -355,6 +357,37 @@ describe('Perf', () => {
     expect(perf.snapshot().frames).toBe(0)
   })
 
+  it('refuses a draw or a skip that returns a promise, and leaves nothing to fail later', async () => {
+    const unhandled: unknown[] = []
+    const listen = (error: unknown): void => void unhandled.push(error)
+    process.on('unhandledRejection', listen)
+    try {
+      const c = clock()
+      const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+      const draw = async (): Promise<void> => {
+        frame(perf, c, 0, 1)
+        await Promise.resolve()
+        throw new Error('draw failed')
+      }
+      expect(() => perfRun({ perf, draw, frames: 1, warmup: 0 })).toThrow('`draw` returned a promise')
+      expect(() => perfRun({ perf, draw, frames: 1 })).toThrow('`draw` returned a promise')
+      expect(perf.enabled).toBe(false)
+      const off = new Set<string>()
+      const skip = async (part: string, isOff: boolean): Promise<void> => {
+        await Promise.resolve()
+        if (isOff) off.add(part)
+        else off.delete(part)
+      }
+      expect(() => perfAblate({ parts: ['walls'], skip, run: () => 1 })).toThrow('`skip` returned a promise')
+      await new Promise((done) => setTimeout(done, 10))
+      // Switched back on, though late.
+      expect(off.size).toBe(0)
+    } finally {
+      process.off('unhandledRejection', listen)
+    }
+    expect(unhandled).toEqual([])
+  })
+
   it('perfRun refuses to answer when the drawing timed no frame', () => {
     const perf = new Perf({ spans: ['sim', 'draw'] })
     const other = new Perf({ spans: ['sim', 'draw'] })
@@ -363,7 +396,7 @@ describe('Perf', () => {
       other.begin()
       other.end()
     }
-    expect(() => perfRun({ perf, draw, frames: 2, warmup: 0 })).toThrow('0 were timed')
+    expect(() => perfRun({ perf, draw, frames: 2, warmup: 0 })).toThrow('frame 0 was not timed')
     expect(perf.enabled).toBe(false)
   })
 

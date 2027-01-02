@@ -105,6 +105,11 @@ export class Perf<S extends string = string> {
     if (this.count < this.window) this.count++
   }
 
+  /** How many frames are recorded since the last reset, at most the window. */
+  get frames(): number {
+    return this.count
+  }
+
   /** Figures for the frames recorded since the last reset, at most the window. */
   snapshot(): PerfSnapshot<S> {
     const frames = this.count
