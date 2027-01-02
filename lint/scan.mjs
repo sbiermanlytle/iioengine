@@ -23,12 +23,19 @@ export function tokens(source, firstLine = 1) {
   const n = source.length
   const push = (kind, text, extra) => out.push({ kind, text, line, ...extra })
 
+  // For each open `(`, whether it holds the condition of an `if`, `for`, `while` or `with`; and
+  // the same of the last one closed. A statement follows such a `)`; anything else divides it.
+  const conditions = []
+  let afterCondition = false
+
   /** Whether a `/` here starts a regular expression, judged by the token before it. */
   const regexAllowed = () => {
     const last = out[out.length - 1]
     if (!last) return true
     if (last.kind === 'word') return EXPRESSION_AFTER_WORD.has(last.text)
-    if (last.kind === 'punct') return !')]}'.includes(last.text)
+    if (is(last, 'punct', ')')) return afterCondition
+    // `</` closes a tag.
+    if (last.kind === 'punct') return !']}<'.includes(last.text)
     return false
   }
 
@@ -129,11 +136,21 @@ export function tokens(source, firstLine = 1) {
       while (i < n && /[\w.]/.test(source[i])) i++
       push('number', source.slice(start, i))
     } else {
+      if (c === '(') conditions.push(opensCondition(out))
+      else if (c === ')') afterCondition = conditions.pop() ?? false
       push('punct', c)
       i++
     }
   }
   return out
+}
+
+/** Whether a `(` after the tokens `list` opens the condition of an `if`, `for`, `while` or `with`. */
+function opensCondition(list) {
+  const last = list[list.length - 1]
+  const before = list[list.length - 2]
+  if (is(last, 'word', 'await')) return is(before, 'word', 'for')
+  return last?.kind === 'word' && ['if', 'for', 'while', 'with'].includes(last.text) && !is(before, 'punct', '.')
 }
 
 /** The text of a string token, or of a template with no `${}` in it; else null. */
@@ -144,6 +161,26 @@ function literal(token) {
 }
 
 const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
+
+/** Words that may come before a method's name. */
+const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 'override', 'abstract'])
+
+/**
+ * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
+ * `import(path: string): void`: it stands where a member starts, and its list of parameters is
+ * followed by a body or a type. A module's name in a string is never a parameter.
+ */
+function isMethod(list, i) {
+  const prev = list[i - 1]
+  const starts = prev?.kind === 'punct' ? '{},;*#'.includes(prev.text) : prev?.kind === 'word' && MODIFIERS.has(prev.text)
+  if (!starts || literal(list[i + 2]) !== null) return false
+  let depth = 0
+  for (let k = i + 1; k < list.length; k++) {
+    if (is(list[k], 'punct', '(')) depth++
+    else if (is(list[k], 'punct', ')') && --depth === 0) return is(list[k + 1], 'punct', '{') || is(list[k + 1], 'punct', ':')
+  }
+  return false
+}
 
 /** Tokens an import or export clause may hold between the keyword and `from`. */
 const inClause = (token) => token.kind === 'word' || (token.kind === 'punct' && '{},*'.includes(token.text))
@@ -175,8 +212,10 @@ export function importsOf(source) {
       }
       if (is(next, 'punct', '(')) {
         const arg = list[i + 2]
-        if (!arg || is(arg, 'punct', ')')) continue
-        const text = literal(arg)
+        if (!arg || is(arg, 'punct', ')') || isMethod(list, i)) continue
+        // The path is the whole first argument: `"./" + name` starts with a string and is not one.
+        const whole = is(list[i + 3], 'punct', ')') || is(list[i + 3], 'punct', ',')
+        const text = whole ? literal(arg) : null
         found.push(text === null ? { kind: 'unreadable', specifier: 'import(…)', line: token.line } : { kind: 'exact', specifier: text, line: token.line })
         continue
       }

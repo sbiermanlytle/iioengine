@@ -17,7 +17,7 @@ installed and, for a game with pure layers, TypeScript.
 | Kinds | The source holds only the kinds of file the linter reads |
 | Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached; and they do not name the clock, unseeded chance or formatting by the machine's language, which are part of the language |
 | Sizes | A file's warning line count and its hard limit |
-| Assertions | `!` only on a read by number from a list, `list[i]!` |
+| Assertions | `!` only on a read by number from a list, `list[i]!`. Not read in `.tsx` files, where `!` is also text |
 | Determinism | A fixed seed and command script reach the same state hash every run. Today this is `checkDeterminism` from [the test kit](test-kit.md), called from a test |
 
 `--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
@@ -46,10 +46,14 @@ limits:
 
 - **`layers`** has a row for each top-level folder of `root`. A folder imports from itself and from
   the layers in its `imports`; `files` names single modules (no extension) it may also import from
-  a layer it otherwise may not. A folder with no row fails. A file directly in `root`
+  a layer it otherwise may not. A folder with no row fails, whatever it holds. A file directly in `root`
   (`main.ts`) wires the layers together: it may import any of them, and no layer may import it.
-- **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers.
-- **`sizes`**: a file over `warn` lines draws a warning and one over `max` fails, unless `allow`
+- **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers, and its
+  `files` may name only files of pure layers.
+- **`kinds`** lists the endings a file in `root` may have. Imports are read in TypeScript and
+  JavaScript files (`.ts`, `.tsx`, `.js`, `.jsx` and their `.m` and `.c` forms) and in `.css`; of any
+  other kind only the length is read.
+- **`sizes`**: a file of any listed kind over `warn` lines draws a warning and one over `max` fails, unless `allow`
   lists it. `root`, `sizes` and `kinds` may be left out; the values above are the defaults.
 - **`pureLib`** (`"es2022"` when left out) is the version of the language the pure layers are
   type-checked against.
@@ -65,7 +69,8 @@ The table in the game's docs is written from this file, and the linter fails whe
 
 It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
 `import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
-the project's root, as a bundler reads it. Package names are not in a layer and pass.
+the project's root, as a bundler reads it. A path to a layer's folder (`../sim`) is that layer's index
+file. Package names are not in a layer and pass.
 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
 `require()` call on its own, or what a `.md` file says.
@@ -75,9 +80,9 @@ It refuses although harmless: any `import()` whose path is not one plain string,
 
 ## What the purity rule reads
 
-It runs the game's own `tsc` over the pure layers' `.ts` files and whatever they import, with the
+It runs the game's own `tsc` over the pure layers' TypeScript and JavaScript files and whatever they import, with the
 game's `tsconfig.json` but only the language's library and no ambient types, so the game needs
-TypeScript installed. Test files (`*.test.ts`) are left out: they may use the test runner.
+TypeScript installed. Test files (`*.test.ts`, and the like for the other endings) are left out: they may use the test runner.
 
 By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` and `localeCompare`;
 and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
