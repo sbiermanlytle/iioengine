@@ -45,7 +45,7 @@ with no browser types.
 | Assets | A manifest, a loader, sprite sheets, audio that starts when the browser allows | browser |
 | Drawing | The `Renderer` interface and its backends | browser |
 | Caches | Keyed, bounded, lazy, built within a time budget per frame | browser |
-| Perf | Spans of a frame, an overlay, a runner for a fixed scene | harness |
+| Perf | Spans of a frame, an overlay, a runner for a fixed scene | test kit |
 | Platform | Storage, device facts, page visibility, error reports | browser |
 
 ## What stays in a game
@@ -86,7 +86,7 @@ game that uses the iio game state model never needs them.
 
 To come: square and isometric grid helpers, lines on a hex grid, a command queue and event list,
 and versioned saves in the kernel; actions and bindings, caches and platform in the browser
-entry. Perf spans are in [the harness](harness.md).
+entry. Perf spans are in [the test kit](test-kit.md).
 
 One exception to the kernel's rules stands: `Color.random()` uses unseeded chance. A pure layer
 that must give the same result every run does not call it; it keeps a `RandomState` in its state

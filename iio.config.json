@@ -22,7 +22,7 @@
         "entity"
       ]
     },
-    "harness": {
+    "testkit": {
       "imports": [
         "kernel"
       ]

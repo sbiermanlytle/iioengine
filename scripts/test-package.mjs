@@ -45,7 +45,7 @@ try {
   for (const file of scripts) {
     check(!readFileSync(join(dist, file), 'utf8').includes('box2d3-wasm'), `dist/${file} does not reference box2d3-wasm`)
   }
-  for (const entry of ['kernel', 'browser', 'harness']) {
+  for (const entry of ['kernel', 'browser', 'testkit']) {
     check(existsSync(join(dist, `${entry}.js`)) && existsSync(join(dist, entry, 'index.d.ts')), `dist/${entry}.js and its declarations are present`)
   }
   check(existsSync(join(dist, 'box2d.js')), 'dist/box2d.js is present')
@@ -230,7 +230,7 @@ console.log(clock.owed() && kernel.Vec2 === iio.Vec2 && kernel.Clock === iio.Clo
   check(checkCode === 1, 'npx iioengine check exits 1 when a layer imports one it may not')
 
   // `npx iioengine init` lays out a game from the installed package, and that game passes the
-  // installed package's checks: its imports of iioengine/kernel, /browser and /harness resolve to
+  // installed package's checks: its imports of iioengine/kernel, /browser and /testkit resolve to
   // the package, and its pure layer type-checks with no browser. The check uses the game's
   // compiler, found in the project above it: this repository's, linked in.
   symlinkSync(join(root, 'node_modules', 'typescript'), join(app, 'node_modules', 'typescript'))

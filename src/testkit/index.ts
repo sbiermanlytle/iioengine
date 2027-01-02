@@ -1,8 +1,8 @@
 /**
- * The harness: how a change is shown to work without a person looking. Run a game with no
+ * The test kit: how a change is shown to work without a person looking. Run a game with no
  * browser and hash where it ends, play a recording again, and time a frame.
  *
- *   import { runHeadless, Perf, perfRun } from 'iioengine/harness'
+ *   import { runHeadless, Perf, perfRun } from 'iioengine/testkit'
  *
  * It is for tests and development builds; a shipped game does not need it.
  */
