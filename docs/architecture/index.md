@@ -1,133 +1,98 @@
 # Architecture
 
-How a game is built on iio Engine. These pages are written for a coding agent building a game; "you"
-below is that agent. They say what iio is for, which part of a game it should own and which part
-the game should own, and how the pieces fit.
+This guide explains how to build a game with iio Engine. It is written for coding agents and defines the responsibilities of the engine, the game's own code, and the layers that connect them.
 
-> Parts of these pages describe iio as it is designed and are not built yet. Each is marked "to
-> come", and [Status](#status) below lists what exists today. Do not import an entry or run a
-> command that Status says is to come.
+> Parts of this guide describe planned features that have not yet been implemented. These features are marked "to come". The [Status](#status) section lists what is available today. Do not import a module or run a command that is marked as planned.
 
-## What iio Engine is for
+## iio Engine overview
 
-iio Engine is a complete 2D game engine. With its own game state model it is the whole engine of
-a game: the loop, the objects, collisions, input, assets, the camera, five views and the drawing.
-The game supplies what is its own: its levels, its art and its rules.
+iio Engine is a complete 2D game engine. Its built-in game state model provides the game loop, objects, collision detection, input handling, asset loading, camera, five views, and rendering. The game defines its own levels, art, and gameplay rules.
 
-It is also the base for a game that outgrows that model. Such a game keeps its own state and
-writes its own rules and drawing, on the same kernel, with the same checks and test tools, and
-never writes a clock, input handling or asset loading again.
+Games that outgrow the built-in model can use iio Engine as a foundation for a custom architecture. A game can manage its own state, simulation, and rendering while using the same shared kernel, checks, and testing tools. It does not need to reimplement timing, input handling, or asset loading. This modular foundation is part of iio's planned architecture.
 
-An agent does not need an engine for shorthand: typing costs it nothing, and a shorter way to
-write something easy is one more name to know. What it cannot produce for free is knowledge that
-has been checked: how a chorded mouse press behaves, when a browser lets audio start, how to time
-frames, what a pixel ratio does to a canvas, a noise function that gives the same numbers
-everywhere. Checking is the scarce thing, not writing. So iio holds what is hard to get right,
-checked once and shared, and leaves the rest to the game.
+iio is designed for coding agents as well as human developers. Agents can generate code quickly, but verifying its correctness is expensive. A utility that only saves a few lines of code adds another API to learn without providing much value.
 
-That is also why a whole algorithm behind one call is worth having. Every line a game does not
-own is a line no session has to read, get right again or test again, and a fault found in it is
-fixed for every game at once.
+The engine instead focuses on problems that are difficult to implement correctly: handling simultaneous mouse button presses, respecting browser audio playback restrictions, managing frame timing, accounting for canvas pixel ratios, and generating deterministic noise across environments. iio provides shared, verified implementations of these capabilities so that individual games do not have to solve the same problems independently.
 
-That gives a game three parts:
+Encapsulating a complete algorithm behind a single API serves the same purpose. The less implementation code a game owns, the less code an agent needs to read, maintain, and test. Fixing a defect in the engine also benefits every game that uses the affected module.
 
-- **A game state model.** What holds the game's world, changes it each tick and draws it. iio
-  Engine ships one that carries most games; a game that needs its own writes it.
-- **A shared kernel that is verified.** Small modules that are tested and measured, under both.
-- **Shared constraints.** Rules a machine checks, and tools you use to verify your own work.
+The architecture consists of three main parts:
+
+- **A game state model.** Defines how the game represents its world, updates its state, and renders it. Games can use iio's built-in model or implement a custom one.
+- **A verified shared kernel.** Provides small, independently tested and measured modules that both game state models can use.
+- **Shared constraints and verification tools.** Define the architectural rules and provide tools for checking that a game follows them.
 
 ## Principles
 
-New parts of iio are judged by these. The iio game state model keeps its short, declarative feel; the kernel
-does not aim for it.
+The following principles guide the design and development of iio Engine. The built-in game state model retains its concise, declarative API. The kernel prioritizes correctness and explicit behavior over syntactic convenience.
 
-1. **Verified over convenient.** A module is in iio because it holds something hard to get right,
-   tested and measured once so that no game has to check it again. Packaging a whole algorithm
-   behind one call is the point. Shorthand that only saves typing is not a reason.
-2. **Explicit over implicit.** No argument guessing, no default that changes behaviour without
-   being named, no work done as a side effect of a call that does not say so.
-3. **Rules a machine checks.** A rule that matters has a check. The check says which rule broke,
-   why the rule exists and what to do. What the check cannot see is written beside it.
-4. **Read whole.** Small files, one concept each, no module-level state. Docs are an index and
-   topic files, each ending in a Status section.
-5. **Deterministic by default.** Game rules take a seed and a tick number, run without a browser,
-   and can be replayed.
-6. **Measured.** A budget, a harness that times a fixed scene, and a log. No claim of speed from
-   reading code.
-7. **You can check your own work.** A game is built so its rules run with no browser: no rule
-   lives in drawing code, in the page or on a browser timer. Then you can step it headless, hash
-   its state, replay inputs and time it. What a frame looks like is checked separately, by
-   rendering one to an image. A person reads the report, not the code.
-8. **Promoted on second use.** Code moves into iio when a second user needs it (iio's own game state model and a game, or two games), never before.
+1. **Verified over convenient.** A module belongs in iio when it solves a problem that is difficult to implement correctly and can be tested and measured once for reuse across games. Encapsulating a complete algorithm is valuable; shorthand that merely saves typing is not.
+2. **Explicit over implicit.** APIs must not guess the meaning of arguments, silently apply defaults that change behavior, or perform side effects that their names and contracts do not make clear.
+3. **Enforceable rules.** Every important architectural rule must have a corresponding automated check. Each check explains which rule was violated, why the rule exists, and how to resolve the violation. The documentation must also describe what the check cannot detect.
+4. **Readable in full.** Each source file should be small and focused on one concept, with no module-level state. Documentation should consist of an index and focused topic pages, each ending with a Status section.
+5. **Deterministic by default.** Game rules take a seed and a tick number, run independently of the browser, and produce behavior that can be replayed.
+6. **Measured performance.** Performance-sensitive code must have a performance budget, a harness that measures a fixed scene, and a record of the results. Code inspection alone is not evidence of performance.
+7. **Verifiable gameplay.** Games must keep simulation rules independent of rendering, the browser page, and browser timers. This separation allows agents to run the game headlessly, step through ticks, hash game state, replay inputs, and measure performance. Agents verify visual output separately by rendering frames to images. A human reviewer can evaluate the results from a report rather than having to inspect the implementation.
+8. **Reuse before abstraction.** Code moves into iio only when it has a second use case: the built-in game state model and a game, or two separate games. Do not introduce shared abstractions for hypothetical future use.
 
-## Three kinds of rule
+## Rule categories
 
-These pages hold rules of three strengths. Each page says which is which; where it does not, read
-a rule as a default.
+The architecture documentation defines three categories of rules. Each page identifies which category a rule belongs to. Unless otherwise specified, treat a rule as a default.
 
-- **Invariants** hold for every game, whatever it is: drawing never changes game state, every
-  piece of state and every cache has one owner, nothing grows without a bound, pure layers stay
-  pure, a claim comes with a check.
-- **Defaults** are what to do unless the game has a stated reason not to: a fixed tick, drawing
-  between ticks, caching what does not change, budgets. Departing from one is fine; say why where
-  the next reader will see it.
-- **Recipes** are one good way, worked out on one kind of game: walking a grid in order, per-cell
-  buckets, typed arrays per cell, a particular set of draw passes. Use one when the game is of
-  that kind. A different game finds its own, and keeps the invariants.
+- **Invariants** apply to every game, regardless of its architecture. Rendering must never modify game state. Every piece of state and every cache must have a single owner. Data structures must not grow without a bound. Pure layers must remain pure. Claims must be supported by checks.
+- **Defaults** describe the recommended approach unless a game has a reason to use a different one. Examples include fixed simulation ticks, rendering between ticks, caching unchanged data, and establishing performance budgets. A game may depart from a default, but it must document the reason where future maintainers can find it.
+- **Recipes** describe practical approaches for specific types of games. Examples include traversing grids in a defined order, organizing data into per-cell buckets, using typed arrays for cell data, and organizing rendering into particular passes. Use a recipe when it fits the game. Otherwise, choose a different approach that still preserves the invariants.
 
-## The layers
+## Architecture layers
 
 ```
 the game                    state, commands, tick rules, render loop and passes, panels
-                            written per game, in the game's repository
-  ↑ may use
+                            written in the game's own repository
+ ↑ may use
 private layers              features built on iio that their owner keeps private
 (optional)
-  ↑
+ ↑
 iio Engine game state model iioengine              Game, Scene, Entity
-(optional)                  iioengine/templates/*  whole games driven by a manifest   (to come)
-  ↑
-iio Engine kernel           iioengine/kernel       runs anywhere                      (to come)
-                            iioengine/browser      needs a page                       (to come)
+(optional)                  iioengine/templates/*  manifest-driven games          (to come)
+ ↑
+iio Engine kernel           iioengine/kernel       environment-independent modules (to come)
+                            iioengine/browser      browser-dependent modules       (to come)
 
-  beside all of it
-iio Engine checks           npx iioengine check    layer imports, purity, sizes       (to come)
-iio Engine harness          iioengine/harness      headless runs, replay, timing      (to come)
-iio Engine formats          iioengine/formats      manifest and scene schemas         (to come)
+ shared across all layers
+iio Engine checks           npx iioengine check    layer imports, purity, sizes    (to come)
+iio Engine harness          iioengine/harness      headless runs, replay, timing    (to come)
+iio Engine formats          iioengine/formats      manifest and scene schemas      (to come)
 ```
 
-A layer uses only what is below it. Nothing in iio imports a game or a private layer, and the kernel imports nothing from `Game`, `Scene` or `Entity`.
+Dependencies flow downward: a layer may use layers below it, but it must never depend on a layer above it. iio Engine must not import code from a game or a private layer. The kernel must not depend on `Game`, `Scene`, or `Entity`.
 
-## The pages
+Both the private layers and the built-in game state model are optional.
 
-| Page | What it covers | Read it when you |
+## Documentation index
+
+| Page | What it covers | When to read it |
 |---|---|---|
-| [Choosing a game state model](game-state-model.md) | iio's game state model, templates, a custom one, and how to pick | start a game |
-| [A custom game state model](custom-game-state-model.md) | Layers and the import rule, state, commands, the fixed tick, events, saves | build or change a game that has one |
-| [Drawing](drawing.md) | The frame, passes, caches, hot-path rules, budgets | draw anything every frame in such a game |
-| [The kernel](kernel.md) | What the shared modules are, their rules, what stays in a game | need something a game should not write again |
-| [Checks and specs](checks.md) | The checks, their config and limits, and the docs a game keeps for its agents | set up a game, or a check fails |
-| [The harness](harness.md) | Headless runs, state hashes, replay, timing, rendering to an image | need to show a change works |
-| [Formats and MCP](formats-and-mcp.md) | The asset manifest, the scene description, and Varia MCP, which serves iio's guide, docs and formats to an agent with no shell | read or write a manifest, or build with no installed package |
-| [Private layers](private-layers.md) | Building on iio without publishing the result | keep part of a game private |
+| [Choosing a game state model](game-state-model.md) | The built-in model, game templates, custom models, and how to choose between them | When starting a game |
+| [A custom game state model](custom-game-state-model.md) | Layers, import rules, state, commands, fixed ticks, events, and saves | When building or modifying a game with a custom state model |
+| [Drawing](drawing.md) | Frames, render passes, caches, performance-critical code, and budgets | When implementing per-frame rendering in a game with a custom state model |
+| [The kernel](kernel.md) | Shared modules, their design rules, and which responsibilities belong in game code | When deciding whether to implement a feature in the game or use a shared module |
+| [Checks and specs](checks.md) | Automated checks, configuration, limitations, and documentation requirements for coding agents | When setting up a game or resolving a failed check |
+| [The harness](harness.md) | Headless execution, state hashing, input replay, performance measurement, and rendering to images | When verifying that a change works |
+| [Formats and MCP](formats-and-mcp.md) | Asset manifests, scene descriptions, and Varia MCP, which provides agents without shell access with iio's guide, documentation, and formats | When reading or writing a manifest, or building without an installed package |
+| [Private layers](private-layers.md) | Extending iio without publishing the resulting code | When keeping shared or game-specific features private |
 
-The iio game state model itself is documented in the rest of this site: [Concepts](../guide/concepts.md),
-the pages for each view, and the [API reference](/api/). The guide that ships in the package is at
-<https://docs.iioengine.com/GUIDE.md>.
+The rest of the site documents iio's built-in game state model, including [Concepts](../guide/concepts.md), the documentation for each view, and the [API reference](/api/). The guide included with the package is available at <https://docs.iioengine.com/GUIDE.md>.
 
 ## Status
 
-True today:
+Available today:
 
-- The iio game state model, `iioengine`, with its five views, collisions, input, assets and camera.
-- Optional Box2D physics, `iioengine/box2d`.
-- `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
+- The built-in game state model, `iioengine`, including its five views, collision detection, input handling, asset loading, and camera.
+- Optional Box2D physics through `iioengine/box2d`.
+- The packaged `GUIDE.md` and the `npx iioengine agents` command, which directs a game's coding agents to the guide.
 
 To come:
 
-- `iioengine/kernel`, `iioengine/browser`, `iioengine/harness`, `iioengine/formats` and
-  `iioengine/templates/*`. Today everything is exported from `iioengine`;
-  [The kernel](kernel.md#status) lists which of those exports work on their own and which need
-  the iio game state model.
-- `npx iioengine check` and `npx iioengine init`.
+- `iioengine/kernel`, `iioengine/browser`, `iioengine/harness`, `iioengine/formats`, and `iioengine/templates/*`. Today, everything is exported from `iioengine`. [The kernel](kernel.md#status) identifies which existing exports can be used independently and which require the built-in game state model.
+- The `npx iioengine check` and `npx iioengine init` commands.
 - Varia MCP, described in [Formats and MCP](formats-and-mcp.md).
