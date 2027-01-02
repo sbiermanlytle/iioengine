@@ -28,7 +28,7 @@ const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
  * The tokens of `source`. Each is `{ kind, text, line }`, where `kind` is `word`, `number`,
  * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
  * when it has a `${}`), `regex`, `tag` (a whole JSX element) or `punct` (one character, or `++`,
- * `--`, `...` or `${`). The code inside each `${}` of a template, and each `{}` of an element, comes before
+ * `--`, `...`, `${` or the `$}` that closes one). The code inside each `${}` of a template, and each `{}` of an element, comes before
  * the template's or element's own token, after a `${` of its own. So do an element's type arguments.
  *
  * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
@@ -141,6 +141,7 @@ export function tokens(text, onComment, jsx = false) {
       push('punct', '${')
       const types = source.slice(start, i)
       for (const token of tokens(types)) out.push({ ...token, line: token.line + line - 1, ...(token.endLine ? { endLine: token.endLine + line - 1 } : {}) })
+      push('punct', '$}')
       line += types.split('\n').length - 1
     }
     // Attributes, to the end of the opening tag.
@@ -258,6 +259,7 @@ export function tokens(text, onComment, jsx = false) {
         i++
       } else if (c === ')' || c === ']' || c === '}') {
         if (inTemplate && c === '}' && open.length === 0) {
+          push('punct', '$}')
           i++
           return true
         }
@@ -391,14 +393,15 @@ function callEntry(list, k, name, line) {
   return text === null ? { kind: 'unreadable', specifier: `${name}(…)`, line } : { kind: 'exact', specifier: text, line }
 }
 
+const isOpening = (token) => token?.kind === 'punct' && ['(', '[', '{', '${'].includes(token.text)
+const isClosing = (token) => token?.kind === 'punct' && [')', ']', '}', '$}'].includes(token.text)
+
 /** The index of the bracket that is open at `i`; -1 when none is. */
 export function openedBy(list, i) {
   let depth = 0
   for (let k = i - 1; k >= 0; k--) {
-    const { kind, text } = list[k]
-    if (kind !== 'punct') continue
-    if (')]}'.includes(text)) depth++
-    else if (['(', '[', '{', '${'].includes(text) && depth-- === 0) return k
+    if (isClosing(list[k])) depth++
+    else if (isOpening(list[k]) && depth-- === 0) return k
   }
   return -1
 }
@@ -406,24 +409,78 @@ export function openedBy(list, i) {
 /** Whether a parameter with a type starts at `k`: `a: T` or `{ a }: T`, in the brackets of a function. */
 const isTypedParameter = (list, k) => (is(list[k - 1], 'punct', '(') || is(list[k - 1], 'punct', ',')) && hasType(list, k) && is(list[openedBy(list, k)], 'punct', '(')
 
+/** The index of the bracket that closes the one at `open`; the list's length when none does. */
+export function closedBy(list, open) {
+  let depth = 0
+  for (let k = open; k < list.length; k++) {
+    if (isOpening(list[k])) depth++
+    else if (isClosing(list[k]) && --depth === 0) return k
+  }
+  return list.length
+}
+
+/** Words that start a statement or a declaration, so what is before one on the line above has ended. */
+const STATEMENT_WORD = new Set(['export', 'import', 'const', 'let', 'var', 'function', 'class', 'interface', 'type', 'enum', 'declare', 'if', 'for', 'while', 'return'])
+
+/** Where the type or the expression that starts at `k` ends: the index after its last token. */
+function runEnd(list, k, stopsAt = () => false) {
+  for (let at = k; at < list.length; at++) {
+    const token = list[at]
+    if (isClosing(token) || is(token, 'punct', ';') || is(token, 'punct', ',')) return at
+    if (at > k) {
+      if (stopsAt(at)) return at
+      const prev = list[at - 1]
+      const ended = prev.value || prev.text === 'void' || STATEMENT_WORD.has(token.text)
+      if (token.kind === 'word' && ended && token.line > (prev.endLine ?? prev.line) && !['in', 'instanceof', 'as', 'satisfies'].includes(token.text)) return at
+    }
+    if (isOpening(token)) at = closedBy(list, at)
+  }
+  return list.length
+}
+
+/** Where the function whose parameters are in the `(` at `open` ends; a type's ends with the type. */
+function functionEnd(list, open) {
+  const isArrow = (at) => is(list[at], 'punct', '=') && is(list[at + 1], 'punct', '>')
+  let k = closedBy(list, open) + 1
+  // The type of what it returns. A `{` after a whole type is the body.
+  if (is(list[k], 'punct', ':')) k = runEnd(list, k + 1, (at) => isArrow(at) || (is(list[at], 'punct', '{') && !['|', '&'].includes(list[at - 1].text)))
+  if (isArrow(k)) k += 2
+  else if (!is(list[k], 'punct', '{')) return k
+  return is(list[k], 'punct', '{') ? closedBy(list, k) : runEnd(list, k)
+}
+
 /**
- * Whether the `require` at `i` is where the file gives that name to something of its own. One made
- * with `createRequire` loads modules like the usual one, and a `declare` says the usual one is there.
- * So does a parameter with no type, which is how a module's wrapper is handed it.
+ * Where the name `require` is the file's own, when the one at `i` gives it to something: the first
+ * index and the one it ends before, or null when it does not. One made with `createRequire` loads modules like the usual
+ * one, and a `declare` says the usual one is there. So does a parameter with no type, which is how a
+ * module's wrapper is handed it.
  */
-function namesRequire(list, i) {
+function ownRequire(list, i) {
   const prev = list[i - 1]
-  if (is(list[i - 2], 'word', 'declare')) return false
-  if (is(prev, 'word', 'function') || isTypedParameter(list, i)) return true
-  // Taken apart: `const { require } = tools`, `({ require }: Tools) =>`.
   const next = list[i + 1]
+  if (is(list[i - 2], 'word', 'declare')) return null
+  /** The function whose parameter starts at `k`. */
+  const inFunction = (k) => [k, functionEnd(list, openedBy(list, k))]
+  /** The block that holds what is declared at `k`. */
+  const inBlock = (k) => {
+    let open = openedBy(list, k)
+    while (open >= 0 && !is(list[open], 'punct', '{')) open = openedBy(list, open)
+    return open < 0 ? [0, list.length] : [open, closedBy(list, open)]
+  }
+  const declares = (token) => token?.kind === 'word' && ['const', 'let', 'var'].includes(token.text)
+  if (is(prev, 'word', 'function')) return inBlock(i)
+  if (isTypedParameter(list, i)) return inFunction(i)
+  // Taken apart: `const { require } = tools`, `({ require }: Tools) =>`.
   if (is(next, 'punct', ',') || is(next, 'punct', '}') || is(next, 'punct', '=')) {
     const open = openedBy(list, i)
-    if (is(list[open], 'punct', '{') && (['const', 'let', 'var'].includes(list[open - 1]?.text) || isTypedParameter(list, open))) return true
+    if (is(list[open], 'punct', '{')) {
+      if (declares(list[open - 1])) return inBlock(open)
+      if (isTypedParameter(list, open)) return inFunction(open)
+    }
   }
-  if (prev?.kind !== 'word' || !['const', 'let', 'var'].includes(prev.text)) return false
-  for (let k = i + 1; k < list.length && list[k].line === list[i].line; k++) if (is(list[k], 'word', 'createRequire')) return false
-  return true
+  if (!declares(prev)) return null
+  for (let k = i + 1; k < list.length && list[k].line === list[i].line; k++) if (is(list[k], 'word', 'createRequire')) return null
+  return inBlock(i)
 }
 
 /**
@@ -438,24 +495,27 @@ function namesRequire(list, i) {
  *
  * `jsx` says the source may hold JSX.
  *
- * A file that gives the name `require` to something of its own, such as a check it imports, calls
+ * Where a file gives the name `require` to something of its own, such as a check it imports, it calls
  * that and no module.
  */
 export function importsOf(source, jsx = false) {
   const list = tokens(source, undefined, jsx)
   const found = []
-  /** The entries that are calls of `require`, and whether that is a name of the file's own. */
-  const required = new Set()
-  let ownRequire = false
+  /** The entries that are calls of `require`, with where each is, and where that is a name of the file's own. */
+  const required = new Map()
+  const own = []
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
     if (is(token, 'word', 'require')) {
       // `require?.(` calls it too.
       const open = is(list[i + 1], 'punct', '?') && is(list[i + 2], 'punct', '.') ? i + 3 : i + 1
-      if (namesRequire(list, i)) ownRequire = true
-      else if (is(list[open], 'punct', '(') && !is(list[open + 1], 'punct', ')') && !is(list[i - 1], 'punct', '.') && !is(list[i - 1], 'punct', '#') && !is(list[i - 1], 'word', 'function') && !isMethod(list, i)) {
+      const scope = ownRequire(list, i)
+      // `module.require(` is the usual one, and that of anything else is a method.
+      const ofModule = is(list[i - 1], 'punct', '.') && is(list[i - 2], 'word', 'module') && !is(list[i - 3], 'punct', '.')
+      if (scope) own.push(scope)
+      else if (is(list[open], 'punct', '(') && !is(list[open + 1], 'punct', ')') && (ofModule || !is(list[i - 1], 'punct', '.')) && !is(list[i - 1], 'punct', '#') && !is(list[i - 1], 'word', 'function') && !isMethod(list, i)) {
         const entry = callEntry(list, open + 1, 'require', token.line)
-        required.add(entry)
+        if (!ofModule) required.set(entry, i)
         found.push(entry)
       }
       continue
@@ -491,14 +551,14 @@ export function importsOf(source, jsx = false) {
     if (is(list[k], 'word', 'from') && literal(list[k + 1]) !== null) {
       found.push({ kind: 'exact', specifier: literal(list[k + 1]), line: token.line })
       // `import { check as require } from`, and not `import { require as load } from`.
-      if (token.text === 'import' && list.slice(i + 1, k).some((item, at) => is(item, 'word', 'require') && !is(list[i + at + 2], 'word', 'as'))) ownRequire = true
+      if (token.text === 'import' && list.slice(i + 1, k).some((item, at) => is(item, 'word', 'require') && !is(list[i + at + 2], 'word', 'as'))) own.push([0, list.length])
     } else if (token.text === 'import' && is(list[k], 'punct', '=') && is(list[k + 1], 'word', 'require') && is(list[k + 2], 'punct', '(')) {
       found.push(callEntry(list, k + 3, 'require', token.line))
       // Read here, so not again as a call.
       i = k + 1
     }
   }
-  return ownRequire ? found.filter((entry) => !required.has(entry)) : found
+  return found.filter((entry) => !required.has(entry) || !own.some(([from, to]) => required.get(entry) >= from && required.get(entry) < to))
 }
 
 /**

@@ -215,16 +215,35 @@ describe('reading imports', () => {
     // What a module's wrapper is handed, and a property of that name.
     expect(exact('define((require, exports) => { exports.a = require("./a") })')).toEqual(['./a'])
     expect(exact('const a = f({ b, require: 1 }, on ? require : null)\nrequire("./a")')).toEqual(['./a'])
+    expect(exact('module.require("./a")\nmodule.require?.("./b")')).toEqual(['./a', './b'])
     // Once, and not again as a call.
     expect(importsOf('import type a = require("./a")')).toHaveLength(1)
   })
 
   it('does not take another thing called require for a module', () => {
-    for (const source of ['loader.require("./a")', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'export const f = (require: (n: string) => number, n: string) => require(n)', 'export function f(n: string, require?: (n: string) => number) { return require?.(n) }', 'const { a, require } = tools\nrequire(a)', 'export const f = ({ require }: Tools, n: string) => require(n)', 'const a = "require(b)" // require("./a")']) {
+    for (const source of ['loader.require("./a")', 'a.module.require("./a")', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'export const f = (require: (n: string) => number, n: string) => require(n)', 'export function f(n: string, require?: (n: string) => number) { return require?.(n) }', 'const { a, require } = tools\nrequire(a)', 'export const f = ({ require }: Tools, n: string) => require(n)', 'const a = "require(b)" // require("./a")']) {
       expect(importsOf(source)).toEqual([])
     }
     expect(exact('import { check as require } from "./check"\nrequire(a > 0)')).toEqual(['./check'])
     expect(exact('import { require as load } from "./check"\nrequire("./a")')).toEqual(['./check', './a'])
+  })
+
+  it('takes require for a name of the file\'s own only where it is one', () => {
+    for (const source of [
+      'export type Load = (require: (n: string) => unknown) => void\nexport const a = require("./a")',
+      'export type Load = (require: string) => { a: 1 }\nrequire("./a")',
+      'interface L { load(require: string): void }\nrequire("./a")',
+      'interface L {\n  load(require: string): { a: 1 }\n  b: 1\n}\nrequire("./a")',
+      'const f = (require: F) => require("./b")\nrequire("./a")',
+      'const f = (require: F): number =>\n  require("./b") +\n  require("./c"), g = require("./a")',
+      'function f(require: F): { a: 1 } { return require("./b") }\nrequire("./a")',
+      'function f({ require }: F) { return `${require("./b")}` }\nrequire("./a")',
+      'function f() { const require = g; return require("./b") }\nrequire("./a")',
+      'function f() { const { require } = g; if (a) { require("./b") } }\nrequire("./a")',
+      'class A { b(require: F) { require("./b") } c() { require("./a") } }',
+    ]) {
+      expect(exact(source)).toEqual(['./a'])
+    }
   })
 
   it('reports an import that is worked out when the code runs', () => {
@@ -737,6 +756,7 @@ describe('names a pure layer may not use', () => {
       'const a = {\n  b: 1,\n  Date()\n  {\n    return 1\n  },\n}',
       'class A extends mix(B)\n{\n  a = 1\n  Date()\n  {\n    return 1\n  }\n  Intl = 2\n  Function\n}',
       'enum A { Date, Intl = 2, Function }',
+      'class A { a = `${1}`; Date<T>(b: T) {} }',
       'f({ Date() { return 1 } }, on ? { eval<T>(a: T) {} } : null)',
     ]) {
       expect(rules(source)).toEqual([])
@@ -747,11 +767,11 @@ describe('names a pure layer may not use', () => {
   })
 
   it('refuses a constructor that is taken apart', () => {
-    for (const source of ['const { constructor } = a', 'const { b, constructor } = a', 'const { constructor = b, c } = a', 'const { constructor: b } = a', 'const f = ({ constructor }) => constructor.name', 'const f = ({ constructor }: A, b: number): string => b', 'function f(a, { constructor }) {}', '({ constructor } = a)', 'const { b: { constructor } } = a', 'for (const [{ constructor: b }] of a) {}']) {
+    for (const source of ['const { constructor } = a', 'const { b, constructor } = a', 'const { constructor = b, c } = a', 'const { constructor: b } = a', 'const f = ({ constructor }) => constructor.name', 'const f = ({ constructor }: A, b: number): string => b', 'function f(a, { constructor }) {}', '({ constructor } = a)', 'const { b: { constructor } } = a', 'for (const [{ constructor: b }] of a) {}', 'const { a = `${1}`, constructor } = b']) {
       expect(rules(source)).toContain('pure/reach')
     }
     // Put together, and not taken apart.
-    for (const source of ['const a = { constructor }', 'const a = { b: { constructor }, c: 1 }', 'f({ b, constructor })', 'export { constructor }', 'const a = { constructor: B }', 'const a = on ? { constructor } : null', 'if (a) { constructor = b }', 'interface A { constructor: B }']) {
+    for (const source of ['const a = { constructor }', 'const a = { b: { constructor }, c: 1 }', 'f({ b, constructor })', 'export { constructor }', 'const a = { constructor: B }', 'const a = on ? { constructor } : null', 'export const f = (constructor: number) => ({ constructor })', 'if (a) { constructor = b }', 'interface A { constructor: B }']) {
       expect(rules(source)).toEqual([])
     }
     expect(rules('class A { constructor(a: number) {} }\nclass B { private constructor() {} }\nconst make = (a, constructor, b) => build(constructor, a)')).toEqual([])
@@ -882,6 +902,21 @@ describe('type-checking the pure layers with no browser', () => {
     expect(rules()).toEqual([])
     write('src/sim/b.ts', 'export const title = () => document.title\n')
     expect(rules()).toEqual(['pure/browser src/sim/b.ts:1'])
+  }, 15_000)
+
+  it('keeps the root folder that leads from a built file to its source', () => {
+    const options = { strict: true, target: 'es2022', module: 'nodenext', moduleResolution: 'nodenext', outDir: 'dist' }
+    write('package.json', JSON.stringify({ name: 'game', type: 'module', imports: { '#k': './dist/sim/k.js' } }))
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { ...options, rootDir: 'src' }, include: ['src'] }))
+    write('src/sim/k.ts', 'export const k = 1\n')
+    write('src/sim/a.ts', "export { k } from '#k'\n")
+    expect(rules()).toEqual([])
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+    // With none, the compiler may ask for one.
+    write('tsconfig.json', JSON.stringify({ compilerOptions: options, include: ['src'] }))
+    write('src/sim/a.ts', "export { k } from './k.js'\n")
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
   }, 15_000)
 
   it('refuses a file the compiler is told to pass over', () => {

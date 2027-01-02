@@ -72,8 +72,8 @@ file. What follows a `?` in a path, as in `./map.ts?raw`, is left out. A layer t
 file may be outside, and a test may use helpers there. Package names are not in a layer and pass.
 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
-`require` under another name (`const load = createRequire(…)`) or called in a file that gives the
-name `require` to something of its own, a path outside `root` whose ending is not one of code
+`require` under another name (`const load = createRequire(…)`) or taken from elsewhere
+(`const require = window.require`), a path outside `root` whose ending is not one of code
 (`../../vite.config`), JSX in a `.js` file, an import on the same line as a
 function, a class or a generic type written out and then divided (`function () {} / 2`,
 `n as Score<number> / 2`), a data file with the name of the layer's folder beside it (`src/sim.json`,
