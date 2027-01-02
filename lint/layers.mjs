@@ -1,7 +1,7 @@
 // The layer, file-kind and size rules of `npx iioengine lint`. Each function takes a file's path
 // (with forward slashes, from the project's root) and its text, and returns findings.
 //
-// The checks read the plain ways of importing and refuse the rest. What they leave unread on
+// The rules read the plain ways of importing and refuse the rest. What they leave unread on
 // purpose is listed in docs/architecture/linter.md.
 import { posix } from 'node:path'
 import { cssImportsOf, importsOf } from './scan.mjs'
@@ -26,11 +26,11 @@ export const RULES = {
     fix: 'Move what is needed into a layer.',
   },
   'layers/unreadable': {
-    why: 'An import worked out when the code runs can lead to any folder, so the check cannot say which layer it reaches.',
+    why: 'An import worked out when the code runs can lead to any folder, so the linter cannot say which layer it reaches.',
     fix: 'Name the module in a plain string.',
   },
   'layers/glob': {
-    why: 'import.meta.glob imports whatever files match when the game is built, so no check can say which folders or tests it takes in.',
+    why: 'import.meta.glob imports whatever files match when the game is built, so the linter cannot say which folders or tests it takes in.',
     fix: 'Import each module by name.',
   },
   'layers/test-import': {
@@ -38,7 +38,7 @@ export const RULES = {
     fix: 'Move the shared code out of the test file into a module both import.',
   },
   'files/kind': {
-    why: 'The checks read the kinds of file the config lists; code in a file with another ending would be built into the game unchecked.',
+    why: 'The linter reads the kinds of file the config lists; code in a file with another ending would be built into the game unchecked.',
     fix: 'Give the file one of the listed endings, or add its ending to "kinds" in iio.config.json.',
   },
   'sizes/max': {
@@ -113,12 +113,12 @@ export function importFindings(path, source, config) {
 
 /**
  * A finding for the kind of file `path` is, or null. A `.module.css` file is a CSS Module, whose
- * `composes` and `@value` import other stylesheets in ways the layer check does not read.
+ * `composes` and `@value` import other stylesheets in ways the layer rule does not read.
  */
 export function kindFinding(path, config) {
   if (path.endsWith('.module.css')) return finding('files/kind', path, 'the source does not use CSS Modules; name the file .css and pull in others with @import')
   const ending = path.slice(path.lastIndexOf('.') + 1)
-  return path.includes('.') && config.kinds.includes(ending) ? null : finding('files/kind', path, `the source holds ${config.kinds.map((kind) => `.${kind}`).join(', ')} files; this one is not checked`)
+  return path.includes('.') && config.kinds.includes(ending) ? null : finding('files/kind', path, `the source holds ${config.kinds.map((kind) => `.${kind}`).join(', ')} files; this one is not read`)
 }
 
 /** Lines of `source`, as an editor counts them. */

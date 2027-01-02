@@ -8,8 +8,8 @@ The iio Engine linter reads a game's source without running it and holds it to t
 
 ## The rules
 
-Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs nothing
-installed but iio Engine.
+Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs iio Engine
+installed and, for a game with pure layers, TypeScript.
 
 | Rule | What it holds |
 |---|---|
@@ -18,7 +18,7 @@ installed but iio Engine.
 | Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached; and they do not name the clock, unseeded chance or formatting by the machine's language, which are part of the language |
 | Sizes | A file's warning line count and its hard limit |
 | Assertions | `!` only on a read by number from a list, `list[i]!` |
-| Determinism | A fixed seed and command script reach the same state hash every run |
+| Determinism (to come) | A fixed seed and command script reach the same state hash every run |
 
 `--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
 `warning`; only errors fail the run), the `file` and `line`, a `message`, `why` the rule exists
@@ -138,7 +138,7 @@ failed check still commits.
 **The linter.** True today: `npx iioengine lint` with the layers, kinds, purity, sizes and assertions rules,
 `--json`, and `iio.config.json`.
 
-To come: the determinism check, and the rule that the docs' layer table matches the config. A game that wants those now writes them as scripts in its own repository.
+To come: the determinism rule, and the rule that the docs' layer table matches the config. A game that wants those now writes them as scripts in its own repository.
 
 **The agent docs.** True today: `npx iioengine agents`, which points a game's agents at the guide for the iio game state model.
 
