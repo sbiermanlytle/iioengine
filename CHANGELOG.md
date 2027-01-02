@@ -8,8 +8,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Added
 
-- **`npx iioengine check`** checks a game's source against `iio.config.json`: which top-level folder
-  may import which, that the source holds only the kinds of file the checks read, file sizes, that
+- **`npx iioengine lint`** checks a game's source against `iio.config.json`: which top-level folder
+  may import which, that the source holds only the kinds of file the linter reads, file sizes, that
   the layers marked `pure` type-check with no browser and name no clock, unseeded chance or locale,
   and that `!` is used only as `list[i]!`. It exits 1 when a rule is broken, and `--json` gives each
   finding its rule, file, line, reason and fix. It needs nothing installed but iio, and the game's
