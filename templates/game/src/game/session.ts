@@ -1,8 +1,5 @@
-// One game being played on a canvas: its state, its loop and the player's pointer. This is the
-// only layer that knows about the page.
+// One game being played on a canvas: its state, its loop and the player's pointer.
 import { Loop } from 'iioengine/browser'
-import { draw } from '../render/draw'
-import { fitView, tileAt, type View } from '../render/layout'
 import { issue } from '../sim/commands'
 import { createGame, type GameState } from '../sim/state'
 import { step } from '../sim/step'
@@ -10,39 +7,43 @@ import { step } from '../sim/step'
 /** Ticks the simulation advances each second. */
 export const TICKS_PER_SECOND = 30
 
+/** What a session needs of whatever draws the game. `main.ts` hands it one, made in `render/`. */
+export interface SessionPicture {
+  /** Fits the picture to the canvas's size on the page. It is blank until drawn again. */
+  resize(state: GameState): void
+  /** Draws `state`, with `hover` (a tile number, or -1) marked. */
+  draw(state: GameState, hover: number): void
+  /** The tile at a point in CSS pixels from the canvas's top-left corner, or -1. */
+  tileAt(state: GameState, x: number, y: number): number
+}
+
 export interface Session {
   readonly state: GameState
   /** Stops the loop and takes the listeners off the canvas. Safe more than once. */
   destroy(): void
 }
 
-/** Starts a game from `seed` on `canvas`. Click raises a tile; shift-click lowers it. */
-export function startSession(canvas: HTMLCanvasElement, seed: number): Session {
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('This canvas has no 2D context')
+/** Starts a game from `seed` on `canvas`, drawn by `picture`. Click raises a tile; shift-click lowers it. */
+export function startSession(canvas: HTMLCanvasElement, picture: SessionPicture, seed: number): Session {
   const state = createGame(seed)
-  let view: View = { scale: 1, x: 0, y: 0 }
-  let width = 0
-  let height = 0
   let hover = -1
+  // Whether the picture is out of date. A frame in which nothing changed draws nothing.
+  let stale = true
 
-  function resize(): void {
-    const ratio = window.devicePixelRatio || 1
-    const box = canvas.getBoundingClientRect()
-    width = box.width
-    height = box.height
-    canvas.width = Math.round(width * ratio)
-    canvas.height = Math.round(height * ratio)
-    context?.setTransform(ratio, 0, 0, ratio, 0, 0)
-    view = fitView(state, width, height)
+  const resize = (): void => {
+    picture.resize(state)
+    stale = true
   }
-
+  const pointAt = (tile: number): void => {
+    if (tile !== hover) stale = true
+    hover = tile
+  }
   const tileUnder = (event: PointerEvent): number => {
     const box = canvas.getBoundingClientRect()
-    return tileAt(state, view, event.clientX - box.left, event.clientY - box.top)
+    return picture.tileAt(state, event.clientX - box.left, event.clientY - box.top)
   }
-  const onMove = (event: PointerEvent): void => void (hover = tileUnder(event))
-  const onLeave = (): void => void (hover = -1)
+  const onMove = (event: PointerEvent): void => pointAt(tileUnder(event))
+  const onLeave = (): void => pointAt(-1)
   const onDown = (event: PointerEvent): void => {
     const tile = tileUnder(event)
     if (tile >= 0) issue(state, { kind: event.shiftKey ? 'lower' : 'raise', tile })
@@ -50,11 +51,14 @@ export function startSession(canvas: HTMLCanvasElement, seed: number): Session {
 
   const loop = new Loop(
     () => {
-      step(state)
-      // Nothing here reads events yet; a game with sound or a log would, before emptying them.
-      state.events.length = 0
+      // A game with sound or a log would read the events here too.
+      for (const event of step(state)) if (event.kind === 'levelChanged') stale = true
     },
-    () => draw(context, state, view, width, height, hover),
+    () => {
+      if (!stale) return
+      stale = false
+      picture.draw(state, hover)
+    },
     { step: 1 / TICKS_PER_SECOND },
   )
 

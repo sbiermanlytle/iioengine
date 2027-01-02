@@ -1,5 +1,5 @@
-// templates/game, the reference game with a custom game state model: iio's checks pass on it as it is
-// written, and fail on it the moment a layer rule is broken. Its own tests (templates/game/tests)
+// templates/game, the reference game with a custom game state model: the linter passes on it as it is
+// written, and fails on it the moment a layer rule is broken. Its own tests (templates/game/tests)
 // run with iio's.
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,13 +24,23 @@ afterEach(() => rmSync(game, { recursive: true, force: true }))
 const rules = () => lint(game).findings.map((item) => `${item.rule} ${item.file}`)
 
 describe('templates/game', () => {
-  it('passes every check, its pure layer type-checked with no browser', () => {
-    expect(lint(game)).toEqual({ ok: true, findings: [], files: 8 })
+  it('passes the linter, its pure layer type-checked with no browser', () => {
+    expect(lint(game)).toEqual({ ok: true, findings: [], files: 9 })
   })
 
   it('fails when the simulation imports drawing', () => {
     writeFileSync(join(game, 'src/sim/bad.ts'), "import { RADIUS } from '../render/layout'\nexport const r = RADIUS\n")
     expect(rules()).toEqual(['layers/import src/sim/bad.ts'])
+  })
+
+  it('fails when the session imports drawing, which main.ts hands to it', () => {
+    writeFileSync(join(game, 'src/game/bad.ts'), "import { RADIUS } from '../render/layout'\nexport const r = RADIUS\n")
+    expect(rules()).toEqual(['layers/import src/game/bad.ts'])
+  })
+
+  it('names every package its tests and scripts need', () => {
+    const { devDependencies } = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> }
+    expect(Object.keys(devDependencies).sort()).toEqual(['happy-dom', 'typescript', 'vite', 'vitest'])
   })
 
   it('fails when the simulation reads the page, the clock or unseeded chance', () => {

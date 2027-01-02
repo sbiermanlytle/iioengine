@@ -1,5 +1,5 @@
-// Events: what the simulation reports happened during a tick. They carry tile numbers, never
-// references into state.
+// Events: what `step` returns to say what happened during a tick. They are not part of the state,
+// and carry tile numbers, never references into it.
 import type { Command } from './commands'
 
 export type GameEvent =

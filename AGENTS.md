@@ -35,7 +35,7 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 |---|---|
 | `npm test` | Every test once (`npx vitest run tests/scene.test.ts -t "timers"` for one) |
 | `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
-| `npm run typecheck` | `tsc` over `src`, `tests`, `demos` and `docs/tutorials` |
+| `npm run typecheck` | `tsc` over `src`, `tests`, `demos`, `templates` and `docs/tutorials` |
 | `npm run lint` | iio Engine's own `iioengine lint` on `src`: the layers, that `kernel/` needs no browser, clock or chance, file sizes, and `!` |
 | `npm run build` | `dist/`: ES build of the five entries, UMD build of the core, declarations |
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |

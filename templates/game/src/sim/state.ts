@@ -2,7 +2,6 @@
 // data only, so it can be saved, hashed and copied.
 import { fbm, makeNoise, makeRng, seededRandom, type RandomState } from 'iioengine/kernel'
 import type { Command } from './commands'
-import type { GameEvent } from './events'
 
 /** The highest a tile can be raised. Level 0 is sea. */
 export const MAX_LEVEL = 5
@@ -19,8 +18,6 @@ export interface GameState {
   level: number[]
   /** Commands waiting for the next tick, in the order they were issued. */
   pending: Command[]
-  /** What has happened since whoever reads events last emptied the list. */
-  events: GameEvent[]
 }
 
 /** A new game: islands made from `seed`. The same seed and commands always play out the same. */
@@ -35,5 +32,5 @@ export function createGame(seed: number, cols = 24, rows = 14): GameState {
       level.push(Math.max(0, Math.min(MAX_LEVEL, Math.round(height * Math.min(1, edge) * (MAX_LEVEL + 1) - 1))))
     }
   }
-  return { tick: 0, random: seededRandom(seed), cols, rows, level, pending: [], events: [] }
+  return { tick: 0, random: seededRandom(seed), cols, rows, level, pending: [] }
 }
