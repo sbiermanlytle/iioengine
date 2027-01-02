@@ -52,6 +52,8 @@ export class Perf<S extends string = string> {
   private lapStart = 0
   /** Whether `begin()` has been called for a frame that has not ended: timing may be switched on part-way through one. */
   private begun = false
+  /** Calls of `begin()` and `end()` that had no partner. */
+  private strays = 0
 
   /** Creates a timer that is not enabled. Throws if a span name is repeated or `window` is under 1. */
   constructor(options: PerfOptions<S>) {
@@ -78,10 +80,12 @@ export class Perf<S extends string = string> {
     this.count = 0
     this.cursor = 0
     this.begun = false
+    this.strays = 0
   }
 
   /** Call at the start of a frame. */
   begin(): void {
+    if (this.enabled && this.begun) this.strays++
     this.begun = this.enabled
     if (!this.enabled) return
     this.frameStart = this.lapStart = this.now()
@@ -98,7 +102,11 @@ export class Perf<S extends string = string> {
 
   /** Call at the end of a frame. */
   end(): void {
-    if (!this.enabled || !this.begun) return
+    if (!this.enabled) return
+    if (!this.begun) {
+      this.strays++
+      return
+    }
     this.begun = false
     this.totals[this.cursor] = this.now() - this.frameStart
     this.cursor = (this.cursor + 1) % this.window
@@ -108,6 +116,15 @@ export class Perf<S extends string = string> {
   /** How many frames are recorded since the last reset, at most the window. */
   get frames(): number {
     return this.count
+  }
+
+  /**
+   * How many calls since the last reset had no partner: a `begin()` whose frame has not ended, or
+   * that another followed, and an `end()` with no frame begun. What was drawn there was not timed. A
+   * game whose drawing threw part-way has one, and its next frame is timed as usual.
+   */
+  get unpaired(): number {
+    return this.strays + (this.begun ? 1 : 0)
   }
 
   /** Figures for the frames recorded since the last reset, at most the window. */
