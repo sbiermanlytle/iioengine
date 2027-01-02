@@ -6,12 +6,12 @@ disagree, say so instead of picking one.
 
 ## What this is
 
-iio 2 is a 2D game engine for the browser in TypeScript: one entity model drawn through a
+iio Engine 2 is a 2D game engine for the browser in TypeScript: one entity model drawn through a
 projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D road), with
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
 physics is a second entry point, `iioengine/box2d`; the kernel on its own is `iioengine/kernel`,
 and the parts that need a page are `iioengine/browser`. How a game is built on
-iio (which game state model to use, the kernel, checks, the test kit, formats) is the spec in
+iio (which game state model to use, the kernel, the linter, the test kit, formats) is the spec in
 [`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |
@@ -23,7 +23,7 @@ iio (which game state model to use, the kernel, checks, the test kit, formats) i
 | `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), including the spec for agents building games in `docs/architecture/`; plus the rules for changing the engine in `docs/dev-guides/` and the dated records in `docs/dev-logs/` (the design as first written, plans), which the site leaves out and nothing links to |
 | `bin/`, `lint/` | The `iioengine` command a game runs (`agents`, `lint`) and the linter behind `lint`: plain Node `.mjs` with `.d.mts` types beside them, shipped in the package |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
-| `archived-v1/` | iio 1, kept as it was. Never edit it |
+| `archived-v1/` | iio Engine 1, kept as it was. Never edit it |
 
 ## Commands
 
@@ -34,7 +34,7 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 | `npm test` | Every test once (`npx vitest run tests/scene.test.ts -t "timers"` for one) |
 | `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
 | `npm run typecheck` | `tsc` over `src`, `tests`, `demos` and `docs/tutorials` |
-| `npm run lint` | iio's own `iioengine lint` on `src`: the layers, that `kernel/` needs no browser, clock or chance, file sizes, and `!` |
+| `npm run lint` | iio Engine's own `iioengine lint` on `src`: the layers, that `kernel/` needs no browser, clock or chance, file sizes, and `!` |
 | `npm run build` | `dist/`: ES build of the four entries, UMD build of the core, declarations |
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |
 | `npm run lint:package` | `publint` and Are the Types Wrong for every entry |
@@ -66,7 +66,7 @@ The reasons and examples are in the files below.
 14. Where a hook promises it (`onRemove`, moves, `onDestroy`, Box2D contact handlers), a throwing listener leaves nothing half done: finish, run the rest, rethrow the first error.
 15. A game leaves the page as it found it: listeners on its canvas, nothing left after `destroy()`, the host's attributes restored.
 16. Public API changes go through an entry file (`src/index.ts`, or `src/kernel/index.ts` or `src/browser/index.ts` for what belongs to that layer, which `src/index.ts` re-exports) with typed options objects, and are listed in `CHANGELOG.md`.
-17. Nothing from a private project (any game built on iio that is not public) is copied, ported or closely rewritten here until its owner has approved that code; ask first, and say in the PR where it came from and that it was approved.
+17. Nothing from a private project (any game built on iio Engine that is not public) is copied, ported or closely rewritten here until its owner has approved that code; ask first, and say in the PR where it came from and that it was approved.
 
 ## Which file to read
 
