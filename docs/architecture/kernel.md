@@ -18,6 +18,9 @@ with no browser types.
 
 ## Rules a kernel module follows
 
+- **It holds something hard to get right.** An algorithm, a fact about browsers, a piece of maths
+  with edge cases: something a game would otherwise write, and get subtly wrong, and test. A
+  shorter spelling of something easy does not belong here; a top may add one for itself.
 - **It imports nothing from a top.** `Game`, `Scene` and `Entity` are built on the kernel, never
   the other way round.
 - **It can be used alone**, through its documented methods and nothing else. Taking the clock does
