@@ -99,8 +99,9 @@ By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` 
 and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
 `globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
 
-It does not see: a member read by a name put together when the code runs, or what a package the
-pure layer imports does when it runs.
+It does not see: a member read by a name put together when the code runs, what a package the
+pure layer imports does when it runs, or, with TypeScript older than 5.6, an import of a stylesheet or
+another file for its effect alone (`import './a.css'`).
 
 It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
 names written as text, and `new Date(value)` with a value.

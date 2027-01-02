@@ -719,6 +719,16 @@ describe('type-checking the pure layers with no browser', () => {
     expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
   })
 
+  it('refuses a stylesheet, whatever the game says of imports for their effect', () => {
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', noUncheckedSideEffectImports: false } }))
+    write('src/sim/uses.css', 'body {}\n')
+    write('src/sim/setup.ts', 'export const ready = 1\n')
+    write('src/sim/uses.ts', "import './setup'\nexport const a = 1\n")
+    expect(rules()).toEqual([])
+    write('src/sim/uses.ts', "import './uses.css'\nexport const a = 1\n")
+    expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
+  })
+
   it('refuses a package whose types declare names beyond the language, and allows one whose types do not', () => {
     const add = (name: string, types: string) => {
       write(`node_modules/${name}/package.json`, JSON.stringify({ name, version: '1.0.0', types: 'index.d.ts' }))
@@ -755,6 +765,12 @@ describe('type-checking the pure layers with no browser', () => {
     ship('const own = 1\nexport const raw = own\n')
     write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw\n")
     expect(rules()).toEqual([])
+    // Its files are modules, so what they declare is their own, export or not.
+    ship("import './side'\nexport const raw = 1\n")
+    write('node_modules/raw/side.ts', 'const own = 1\nvoid own\n')
+    expect(rules()).toEqual([])
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw + own\n")
+    expect(rules()).toEqual(['pure/browser src/sim/uses.ts:2'])
     // An abstract class of the package's own is no global.
     add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
     write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
