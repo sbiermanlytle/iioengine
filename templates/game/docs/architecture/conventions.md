@@ -4,7 +4,7 @@ Applies to every file under `src/`.
 
 ## Size
 
-- **A source file stays under 800 lines; 1,000 is the hard limit.** `npx iioengine check` warns
+- **A source file stays under 800 lines; 1,000 is the hard limit.** `npx iioengine lint` warns
   over 800 and fails over 1,000.
 - **Split by job, not by line count.** When a file nears the limit, find the second
   responsibility it has taken on and move that out. Do not create `thing2.ts` or `thingUtils.ts`.
@@ -41,7 +41,7 @@ Say which space a value is in, in its name or its type. Conversions live in one 
 
 - `strict` stays on. No `any`, no `as` cast to quiet the checker.
 - `!` is allowed in one place only: on a read by number from a list, `list[i]!`, whose index is in
-  range by construction. `npx iioengine check` refuses the rest.
+  range by construction. `npx iioengine lint` refuses the rest.
 - Data from outside the program (saves, storage, URL parameters) is checked by a parser that
   returns a typed value or an error. It is never cast.
 - `0`, `""` and `-1` are valid values here (tile 0, "no tile"). Test with `=== undefined` or an
@@ -55,4 +55,4 @@ Say which space a value is in, in its name or its type. Conversions live in one 
 ## Status
 
 True today: all of the above. The size limits, the `!` rule and the layer rule are checked by
-`npx iioengine check`; the rest is held by review.
+`npx iioengine lint`; the rest is held by review.

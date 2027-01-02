@@ -4,7 +4,7 @@
 
 `src/` has one folder per layer. A folder imports from itself and from the layers its row names,
 and from nothing else. `iio.config.json` holds this table for the machine, and
-`npx iioengine check` fails on an import that breaks it; when you change one, change the other.
+`npx iioengine lint` fails on an import that breaks it; when you change one, change the other.
 
 | Layer | What it holds | May import | Pure |
 |---|---|---|---|

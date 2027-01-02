@@ -5,7 +5,7 @@
 `npm run check` runs, in order, stopping at the first failure:
 
 1. `tsc --noEmit`: the type check.
-2. `iioengine check`: the layers, that pure layers need no browser, clock or chance, file sizes,
+2. `iioengine lint`: the layers, that pure layers need no browser, clock or chance, file sizes,
    and `!`.
 3. `vitest run`: the tests in `tests/`.
 4. `vite build`: the game builds.

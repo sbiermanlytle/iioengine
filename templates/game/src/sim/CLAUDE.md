@@ -10,5 +10,5 @@ Reference: [`docs/architecture/simulation.md`](../../docs/architecture/simulatio
 - **`applyCommand` never throws for a command a player could issue.** It returns
   `{ ok: false, reason }`.
 - **All chance comes from `state.random`.** No `Math.random`, no clock, no browser objects;
-  `npx iioengine check` refuses them here.
+  `npx iioengine lint` refuses them here.
 - **A new command gets a test** for the case it applies and each case it refuses.
