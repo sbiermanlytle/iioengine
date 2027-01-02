@@ -33,6 +33,7 @@
     "dist",
     "CHANGELOG.md",
     "bin",
+    "lint",
     "GUIDE.md"
   ],
   "sideEffects": false,

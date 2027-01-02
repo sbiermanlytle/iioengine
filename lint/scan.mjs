@@ -1,0 +1,447 @@
+// Reads what a TypeScript or CSS file imports, from its text. Plain Node, no dependencies, so
+// `npx iioengine lint` runs in any game whatever compiler it uses.
+//
+// The TypeScript reader splits the source into tokens (skipping comments, and keeping strings,
+// templates and regular expressions whole), then recognises the forms an import can take. It reads
+// the plain forms and reports the rest as `unreadable`; it is not a parser.
+
+/** The line endings of Windows and of the old Mac, which are read as `\n`. */
+export const LINE_END = /\r\n?/g
+/** A letter of a JSX name, as a pattern: `Hud`, `ui.Panel`, `svg:rect`, `Café`. */
+const NAME_LETTER = '(?:[\\w$.:-]|(?!\\s)[^\\x00-\\x7f])'
+const JSX_NAME = new RegExp(`^${NAME_LETTER}*`)
+const JSX_OPENS = new RegExp(`^<(?:${NAME_LETTER}|>)`)
+const JSX_CLOSES = new RegExp(`^</\\s*(${NAME_LETTER}*)\\s*>`)
+/** The type parameters of an arrow function, as a `.tsx` file writes them: `<T,>` or `<T extends object>`. */
+const TYPE_PARAMETERS = /^<(const\s+)?[^\s<>,=]+\s*(,|=|extends\s)/
+
+/** Words that are followed by an expression: after one, a `/` starts a regular expression and a `!` is "not". */
+export const EXPRESSION_AFTER_WORD = new Set([
+  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'default', 'break', 'continue',
+])
+/** Of those, the words a `{` after which opens a block and not an object. */
+const BLOCK_AFTER_WORD = new Set(['do', 'else'])
+/** Words whose `(…)` is followed by a statement, so what comes after the `)` starts afresh. */
+const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
+
+/**
+ * The tokens of `source`. Each is `{ kind, text, line }`, where `kind` is `word`, `number`,
+ * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
+ * when it has a `${}`), `regex`, `tag` (a whole JSX element) or `punct` (one character, or `++`,
+ * `--`, `...` or `${`). The code inside each `${}` of a template, and each `{}` of an element, comes before
+ * the template's or element's own token, after a `${` of its own. So do an element's type arguments.
+ *
+ * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
+ * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each `//` comment.
+ * `jsx` says the source may hold JSX, as a `.tsx` or `.jsx` file does; its text is not code.
+ */
+export function tokens(text, onComment, jsx = false) {
+  const source = text.replace(LINE_END, '\n')
+  const out = []
+  let i = 0
+  let line = 1
+  const n = source.length
+  const push = (kind, text, extra) => out.push({ kind, text, line, value: kind !== 'punct', ...extra })
+  /** Whether the code so far ends in a value. */
+  const afterValue = () => out[out.length - 1]?.value === true
+
+  /** Whether a `(` here follows the word of a statement, as in `if (`, and not a method of that name. */
+  const opensHead = () => {
+    let at = out.length - 1
+    if (out[at]?.text === 'await' && out[at - 1]?.text === 'for') at--
+    const word = out[at]
+    return word?.kind === 'word' && STATEMENT_HEAD.has(word.text) && out[at - 1]?.text !== '.'
+  }
+  /** Whether a `{` here opens an object written out, and not a block or a body. */
+  const opensObject = () => {
+    const last = out[out.length - 1]
+    if (!last) return false
+    if (last.kind === 'word') return !last.value && !BLOCK_AFTER_WORD.has(last.text)
+    if (last.kind !== 'punct' || ')]};'.includes(last.text)) return false
+    // `=> {` opens a function's body. A `{` straight after a `{` starts a block.
+    return last.text !== '{' && !(last.text === '>' && out[out.length - 2]?.text === '=')
+  }
+
+  /** Reads a template from just after its opening backtick, adding the code in it and then its token. */
+  const template = () => {
+    let plain = true
+    const start = i
+    const startLine = line
+    while (i < n && source[i] !== '`') {
+      if (source[i] === '$' && source[i + 1] === '{') {
+        plain = false
+        push('punct', '${')
+        i += 2
+        code(true)
+        continue
+      }
+      if (source[i] === '\\') i++
+      if (source[i] === '\n') line++
+      i++
+    }
+    push('template', source.slice(start, i), { plain, line: startLine, endLine: line })
+    i++
+  }
+
+  /** Where the regular expression that opens at `i` ends, past its closing `/`; -1 if none closes it on its line. */
+  const regexEnd = () => {
+    let inClass = false
+    for (let k = i + 1; k < n && !/[\n\u2028\u2029]/.test(source[k]); k++) {
+      if (source[k] === '\\') k++
+      else if (source[k] === '[') inClass = true
+      else if (source[k] === ']') inClass = false
+      else if (source[k] === '/' && !inClass) return k + 1
+    }
+    return -1
+  }
+
+  /** Where a `<` was found not to open an element, so it is not tried again. */
+  const notElements = new Set()
+
+  /**
+   * Reads the JSX element that opens at `i`, adding the code in it and then its token. Returns false,
+   * with nothing read, when it is not one: `<T>(x: T) => T` is a type, and never closes.
+   */
+  const element = () => {
+    if (notElements.has(i) || !JSX_OPENS.test(source.slice(i, i + 2)) || TYPE_PARAMETERS.test(source.slice(i, i + 200))) return false
+    const start = { i, line, length: out.length }
+    if (readElement()) {
+      push('tag', '', { line: start.line, endLine: line })
+      return true
+    }
+    notElements.add(start.i)
+    i = start.i
+    line = start.line
+    out.length = start.length
+    return false
+  }
+  /** Reads the code of a `{}` in an element; returns whether it closes. */
+  const braces = () => {
+    push('punct', '${')
+    i++
+    return code(true)
+  }
+  /** Reads an element from its `<` past its end; returns whether it was one. */
+  const readElement = () => {
+    const name = JSX_NAME.exec(source.slice(i + 1, i + 200))[0]
+    i += 1 + name.length
+    // The type arguments of `<List<Item> …>`.
+    if (source[i] === '<') {
+      const start = i
+      let depth = 0
+      do {
+        const c = source[i]
+        if (c === '<') depth++
+        else if (c === '>' && source[i - 1] !== '=') depth--
+        // A `>` in a string closes nothing.
+        else if (c === '"' || c === "'" || c === '`') i = Math.max(i, source.indexOf(c, i + 1))
+        i++
+      } while (i < n && depth > 0)
+      // They are types, where `import("…")` names a module.
+      push('punct', '${')
+      const types = source.slice(start, i)
+      for (const token of tokens(types)) out.push({ ...token, line: token.line + line - 1, ...(token.endLine ? { endLine: token.endLine + line - 1 } : {}) })
+      line += types.split('\n').length - 1
+    }
+    // Attributes, to the end of the opening tag.
+    while (source[i] !== '>') {
+      const c = source[i]
+      if (i >= n) return false
+      if (c === '/' && source[i + 1] === '>') {
+        i += 2
+        return true
+      }
+      if (c === '{') {
+        if (!braces()) return false
+      } else if (c === '<') {
+        if (!readElement()) return false
+      } else if (c === '"' || c === "'" || source.startsWith('/*', i)) {
+        const closing = c === '/' ? '*/' : c
+        const end = source.indexOf(closing, i + closing.length)
+        if (end < 0) return false
+        for (; i < end + closing.length; i++) if (source[i] === '\n') line++
+      } else if (source.startsWith('//', i)) {
+        while (i < n && source[i] !== '\n') i++
+      } else if (/[\w$:.=-]/.test(c) || /\s/.test(c) || c > '\x7f') {
+        if (c === '\n') line++
+        i++
+      } else return false
+    }
+    i++
+    // Text, code in braces and other elements, to the closing tag.
+    while (i < n) {
+      const c = source[i]
+      if (source.startsWith('</', i)) {
+        const close = JSX_CLOSES.exec(source.slice(i, i + 400))
+        if (!close || close[1] !== name) return false
+        for (const c of close[0]) if (c === '\n') line++
+        i += close[0].length
+        return true
+      }
+      if (c === '{') {
+        if (!braces()) return false
+      } else if (c === '<') {
+        if (!readElement()) return false
+      } else if (c === '>' || c === '}') {
+        // Neither is allowed in the text of an element.
+        return false
+      } else {
+        if (c === '\n') line++
+        i++
+      }
+    }
+    return false
+  }
+
+  /**
+   * Reads code to the end of the source or, `inTemplate`, past the `}` that closes a `${`. Returns
+   * whether it found that `}`.
+   */
+  const code = (inTemplate) => {
+    /** For each bracket open here, whether its closing one ends a value. */
+    const open = []
+    while (i < n) {
+      const c = source[i]
+      if (c === '\n') {
+        line++
+        i++
+      } else if (/\s/.test(c)) {
+        // Any space the language allows, among them the mark some editors put at the start of a file.
+        i++
+      } else if (c === '/' && source[i + 1] === '/') {
+        const start = i
+        while (i < n && !/[\n\u2028\u2029]/.test(source[i])) i++
+        onComment?.(source.slice(start, i), line)
+      } else if (c === '/' && source[i + 1] === '*') {
+        const end = source.indexOf('*/', i + 2)
+        const stop = end < 0 ? n : end + 2
+        for (let k = i; k < stop; k++) if (source[k] === '\n') line++
+        i = stop
+      } else if (c === '"' || c === "'") {
+        const startLine = line
+        let text = ''
+        i++
+        while (i < n && source[i] !== c && source[i] !== '\n') {
+          if (source[i] === '\\') {
+            if (source[i + 1] === '\n') line++
+            text += source[i + 1] ?? ''
+            i += 2
+          } else text += source[i++]
+        }
+        i++
+        push('string', text, { line: startLine, endLine: line })
+      } else if (c === '`') {
+        i++
+        template()
+      } else if (jsx && c === '<' && !afterValue() && element()) {
+        continue
+      } else if (c === '/' && !afterValue() && out[out.length - 1]?.text !== '<' && regexEnd() > 0) {
+        // `</` closes a tag, and a `/` that nothing closes divides.
+        const start = i
+        i = regexEnd()
+        while (i < n && /[a-z]/i.test(source[i])) i++
+        push('regex', source.slice(start, i))
+      } else if (/[A-Za-z_$]/.test(c) || c > '\x7f') {
+        const start = i
+        while (i < n && (/[\w$]/.test(source[i]) || (source[i] > '\x7f' && !/\s/.test(source[i])))) i++
+        const text = source.slice(start, i)
+        // `o.in` and `#in` are a member's name, not the keyword.
+        push('word', text, { value: !EXPRESSION_AFTER_WORD.has(text) || ['.', '#'].includes(out[out.length - 1]?.text) })
+      } else if (/[0-9]/.test(c)) {
+        const start = i
+        while (i < n && /[\w.]/.test(source[i])) i++
+        push('number', source.slice(start, i))
+      } else if (c === '(' || c === '[' || c === '{') {
+        open.push(c === '(' ? !opensHead() : c === '[' || opensObject())
+        push('punct', c)
+        i++
+      } else if (c === ')' || c === ']' || c === '}') {
+        if (inTemplate && c === '}' && open.length === 0) {
+          i++
+          return true
+        }
+        push('punct', c, { value: open.pop() ?? c !== '}' })
+        i++
+      } else if ((c === '+' || c === '-') && source[i + 1] === c) {
+        // Nothing starts with a regular expression after one, so it ends a value: `n++ / 2`.
+        push('punct', c + c, { value: true })
+        i += 2
+      } else if (source.startsWith('...', i)) {
+        // Whole, so that what is spread is not taken for a member: `...import.meta.glob("./*.ts")`.
+        push('punct', '...')
+        i += 3
+      } else if (c === '!') {
+        // `a != b` compares, and a `!` that starts a line is "not": nothing is written `value⏎!`.
+        const last = out[out.length - 1]
+        push('punct', c, { value: afterValue() && source[i + 1] !== '=' && (last.endLine ?? last.line) === line })
+        i++
+      } else {
+        push('punct', c)
+        i++
+      }
+    }
+    return false
+  }
+  code(false)
+  return out
+}
+
+/** The text of a string token, or of a template with no `${}` in it; else null. */
+function literal(token) {
+  if (!token) return null
+  if (token.kind === 'string') return token.text
+  return token.kind === 'template' && token.plain ? token.text : null
+}
+
+const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
+
+/** Words that may come before a method's name. */
+const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 'override', 'abstract'])
+
+/** Whether the parameter that starts at `k` has a type: `a: T`, `a?: T`, `...a: T[]` or `{ a }: T`. */
+function hasType(list, k) {
+  if (is(list[k], 'punct', '...')) k++
+  if (is(list[k], 'punct', '{') || is(list[k], 'punct', '[')) {
+    let depth = 0
+    do {
+      if (is(list[k], 'punct', '{') || is(list[k], 'punct', '[')) depth++
+      else if (is(list[k], 'punct', '}') || is(list[k], 'punct', ']')) depth--
+      k++
+    } while (k < list.length && depth > 0)
+  } else k++
+  if (is(list[k], 'punct', '?')) k++
+  return is(list[k], 'punct', ':')
+}
+
+/** Whether any of the parameters that start at `k`, just after their `(`, has a type. */
+function anyHasType(list, k) {
+  if (hasType(list, k)) return true
+  for (let depth = 0; k < list.length && depth >= 0; k++) {
+    const { kind, text } = list[k]
+    if (kind !== 'punct') continue
+    if ('([{'.includes(text)) depth++
+    else if (')]}'.includes(text)) depth--
+    else if (text === ',' && depth === 0 && hasType(list, k + 1)) return true
+  }
+  return false
+}
+
+/**
+ * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
+ * `import(path: string): void`: it stands where a member starts, and its list of parameters is
+ * followed by a body or a type. A module's name in a string is never a parameter. A `{` on the next
+ * line may be a block after a call, so there a parameter must have a type. A member may also
+ * start on the line after a field with no semicolon, which ends in a value or in a type such as `T<U>`.
+ */
+function isMethod(list, i) {
+  const prev = list[i - 1]
+  // A setter, which in a type has no body and no type after its parameter.
+  if (is(prev, 'word', 'set') && prev.line === list[i].line) return true
+  const opens = prev?.kind === 'punct' ? '{},;*#'.includes(prev.text) : prev?.kind === 'word' && MODIFIERS.has(prev.text)
+  const fieldEnds = prev !== undefined && (prev.value || (is(prev, 'punct', '>') && !is(list[i - 2], 'punct', '=')))
+  const starts = opens || (fieldEnds && (prev.endLine ?? prev.line) < list[i].line)
+  if (!starts || literal(list[i + 2]) !== null) return false
+  let depth = 0
+  for (let k = i + 1; k < list.length; k++) {
+    if (is(list[k], 'punct', '(')) depth++
+    else if (is(list[k], 'punct', ')') && --depth === 0) {
+      const after = list[k + 1]
+      return is(after, 'punct', ':') || (is(after, 'punct', '{') && (after.line === list[k].line || anyHasType(list, i + 2)))
+    }
+  }
+  return false
+}
+
+/**
+ * The index of the token after the clause that starts at `k`, the part of an import or export between
+ * the keyword and `from`: `a`, `* as b`, `type { c, "d-e" as f }` and the like.
+ */
+function clauseEnd(list, k) {
+  let inBraces = false
+  for (; k < list.length; k++) {
+    const token = list[k]
+    if (inBraces) {
+      if (is(token, 'punct', '}')) return k + 1
+      if (token.kind !== 'word' && token.kind !== 'string' && !is(token, 'punct', ',')) return k
+    } else if (is(token, 'punct', '{')) inBraces = true
+    else if (is(token, 'word', 'from') && literal(list[k + 1]) !== null) return k
+    // `export * as "a-b" from`: a name may be in quotes.
+    else if (token.kind === 'string' ? !is(list[k - 1], 'word', 'as') : token.kind !== 'word' && !is(token, 'punct', ',') && !is(token, 'punct', '*')) return k
+  }
+  return k
+}
+
+/**
+ * Everything a TypeScript source imports: static imports, re-exports, `import()` calls,
+ * `import("...")` types and `import x = require("...")`. Each entry has a `line` and is
+ *
+ * - `exact`: `specifier` names one module;
+ * - `unreadable`: the module is worked out when the code runs, and `specifier` says what was
+ *   written. A template with `${}` in it is one of these: what is put in can lead anywhere;
+ * - `glob`: an `import.meta.glob`, which imports whatever files match when the game is built.
+ *
+ * `jsx` says the source may hold JSX.
+ */
+export function importsOf(source, jsx = false) {
+  const list = tokens(source, undefined, jsx)
+  const found = []
+  for (let i = 0; i < list.length; i++) {
+    const token = list[i]
+    if (token.kind !== 'word' || (token.text !== 'import' && token.text !== 'export')) continue
+    // `x.import`, `#import` and `{ import: 1 }` are names, not the keyword.
+    if (is(list[i - 1], 'punct', '.') || is(list[i - 1], 'punct', '#')) continue
+    const next = list[i + 1]
+    if (token.text === 'import') {
+      if (is(next, 'punct', '.')) {
+        if (is(list[i + 2], 'word', 'meta') && is(list[i + 3], 'punct', '.') && /^glob(Eager)?$/.test(list[i + 4]?.text ?? '')) {
+          found.push({ kind: 'glob', specifier: 'import.meta.glob', line: token.line })
+        }
+        continue
+      }
+      if (is(next, 'punct', '(')) {
+        const arg = list[i + 2]
+        if (!arg || is(arg, 'punct', ')') || isMethod(list, i)) continue
+        // The path is the whole first argument: `"./" + name` starts with a string and is not one.
+        const whole = is(list[i + 3], 'punct', ')') || is(list[i + 3], 'punct', ',')
+        const text = whole ? literal(arg) : null
+        found.push(text === null ? { kind: 'unreadable', specifier: 'import(…)', line: token.line } : { kind: 'exact', specifier: text, line: token.line })
+        continue
+      }
+      const direct = literal(next)
+      if (direct !== null) {
+        found.push({ kind: 'exact', specifier: direct, line: token.line })
+        continue
+      }
+    } else if (!(is(next, 'punct', '*') || is(next, 'punct', '{') || (is(next, 'word', 'type') && (is(list[i + 2], 'punct', '{') || is(list[i + 2], 'punct', '*'))))) {
+      // `export const`, `export function` and the like declare; they import nothing.
+      continue
+    }
+    // A clause, then `from "module"` or `= require("module")`.
+    const k = clauseEnd(list, i + 1)
+    if (is(list[k], 'word', 'from') && literal(list[k + 1]) !== null) {
+      found.push({ kind: 'exact', specifier: literal(list[k + 1]), line: token.line })
+    } else if (token.text === 'import' && is(list[k], 'punct', '=') && is(list[k + 1], 'word', 'require') && is(list[k + 2], 'punct', '(')) {
+      const text = literal(list[k + 3])
+      found.push(text === null ? { kind: 'unreadable', specifier: 'require(…)', line: token.line } : { kind: 'exact', specifier: text, line: token.line })
+    }
+  }
+  return found
+}
+
+/**
+ * The stylesheets a stylesheet pulls in with `@import`, as entries like `importsOf` gives. A
+ * bundler inlines them, so a stylesheet's folder follows the layer rule like code does. Every
+ * `@import` outside a comment is read, one written inside a string too; one with no path after
+ * it is `unreadable`.
+ */
+export function cssImportsOf(source) {
+  const text = source.replace(LINE_END, '\n').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
+  return [...text.matchAll(/@import\s*(?:url\(\s*)?(?:"([^"]*)"|'([^']*)'|([^\s"'();]+))?/gi)].map((match) => {
+    const [, double, single, bare] = match
+    const line = text.slice(0, match.index).split('\n').length
+    const specifier = double ?? single ?? bare
+    if (specifier === undefined) return { kind: 'unreadable', specifier: '@import', line }
+    // In a stylesheet a bare name is a file beside it, not a package.
+    return { kind: 'exact', specifier: /^([a-z]+:|\/\/|\/|\.)/i.test(specifier) ? specifier : `./${specifier}`, line }
+  })
+}

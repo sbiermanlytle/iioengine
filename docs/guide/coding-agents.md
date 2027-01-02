@@ -41,6 +41,17 @@ installed version.
 [Architecture](../architecture/index.md) is the spec for a game built on iio Engine: when the iio game state model
 is the right base and when a game should have a custom game state model, and the layers, the linter and the test kit for the second kind. Parts of it describe iio as designed; each page says what exists today.
 
+A game with layers of its own holds them to their rules with one command:
+
+```bash
+npx iioengine lint
+```
+
+It reads the layer table and size limits from `iio.config.json` in the game's root, and exits 1
+when a folder imports one it may not, a file is of a kind the linter does not read, or a file is over
+the size limit. `--json` gives each finding its rule, file, line, reason and fix.
+[The linter](../architecture/linter.md) describes the file.
+
 ## These docs, for agents
 
 - [`/llms.txt`](https://docs.iioengine.com/llms.txt) lists every page of these docs, with links.

@@ -8,25 +8,83 @@ The iio Engine linter reads a game's source without running it and holds it to t
 
 ## The rules
 
-Run by `npx iioengine lint` (to come), which exits 1 on a failure.
+Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs nothing
+installed but iio Engine.
 
 | Rule | What it holds |
 |---|---|
 | Layers | Which folder may import which. It reads the plain forms of import and refuses the forms it cannot read |
-| Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached |
+| Kinds | The source holds only the kinds of file the linter reads |
+| Purity (to come) | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached |
 | Sizes | A file's warning line count and its hard limit |
-| Assertions | `!` only on a read by number from a list |
-| Names | No clock, unseeded chance or formatting by the machine's language in pure layers |
-| Determinism | A fixed seed and command script reach the same state hash every run |
+| Assertions (to come) | `!` only on a read by number from a list |
+| Names (to come) | No clock, unseeded chance or formatting by the machine's language in pure layers |
+| Determinism (to come) | A fixed seed and command script reach the same state hash every run |
 
-`--json` gives each failure a rule id, the file and line, the reason for the rule and the plain
-way to fix it.
+`--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
+`warning`; only errors fail the run), the `file` and `line`, a `message`, `why` the rule exists
+and the plain `fix`. The text output shows the same, with each rule's reason and fix once.
 
 ## One config
 
 `iio.config.json` in the game's root holds the layer table, which layers are pure, and the size
-limits. The table in the game's docs is written from this file, and the linter fails when the two
-differ, so the rule an agent reads is the rule the machine enforces.
+limits:
+
+```json
+{
+  "root": "src",
+  "layers": {
+    "core": { "pure": true },
+    "world": { "imports": ["core"], "pure": true },
+    "sim": { "imports": ["core", "world"], "pure": true },
+    "render": { "imports": ["core", "world", "sim"] },
+    "game": { "imports": ["core", "world", "sim"], "files": ["src/render/pick"] }
+  },
+  "sizes": { "warn": 800, "max": 1000, "allow": [] },
+  "kinds": ["ts", "css", "md"]
+}
+```
+
+- **`layers`** has a row for each top-level folder of `root`. A folder imports from itself and from
+  the layers in its `imports`; `files` names single modules (no extension) it may also import from
+  a layer it otherwise may not, or from outside `root`, where it gives the path as the import does
+  (`lib/tool` for `../../lib/tool`). A folder with no row fails, whatever it holds. A file directly in `root`
+  (`main.ts`) wires the layers together: it may import any of them, and no layer may import it.
+- **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers, and its
+  `files` may name only files and folders of pure layers.
+- **`kinds`** lists the endings a file in `root` may have. Imports are read in TypeScript and
+  JavaScript files (`.ts`, `.tsx`, `.js`, `.jsx` and their `.m` and `.c` forms) and in `.css`; of any
+  other kind only the length is read.
+- **`sizes`**: a file of any listed kind over `warn` lines draws a warning and one over `max` fails, unless `allow`
+  lists it. `root`, `sizes` and `kinds` may be left out; the values above are the defaults.
+
+The table in the game's docs is written from this file, and the linter fails when the two differ
+(to come), so the rule an agent reads is the rule the machine enforces.
+
+## What the layer rule reads
+
+It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
+`import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
+the project's root, as a bundler reads it; one that starts with `//` in a stylesheet is another site's address, and passes. A path to a layer's folder (`../sim`) is that layer's index
+file. What follows a `?` in a path, as in `./map.ts?raw`, is left out. A layer that imports code outside
+`root` by its path fails, since that code is not read and could import any layer; a picture or a data
+file may be outside, and a test may use helpers there. Package names are not in a layer and pass.
+
+It does not see: a module reached through a package or a path alias (`@/sim/state`), a
+`require()` call on its own, a path outside `root` whose ending is not one of code
+(`../../vite.config`), JSX in a `.js` file, an import on the same line as a
+function, a class or a generic type written out and then divided (`function () {} / 2`,
+`n as Score<number> / 2`), a data file with the name of the layer's folder beside it (`src/sim.json`,
+which a path to `src/sim` may load), or what a `.md` file says.
+
+It refuses although harmless: any `import()` whose path is not one plain string, every
+`import.meta.glob`, CSS Modules, an `@import` written inside a CSS string, and a regular expression
+with import text in it that starts a line after a type or a `declare` with no semicolon, a labelled
+block or a `break` to a label. The line of a finding does not count the Unicode line separators.
+
+A method named `import` may be refused too, wherever it stands: without parsing the whole
+file it can read as a call, as one does after a field with no semicolon or with its `{` on the next
+line. Give it another name, such as `load`.
 
 ## What the linter is not
 
@@ -66,7 +124,12 @@ failed check still commits.
 
 ## Status
 
-**The linter.** To come: `npx iioengine lint` and `iio.config.json`. A game that wants these rules now writes them as scripts in its own repository.
+**The linter.** True today: `npx iioengine lint` with the layers, kinds and sizes rules, `--json`, and
+`iio.config.json`.
+
+To come: the purity, assertions, name and determinism rules (`pure` is read from the config
+and held to the rule that a pure layer imports only pure layers, but nothing type-checks it yet), and the rule that the docs' layer table matches the config. A game that wants
+those now writes them as scripts in its own repository.
 
 **The agent docs.** True today: `npx iioengine agents`, which points a game's agents at the guide for the iio game state model.
 

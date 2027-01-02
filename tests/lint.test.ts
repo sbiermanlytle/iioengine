@@ -1,0 +1,541 @@
+// `npx iioengine lint` (lint/): the import reader, the layer, kind and size rules, the config
+// parser, and the command run in a temporary project as a game would run it.
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { parseConfig } from '../lint/config.mjs'
+import { lint, formatFinding, type Config } from '../lint/index.mjs'
+import { importFindings, kindFinding, layerFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
+import { cssImportsOf, importsOf } from '../lint/scan.mjs'
+
+const RAW = {
+  layers: {
+    core: { pure: true },
+    world: { imports: ['core'], pure: true },
+    sim: { imports: ['core', 'world'], pure: true },
+    assets: { imports: ['core', 'world'] },
+    render: { imports: ['core', 'world', 'sim', 'assets'] },
+    game: { imports: ['core', 'world', 'sim'], files: ['src/render/pick', 'src/render/scene'] },
+    ui: { imports: ['core', 'world', 'sim', 'game'] },
+  },
+}
+
+function configOf(raw: unknown): Config {
+  const parsed = parseConfig(raw)
+  if (!parsed.config) throw new Error(parsed.errors.join('; '))
+  return parsed.config
+}
+const config = configOf(RAW)
+
+/** How many findings the layer rule has for `source` at `path`. */
+const problems = (path: string, source: string) => importFindings(path, source, config).length
+/** Specifiers of the imports of `source` that name one module. */
+const exact = (source: string) =>
+  importsOf(source)
+    .filter((found) => found.kind === 'exact')
+    .map((found) => found.specifier)
+
+describe('reading imports', () => {
+  it('reads import and re-export specifiers, with their lines', () => {
+    const source = `import { a } from "./a";\nimport type { B } from "../world/b";\nexport { c } from "./c";\nimport "./side.css";\nexport * from './d'\nexport type { E } from './e'\nimport def, * as all from "./f"\n`
+    expect(exact(source)).toEqual(['./a', '../world/b', './c', './side.css', './d', './e', './f'])
+    expect(importsOf(source).map((found) => found.line)).toEqual([1, 2, 3, 4, 5, 6, 7])
+  })
+
+  it('reads dynamic imports, import types, require, and imports with a comment inside', () => {
+    expect(exact(`export const load = () => import("../render/x");`)).toEqual(['../render/x'])
+    expect(exact('export const load = () => import(`../render/x`);')).toEqual(['../render/x'])
+    expect(exact(`type T = import("../render/x").T;`)).toEqual(['../render/x'])
+    expect(exact(`import { a } /* "why" */ from "../render/x";`)).toEqual(['../render/x'])
+    expect(exact(`import {\n  a,\n  b,\n} from "../render/x";`)).toEqual(['../render/x'])
+    expect(exact(`import x = require("../render/x");`)).toEqual(['../render/x'])
+  })
+
+  it('does not read an import out of a comment, a string, a template or a regular expression', () => {
+    expect(importsOf(`// import { a } from "../render/x";\n/*\nimport { b } from "../ui/y";\n*/`)).toEqual([])
+    expect(importsOf('const text = `\nimport { a } from "../render/x";\n`;')).toEqual([])
+    expect(importsOf(`const text = 'import { a } from "../render/x"';`)).toEqual([])
+    expect(importsOf(String.raw`export const pattern = /import "..\/ui\/hud"/;`)).toEqual([])
+    expect(importsOf('const a = `${`import("../ui/x")`}`')).toEqual([])
+    expect(importsOf(String.raw`if (found) /import "..\/ui\/hud"/.test(text)`)).toEqual([])
+    expect(importsOf(String.raw`while (next()) /import "..\/ui\/hud"/.test(text)`)).toEqual([])
+  })
+
+  it('reads the code inside a template, on its own line', () => {
+    expect(exact('const a = `${await import("../ui/x")} and ${`${import("../ui/y")}`}`')).toEqual(['../ui/x', '../ui/y'])
+    expect(importsOf('const a = `\n${\nimport("../ui/x")}`')[0]?.line).toBe(3)
+  })
+
+  it('reads on after a division by what is in brackets', () => {
+    expect(exact('const a = (b + c) / 2; const d = e / (f); void import("./a")')).toEqual(['./a'])
+    expect(exact('const a = x.if(b) / 2; void import("./a"); const d = 1 / 2')).toEqual(['./a'])
+  })
+
+  it('reads the code in a template past a comment', () => {
+    expect(exact('const a = `use ${ /* } */ import("../ui/x") }`')).toEqual(['../ui/x'])
+    expect(exact("const a = `use ${\n  // don't wait }\n  import('../ui/x')\n}`")).toEqual(['../ui/x'])
+  })
+
+  it('reads on after a division it cannot tell from a regular expression', () => {
+    expect(importsOf('const a = b as Score<number> / 2\nimport("./a")')).toEqual([{ kind: 'exact', specifier: './a', line: 2 }])
+    expect(exact('const a = (b as Score<number>) / 2; import("./a")')).toEqual(['./a'])
+    expect(importsOf(String.raw`const a = b > /[/]import "..\/ui\/hud"/.test(text)`)).toEqual([])
+  })
+
+  it('reads on after a private member with the name of a keyword', () => {
+    for (const word of ['break', 'continue', 'return']) {
+      expect(exact(`class A { #${word} = 4; go() { const a = this.#${word} / 2; return import("./a") } }`)).toEqual(['./a'])
+    }
+  })
+
+  it('reads a regular expression after a break or a continue', () => {
+    for (const word of ['break', 'continue']) {
+      expect(importsOf(`for (;;) { ${word}\n/import ".\\/a"/.test(text) }`)).toEqual([])
+    }
+  })
+
+  it('does not take a call of a private method named import for an import', () => {
+    expect(importsOf('class A { #import(path: string) {}\n  load = () => this.#import(path)\n  go() { return this.#import("./a") } }')).toEqual([])
+  })
+
+  it('reads a regular expression after a block', () => {
+    expect(importsOf(String.raw`if (found) {} /import "..\/ui\/hud"/.test(text)`)).toEqual([])
+  })
+
+  describe('in a file with JSX', () => {
+    const exactJsx = (source: string) => importsOf(source, true).map((found) => found.specifier)
+
+    it('reads the code around and inside an element, and not its text', () => {
+      for (const text of ["It's ready", 'Press ` to open', 'src/* files', 'see https://iioengine.com', '"', 'import "../ui/no"', 'if (a) /b']) {
+        expect(exactJsx(`const a = <p>${text}</p>; void import("./a")`)).toEqual(['./a'])
+        expect(exactJsx(`const a = () => (\n  <p title="it's">\n    ${text}\n    <b>${text}</b>\n  </p>\n)\nvoid import("./a")`)).toEqual(['./a'])
+      }
+      expect(exactJsx(`const a = <p>it's {import("./a")} <b on={() => import('./b')} {...rest} /> {/* don't */}</p>; import("./c")`)).toEqual(['./a', './b', './c'])
+      expect(exactJsx(`const a = <>it's {ready ? <b>don't {import("./a")}</b> : null}</>\nimport("./b")`)).toEqual(['./a', './b'])
+      expect(exactJsx(`const a = <List<Item> of={items}>it's</List>; import("./a")`)).toEqual(['./a'])
+      // Its type arguments are code: they can name a module.
+      expect(exactJsx(`const a = <List<import('./a').Item, '>'> of={items}>it's</List>; import("./b")`)).toEqual(['./a', './b'])
+      expect(importsOf(`const a = <List<\n  Map<string, import('./a').Item>\n> />\nimport('./b')`, true).map((found) => found.line)).toEqual([2, 4])
+      for (const name of ['Café', 'État', 'ui.Panel', 'svg:rect', 'my-tag', '$']) {
+        expect(exactJsx(`const a = <${name} b="c">press \` now</${name}>\nimport("./a")`)).toEqual(['./a'])
+      }
+    })
+
+    it('counts lines through an element', () => {
+      const source = 'const a = (\n  <p\n    title="two\nlines"\n  >\n    it\'s\n  </p>\n)\nvoid import("./a")'
+      expect(importsOf(source, true)).toEqual([{ kind: 'exact', specifier: './a', line: 9 }])
+      expect(importsOf('const a = <p>text</p\n>\nimport("./a")', true)[0]?.line).toBe(3)
+    })
+
+    it('does not take a type or a comparison for an element', () => {
+      for (const before of ['type F = <T>(x: T) => T', 'const f = <T,>(x: T) => x', 'const f = <T extends object>(x: T) => x', 'const less = a < b && c > d', 'const f = g<T>(x)', 'type F = <A>(x: <B>(y: B) => A) => A']) {
+        expect(exactJsx(`${before}\nconst p = <p>it's</p>; import("./a")`)).toEqual(['./a'])
+      }
+    })
+  })
+
+  it('reads on after a closing tag', () => {
+    expect(exact('const a = <b>text</b>; void import("./a")')).toEqual(['./a'])
+  })
+
+  it('reads an import past any space the language allows', () => {
+    expect(exact('\ufeffimport { a } from "./a"')).toEqual(['./a'])
+    expect(exact('import\u00a0{ a }\u00a0from\u00a0"./a"')).toEqual(['./a'])
+  })
+
+  it('ends a comment where the line does, whatever ends it', () => {
+    for (const end of ['\n', '\r\n', '\r', '\u2028', '\u2029']) {
+      expect(exact(`// why${end}import { a } from "./a"${end}// and${end}import "./b"`)).toEqual(['./a', './b'])
+    }
+    for (const end of ['\r\n', '\r']) expect(importsOf(`// why${end}${end}import "./a"`)[0]?.line).toBe(3)
+    expect(cssImportsOf('/* why */\r\r@import "./a.css";')[0]?.line).toBe(3)
+  })
+
+  it('reads names in quotes, and stops at the end of a clause', () => {
+    expect(exact('import { "draw-frame" as draw } from "./a"')).toEqual(['./a'])
+    expect(exact('export { draw as "draw-frame", type B } from "./a"')).toEqual(['./a'])
+    expect(exact('export * as "draw-frame" from "./a"')).toEqual(['./a'])
+    expect(exact('import def, { from } from "./a"\nimport from from "./b"')).toEqual(['./a', './b'])
+    // With no semicolon, the next statement's import is not this one's.
+    expect(importsOf('export { a }\nimport { b } from "./b"')).toEqual([{ kind: 'exact', specifier: './b', line: 2 }])
+    expect(exact('export { a as "b" }\nconst from = "./c"')).toEqual([])
+  })
+
+  it('does not take a method named import for an import', () => {
+    for (const source of [
+      'export const actions = { import(path: string) { return path } }',
+      'export const actions = { a: 1, async import(path) { return path } }',
+      'class A { import(path: string): string { return path } }',
+      'class A { a = 1; static import({ path }: Options) {} }',
+      'class A { #import(path) {} }',
+      'class A { set import(path: string) { this.path = path } }',
+      'const a = { set import(path) { b = path }, get import() { return b } }',
+      'interface A { set import(path: string) }',
+      'class A { import(path: string)\n{ return path } }',
+      'class A { import(path?: string)\n{ return path } }',
+      'class A { import(...paths: string[])\n{ return paths } }',
+      'class A { import({ a, b: [c] }: Options)\n{ return a } }',
+      'class A { import([a]?: string[])\n{ return a } }',
+      "class A { import(path = 'a.json', overwrite?: boolean)\n{ return path } }",
+      'class A { import(path = f(1, [2]), { a }: Options)\n{ return path } }',
+      'interface A { import(path: (x: string) => void): void }',
+      // After a field with no semicolon.
+      'class A {\n  a = 1\n  import(path) { return path }\n}',
+      'class A {\n  a = [f()]\n  import(path: string): string { return path }\n}',
+      'class A {\n  a = `x\n`\n  import(path) { return path }\n}',
+      'class A {\n  a: Map<string, number>\n  import(path: string)\n  { return path }\n}',
+      'interface A {\n  a: string\n  import(path: string): void\n}',
+    ]) {
+      expect(importsOf(source)).toEqual([])
+    }
+    // These run an import.
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'const a = set\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }', 'import(path, { with: { type: "json" } })\n{ done() }', 'import(path, a ? b : c)\n{ done() }', 'import(f(a, { b: 1 }))\n{ done() }']) {
+      expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
+    }
+  })
+
+  it('does not take a declaration, a property or a division for an import', () => {
+    expect(importsOf(`export const from = "./a";\nexport function load() { return "./b" }\nexport default "./c"`)).toEqual([])
+    expect(importsOf(`const x = module.import("./a"); const y = { import: "./b" }`)).toEqual([])
+    expect(exact(`const half = total / 2; const more = half / 2;\nimport { a } from "./a"`)).toEqual(['./a'])
+    expect(importsOf(`export const base = import.meta.url`)).toEqual([])
+  })
+
+  it('reports an import that is worked out when the code runs', () => {
+    expect(importsOf('export const load = (path) => import(path);')[0]?.kind).toBe('unreadable')
+    expect(importsOf('export const load = (name) => import(`./${name}`);')[0]?.kind).toBe('unreadable')
+    expect(importsOf('export const load = (name) => import("./" + name);').map((found) => found.kind)).toEqual(['unreadable'])
+    expect(exact('export const load = () => import("./a", { with: { type: "json" } });')).toEqual(['./a'])
+  })
+
+  it('reads what is spread', () => {
+    expect(importsOf('const all = { ...import.meta.glob("./*.ts") }')[0]?.kind).toBe('glob')
+    expect(exact('const all = [...import("./a"), ...(await import("./b")).list]')).toEqual(['./a', './b'])
+  })
+
+  it('reports import.meta.glob, however it is spaced', () => {
+    expect(importsOf(`export const all = import.meta.glob("./*.ts");`)[0]?.kind).toBe('glob')
+    expect(importsOf(`const art = import.meta . /* why */ glob(["/public/*.png"], { eager: true });`)[0]?.kind).toBe('glob')
+    expect(importsOf('export const all = import.meta.globEager(patterns);')[0]?.kind).toBe('glob')
+    expect(importsOf(`// import.meta.glob("./*.ts")\nexport const note = "import.meta.glob";`)).toEqual([])
+  })
+
+  it('reads the stylesheets a stylesheet imports', () => {
+    const source = `@import "../ui/panel.css";\n@import url(./a.css);\n@import url("b.css") screen;\n/* @import "../ui/no.css"; */\n@import 'https://example.com/x.css';\n`
+    expect(cssImportsOf(source).map((found) => found.specifier)).toEqual(['../ui/panel.css', './a.css', './b.css', 'https://example.com/x.css'])
+    expect(cssImportsOf(source).map((found) => found.line)).toEqual([1, 2, 3, 5])
+    expect(cssImportsOf(`@import "../ui/review panel.css";`)[0]?.specifier).toBe('../ui/review panel.css')
+    expect(cssImportsOf(`.a { content: "it\\"s"; }\n@import /* why */ "./b.css";`)[0]?.specifier).toBe('./b.css')
+    expect(cssImportsOf('@import;')[0]?.kind).toBe('unreadable')
+  })
+})
+
+describe('the layer rule', () => {
+  it('finds the layer of a file', () => {
+    expect(layerOf('src/sim/units/movement.ts', config)).toBe('sim')
+    expect(layerOf('src/main.ts', config)).toBe(null)
+    expect(layerOf('tools/build.ts', config)).toBe(null)
+  })
+
+  it('allows imports from a lower layer, the same layer and packages', () => {
+    expect(problems('src/sim/step.ts', `import { x } from "../world/terrain";\nimport { y } from "./state";`)).toBe(0)
+    expect(problems('src/core/hex.ts', `import { x } from "vitest";`)).toBe(0)
+  })
+
+  it('refuses imports from a higher or sideways layer, static or dynamic', () => {
+    expect(problems('src/sim/step.ts', `import { x } from "../render/renderer";`)).toBe(1)
+    expect(problems('src/render/passes/units.ts', `import { x } from "../../ui/panels/hud";`)).toBe(1)
+    expect(problems('src/core/hex.ts', `import { x } from "../world/terrain";`)).toBe(1)
+    expect(problems('src/sim/step.ts', `export const load = () => import("../render/renderer");`)).toBe(1)
+    const [found] = importFindings('src/sim/step.ts', `\nimport { x } from "../render/renderer";`, config)
+    expect(found).toMatchObject({ rule: 'layers/import', severity: 'error', file: 'src/sim/step.ts', line: 2 })
+    expect(found?.why).toBeTruthy()
+    expect(found?.fix).toBeTruthy()
+  })
+
+  it('lets a layer import only the files its row names from a layer it otherwise may not', () => {
+    expect(problems('src/game/modes/build.ts', `import { pickTile } from "../../render/pick";`)).toBe(0)
+    expect(problems('src/game/camera.ts', `import type { Scene } from "../render/scene.ts";`)).toBe(0)
+    expect(problems('src/game/camera.ts', `export { scene } from "../render/scene.js";`)).toBe(0)
+    expect(problems('src/game/session.ts', `import { draw } from "../render/passes/terrain";`)).toBe(1)
+    expect(problems('src/ui/hud.ts', `import { pickTile } from "../render/pick";`)).toBe(1)
+    expect(importFindings('src/game/session.ts', `import { render } from "../render/renderer";`, config)[0]?.message).toContain('except src/render/pick and src/render/scene')
+  })
+
+  it('refuses a folder that is not a layer, and a layer importing a file directly in the root', () => {
+    expect(layerFinding('src/extras/x.ts', config)?.rule).toBe('layers/unknown')
+    expect(layerFinding('src/extras/notes.md', config)?.rule).toBe('layers/unknown')
+    expect(layerFinding('src/constructor/x.ts', config)?.rule).toBe('layers/unknown')
+    expect(layerFinding('src/sim/x.ts', config)).toBe(null)
+    expect(layerFinding('src/main.ts', config)).toBe(null)
+    expect(importFindings('src/world/roads.ts', `import { x } from "../renderer";`, config)[0]?.rule).toBe('layers/root-file')
+  })
+
+  it("reads an import of a folder as its layer's own index", () => {
+    expect(problems('src/render/draw.ts', `import { s } from "../sim";`)).toBe(0)
+    expect(problems('src/render/draw.ts', `import { s } from "../sim/";`)).toBe(0)
+    expect(problems('src/sim/step.ts', `import { s } from ".";`)).toBe(0)
+    expect(problems('src/sim/step.ts', `import { s } from "/src/world";`)).toBe(0)
+    expect(importFindings('src/sim/step.ts', `import { d } from "../render";`, config)[0]?.rule).toBe('layers/import')
+    // The source folder's own index wires the layers, and so does a file with a layer's name.
+    expect(importFindings('src/sim/step.ts', `import { m } from "..";`, config)[0]?.rule).toBe('layers/root-file')
+    expect(importFindings('src/render/draw.ts', `import { s } from "../sim";`, config, ['src/sim.ts', 'src/sim/index.ts'])[0]?.rule).toBe('layers/root-file')
+  })
+
+  it('lets a row name a folder, or a file loaded with a query', () => {
+    const named = (file: string) => configOf({ layers: { sim: { files: [file] }, render: {} } })
+    const found = (specifier: string, file: string) => importFindings('src/sim/step.ts', `import d from "${specifier}";`, named(file)).map((item) => item.rule)
+    expect(found('../render/draw.ts?raw', 'src/render/draw')).toEqual([])
+    expect(found('../render/draw?worker', 'src/render/draw')).toEqual([])
+    expect(found('../render/other.ts?raw', 'src/render/draw')).toEqual(['layers/import'])
+    expect(found('../render', 'src/render')).toEqual([])
+    expect(found('../render', 'src/render/index')).toEqual([])
+    expect(found('../render/', 'src/render/index')).toEqual([])
+    expect(found('../render/hud', 'src/render')).toEqual(['layers/import'])
+    // A file directly in the root imports any layer, so naming one lets nothing through.
+    expect(found('../main', 'src/main')).toEqual(['layers/root-file'])
+  })
+
+  it('refuses code outside the source folder, which it does not read', () => {
+    const rule = (path: string, source: string, use = config) => importFindings(path, source, use).map((item) => item.rule)
+    expect(rule('src/sim/step.ts', `import { x } from "../../lib/x";`)).toEqual(['layers/outside'])
+    expect(rule('src/sim/step.ts', `import { x } from "../../lib/x.js?raw";`)).toEqual(['layers/outside'])
+    expect(rule('src/sim/step.ts', `import { x } from "/lib/x";`)).toEqual(['layers/outside'])
+    expect(rule('src/ui/hud.css', `@import "../../shared/base.css";`)).toEqual(['layers/outside'])
+    expect(rule('src/sim/step.ts', `import art from "/public/art.png";\nimport { version } from "../../package.json";`)).toEqual([])
+    expect(rule('src/sim/step.test.ts', `import { fake } from "../../tests/helpers";`)).toEqual([])
+    expect(rule('src/main.ts', `import { x } from "../lib/x";`)).toEqual([])
+    expect(rule('src/ui/hud.ts', `import { x } from "../../lib/x";`, configOf({ layers: { ui: { files: ['lib/x'] } } }))).toEqual([])
+  })
+
+  it('lets a row name a file outside the source folder only as the import does', () => {
+    const found = (file: string) => importFindings('src/sim/step.ts', `import "../../lib/tool";`, configOf({ layers: { sim: { files: [file] } } })).map((item) => item.rule)
+    expect(found('lib/tool')).toEqual([])
+    // The import may be of lib/tool.ts, beside the folder.
+    expect(found('lib/tool/index')).toEqual(['layers/outside'])
+  })
+
+  it('lets a file directly in the root import any layer, but not an import it cannot read', () => {
+    expect(problems('src/main.ts', `void import("./ui/panel");\nimport { draw } from "./render/draw";`)).toBe(0)
+    expect(problems('src/main.ts', "const name = 'hex';\nvoid import(`./core/${name}.ts`);")).toBe(1)
+    expect(problems('src/sim/step.ts', 'export const load = (path) => import(path);')).toBe(1)
+    expect(problems('src/assets/load.ts', `export const all = import.meta.glob("./*.ts");`)).toBe(1)
+  })
+
+  it("reads a path from the project's root, however many slashes start it", () => {
+    expect(problems('src/assets/load.ts', `import { hud } from "/src/ui/hud";`)).toBe(1)
+    expect(problems('src/core/probe.ts', `import { hud } from "//src/ui/hud";`)).toBe(1)
+    expect(problems('src/assets/load.ts', `import { hex } from "/src/core/hex";`)).toBe(0)
+    expect(problems('src/game/find.ts', `import art from "/public/art.png";`)).toBe(0)
+  })
+
+  it('refuses a test file imported by a file that is not a test', () => {
+    expect(problems('src/sim/tick.ts', `import { now } from "./clock.test";`)).toBe(1)
+    expect(problems('src/sim/tick.ts', `import text from "./clock.test.ts?raw";`)).toBe(1)
+    expect(problems('src/main.ts', `const clock = await import("./sim/clock.test.js");`)).toBe(1)
+    expect(problems('src/sim/tick.test.ts', `import { now } from "./clock.test";`)).toBe(0)
+    expect(problems('src/sim/tick.ts', `import { latest } from "./latest";\nimport { contest } from "./contest";`)).toBe(0)
+  })
+
+  it('holds a stylesheet to the layer rule', () => {
+    expect(problems('src/render/probe.css', `@import "../ui/reviewPanel.css";`)).toBe(1)
+    expect(problems('src/render/probe.css', `@import url(/src/ui/reviewPanel.css);`)).toBe(1)
+    // An address on another site, with the page's own protocol.
+    expect(problems('src/render/probe.css', `@import "//fonts.example.com/a.css";\n@import url(//fonts.example.com/b.css);`)).toBe(0)
+    expect(problems('src/render/probe.css', `@IMPORT\n"../ui/round5-probe.css";`)).toBe(1)
+    expect(problems('src/ui/panels/hud.css', `@import "./shared.css";\n@import "tokens.css";`)).toBe(0)
+    expect(problems('src/style.css', `@import "./ui/panel.css";`)).toBe(0)
+    expect(problems('src/ui/probe.css', '@import;')).toBe(1)
+    // The files a row names are code; a stylesheet does not get through as one.
+    expect(problems('src/game/hud.css', `@import "../render/pick";`)).toBe(1)
+  })
+})
+
+describe('kinds and sizes', () => {
+  it('refuses code in a file the linter does not read', () => {
+    for (const path of ['src/render/probe.mts', 'src/ui/panel.tsx', 'src/core/x.js', 'src/x.json', 'src/ui/panel.module.css', 'src/core/Makefile']) {
+      expect(kindFinding(path, config)?.rule).toBe('files/kind')
+    }
+    for (const path of ['src/render/renderer.ts', 'src/style.css', 'src/render/CLAUDE.md', 'src/vite-env.d.ts']) {
+      expect(kindFinding(path, config)).toBe(null)
+    }
+    expect(kindFinding('src/ui/panel.tsx', configOf({ ...RAW, kinds: ['ts', 'tsx'] }))).toBe(null)
+  })
+
+  it('counts lines as an editor does', () => {
+    expect(lineCount('')).toBe(0)
+    expect(lineCount('a\nb\n')).toBe(2)
+    expect(lineCount('a\nb')).toBe(2)
+    expect(lineCount('a\r\nb\r\n')).toBe(2)
+    expect(lineCount('a\rb\r')).toBe(2)
+  })
+
+  it('warns over the warning line, fails over the limit, and lets a listed file over', () => {
+    const sized = configOf({ ...RAW, sizes: { warn: 2, max: 3, allow: ['src/core/big.ts'] } })
+    expect(sizeFinding('src/core/a.ts', 'a\nb\n', sized)).toBe(null)
+    expect(sizeFinding('src/core/a.ts', 'a\nb\nc\n', sized)).toMatchObject({ rule: 'sizes/warn', severity: 'warning' })
+    expect(sizeFinding('src/core/a.ts', 'a\nb\nc\nd\n', sized)).toMatchObject({ rule: 'sizes/max', severity: 'error' })
+    expect(sizeFinding('src/core/big.ts', 'a\nb\nc\nd\n', sized)).toBe(null)
+    expect(sizeFinding('src/core/art.png', 'a\nb\nc\nd\n\0', sized)).toBe(null)
+  })
+})
+
+describe('the config', () => {
+  it('fills in the defaults', () => {
+    expect(config.root).toBe('src')
+    expect(config.sizes).toEqual({ warn: 800, max: 1000, allow: [] })
+    expect(config.kinds).toEqual(['ts', 'css', 'md'])
+    expect(config.layers['core']).toEqual({ imports: [], files: [], pure: true })
+  })
+
+  it('reads the root however it is written', () => {
+    for (const root of ['./src', 'src/', './src//', 'src/.']) expect(configOf({ ...RAW, root }).root).toBe('src')
+    for (const root of ['.', './', '', '/src', 'src/../..', 'src\\game', 7]) {
+      expect(parseConfig({ ...RAW, root }).errors?.[0]).toContain('"root" must be a folder inside the project')
+    }
+  })
+
+  it('refuses a pure layer that names a file of a layer that is not', () => {
+    const named = (file: string) => parseConfig({ layers: { sim: { pure: true, files: [file] }, core: { pure: true }, render: {} } })
+    expect(named('src/render/pick').errors?.[0]).toContain('"sim" is pure but may import "src/render/pick"')
+    expect(named('./src/render/pick').errors).toHaveLength(1)
+    expect(named('src/render').errors).toHaveLength(1)
+    expect(named('src/render/').errors).toHaveLength(1)
+    expect(named('lib/pick').errors).toHaveLength(1)
+    expect(named('src/core').errors).toBeUndefined()
+    expect(named('src/core/hex').errors).toBeUndefined()
+  })
+
+  it('says what is wrong instead of throwing', () => {
+    const errors = (raw: unknown) => parseConfig(raw).errors ?? []
+    expect(errors(null)).toHaveLength(1)
+    expect(errors({})).toHaveLength(1)
+    expect(errors({ layers: { a: { imports: ['b'] } } })[0]).toContain('"b", which is not a layer')
+    expect(errors({ layers: { a: { pure: true, imports: ['b'] }, b: {} } })[0]).toContain('is pure but imports "b"')
+    expect(errors({ layers: { a: {} }, root: '../elsewhere' })).toHaveLength(1)
+    expect(errors({ layers: { a: {} }, sizes: { warn: 10, max: 5 } })).toHaveLength(1)
+    expect(errors({ layers: { a: {} }, kinds: [] })).toHaveLength(1)
+    expect(errors({ layers: { a: 'core' } })).toHaveLength(1)
+  })
+})
+
+describe('the command', () => {
+  const bin = resolve(__dirname, '../bin/iioengine.mjs')
+  let project: string
+
+  const write = (file: string, text: string) => {
+    mkdirSync(join(project, file, '..'), { recursive: true })
+    writeFileSync(join(project, file), text)
+  }
+  /** Runs the command in the project, returning its exit code and output. */
+  function run(args: string[]): { code: number; out: string } {
+    try {
+      return { code: 0, out: execFileSync(process.execPath, [bin, ...args], { cwd: project, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }
+    } catch (e) {
+      const err = e as { status: number; stdout: string; stderr: string }
+      return { code: err.status, out: err.stdout + err.stderr }
+    }
+  }
+
+  beforeEach(() => {
+    project = mkdtempSync(join(tmpdir(), 'iioengine-lint-'))
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
+    write('src/main.ts', `import { draw } from './render/draw'\ndraw()\n`)
+    write('src/sim/state.ts', 'export const state = { tick: 0 }\n')
+    write('src/render/draw.ts', `import { state } from '../sim/state'\nexport const draw = () => state.tick\n`)
+  })
+  afterEach(() => rmSync(project, { recursive: true, force: true }))
+
+  it('passes a sound project and exits 0', () => {
+    const { code, out } = run(['lint'])
+    expect(code).toBe(0)
+    expect(out).toContain('3 file(s), 0 error(s), 0 warning(s)')
+    expect(lint(project)).toEqual({ ok: true, findings: [], files: 3 })
+  })
+
+  it('exits 1 on a broken rule, naming the file, line, rule, reason and fix', () => {
+    write('src/sim/bad.ts', `// why\nimport { draw } from '../render/draw'\nexport const again = draw\n`)
+    const { code, out } = run(['lint'])
+    expect(code).toBe(1)
+    expect(out).toContain(`error    src/sim/bad.ts:2: "sim" may not import from "render" ("../render/draw") [layers/import]`)
+    expect(out).toContain('why: ')
+    expect(out).toContain('fix: ')
+    expect(out).toContain('1 error(s)')
+  })
+
+  it('gives the same result as JSON', () => {
+    write('src/sim/bad.ts', `import { draw } from '../render/draw'\nexport const again = draw\n`)
+    write('src/render/panel.tsx', 'export {}\n')
+    const { code, out } = run(['lint', '--json'])
+    expect(code).toBe(1)
+    const result = JSON.parse(out) as ReturnType<typeof lint>
+    expect(result.ok).toBe(false)
+    expect(result.findings.map((found) => found.rule).sort()).toEqual(['files/kind', 'layers/import'])
+    expect(result.findings.every((found) => found.why && found.fix)).toBe(true)
+  })
+
+  it('holds every kind of code the config lists to the layer rule', () => {
+    const kinds = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs']
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: {} }, kinds }))
+    write('src/main.ts', '')
+    write('src/render/draw.ts', '')
+    for (const kind of kinds) write(`src/sim/bad.${kind}`, `import { draw } from '../render/draw'\nexport const again = draw\n`)
+    expect(lint(project).findings.filter((found) => found.rule === 'layers/import').map((found) => found.file)).toEqual(kinds.map((kind) => `src/sim/bad.${kind}`).sort())
+  })
+
+  it('holds a Markdown file to the size limit and to a listed folder', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, sizes: { warn: 4, max: 5 } }))
+    write('src/sim/rules.md', 'rule\n'.repeat(6))
+    write('src/notes/plan.md', 'plan\n')
+    expect(lint(project).findings.map((found) => `${found.rule} ${found.file}`)).toEqual(['layers/unknown src/notes/plan.md', 'sizes/max src/sim/rules.md'])
+  })
+
+  it('reports a folder named for something every object has', () => {
+    write('src/constructor/a.ts', `import { state } from '../sim/state'\nexport const a = state\n`)
+    const { code, out } = run(['lint', '--json'])
+    expect(code).toBe(1)
+    expect((JSON.parse(out) as ReturnType<typeof lint>).findings.map((found) => found.rule)).toEqual(['layers/unknown'])
+  })
+
+  it('holds the layers when the root is written "./src"', () => {
+    write('iio.config.json', JSON.stringify({ root: './src', layers: { sim: {}, render: { imports: ['sim'] } } }))
+    write('src/sim/bad.ts', `import { draw } from '../render/draw'\nexport const again = draw\n`)
+    expect(lint(project).findings.map((found) => found.rule)).toEqual(['layers/import'])
+  })
+
+  it('passes with only warnings', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, sizes: { warn: 1, max: 50 } }))
+    const { code, out } = run(['lint'])
+    expect(code).toBe(0)
+    expect(out).toContain('warning  src/main.ts: 2 lines, over 1; the limit is 50 [sizes/warn]')
+  })
+
+  it('says where the config is described, at an address a game can reach', () => {
+    rmSync(join(project, 'iio.config.json'))
+    expect(run(['lint']).out).toContain('https://docs.iioengine.com/architecture/linter')
+  })
+
+  it('reports a missing or broken config, and a root that is not there', () => {
+    rmSync(join(project, 'iio.config.json'))
+    expect(run(['lint']).code).toBe(1)
+    expect(lint(project).findings[0]?.rule).toBe('config')
+    write('iio.config.json', '{ not json')
+    expect(lint(project).findings[0]?.message).toContain('not valid JSON')
+    write('iio.config.json', JSON.stringify({ root: 'source', layers: { sim: {} } }))
+    expect(lint(project).findings[0]?.message).toContain('"source", which is not a folder')
+  })
+
+  it('refuses an option it does not know', () => {
+    const { code, out } = run(['lint', '--fix'])
+    expect(code).toBe(1)
+    expect(out).toContain('unknown option --fix')
+  })
+
+  it('formats a finding with and without a line', () => {
+    const base = { rule: 'r', severity: 'error' as const, file: 'a.ts', message: 'm', why: 'w', fix: 'f' }
+    expect(formatFinding(base)).toBe('error    a.ts: m [r]')
+    expect(formatFinding({ ...base, severity: 'warning', line: 4 })).toBe('warning  a.ts:4: m [r]')
+  })
+})
