@@ -78,6 +78,16 @@ describe('reading imports', () => {
     expect(exact("const a = `use ${\n  // don't wait }\n  import('../ui/x')\n}`")).toEqual(['../ui/x'])
   })
 
+  it('reads a regular expression after a break or a continue', () => {
+    for (const word of ['break', 'continue']) {
+      expect(importsOf(`for (;;) { ${word}\n/import ".\\/a"/.test(text) }`)).toEqual([])
+    }
+  })
+
+  it('does not take a call of a private method named import for an import', () => {
+    expect(importsOf('class A { #import(path: string) {}\n  load = () => this.#import(path)\n  go() { return this.#import("./a") } }')).toEqual([])
+  })
+
   it('reads a regular expression after a block', () => {
     expect(importsOf(String.raw`if (found) {} /import "..\/ui\/hud"/.test(text)`)).toEqual([])
   })
