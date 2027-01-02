@@ -5,7 +5,7 @@ Part of [Architecture](index.md).
 The shape iio Engine recommends for a game with a custom [game state model](game-state-model.md). Such a game has no `Scene`: it keeps its world as its own state, with its own rules and drawing, and takes the clock, input, assets, canvas set-up, checks and harness from iio. It is a recipe, not a
 library: the game writes this code, and [the checks](checks.md) hold it in place.
 
-Rule strength ([the three kinds](index.md#three-kinds-of-rule)): the layer table, the per-cell
+Rule strength ([the three kinds](index.md#rule-categories)): the layer table, the per-cell
 storage and the tests' exact form are defaults. **State, Commands, The tick and Determinism are
 invariants** for any game that promises a replay or a save that keeps playing; a game that
 promises neither may relax them, and says so.
