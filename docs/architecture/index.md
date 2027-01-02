@@ -114,8 +114,8 @@ True today:
 To come:
 
 - `iioengine/kernel`, `iioengine/browser`, `iioengine/harness`, `iioengine/formats` and
-  `iioengine/templates/*`. Today everything is exported from `iioengine`, and a game that needs a
-  kernel module on its own imports the class from there (`Loop`, `Input`, `Assets`,
-  `SpatialHash`, the projections).
+  `iioengine/templates/*`. Today everything is exported from `iioengine`;
+  [The kernel](kernel.md#status) lists which of those exports work on their own and which need
+  the entity top.
 - `npx iioengine check` and `npx iioengine init`.
 - The MCP server described in [Formats and MCP](formats-and-mcp.md).
