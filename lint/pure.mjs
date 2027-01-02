@@ -12,7 +12,7 @@
 // Test files (`*.test.ts`) are left out of both: they may use the test runner and the clock.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path'
 import { mayHoldJsx, readsImports } from './layers.mjs'
 import { EXPRESSION_AFTER_WORD, importsOf, tokens } from './scan.mjs'
 
@@ -338,7 +338,7 @@ function groupsOf(tsc, root, files) {
 }
 
 /** Options of the game's own that stop the check, or cannot stand beside the ones it sets. */
-function overrides(tsc) {
+function overrides(tsc, root) {
   let version = ''
   try {
     version = JSON.parse(readFileSync(join(dirname(dirname(tsc)), 'package.json'), 'utf8')).version
@@ -355,6 +355,8 @@ function overrides(tsc) {
     declaration: false,
     declarationMap: false,
     declarationDir: null,
+    // A project's own folder would leave out what it imports of another's. Nothing is written, so any will do.
+    rootDir: parse(root).root,
     emitDeclarationOnly: false,
     // A source file with no import or export keeps its names to itself, as it does when it runs.
     ...(since(4, 7) ? { moduleDetection: 'force' } : {}),
@@ -401,7 +403,7 @@ function projectFindings(tsc, root, work, { base, files }, config) {
     project,
     JSON.stringify({
       ...(base ? { extends: base } : {}),
-      compilerOptions: { ...overrides(tsc), lib: [config.pureLib], types: [], ...script },
+      compilerOptions: { ...overrides(tsc, root), lib: [config.pureLib], types: [], ...script },
       include: [],
       files,
     }),
