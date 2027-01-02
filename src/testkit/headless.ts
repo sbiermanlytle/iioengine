@@ -10,7 +10,7 @@ export interface ScriptedCommand<C> {
 export interface HeadlessOptions<S, C = never> {
   /** The game's state at tick 0. It is changed in place. */
   readonly state: S
-  /** Advances the state by one tick: the game's own step function. */
+  /** Advances the state by one tick: the game's own step function, not an async one. */
   readonly step: (state: S) => void
   /** How many ticks to run. */
   readonly ticks: number
@@ -44,7 +44,8 @@ export interface HeadlessResult {
  *
  * Throws a `RangeError` for a script entry whose tick is not a whole number from 0 up to `ticks`
  * (it would never be issued) and for a `hashEvery` that is not a whole number from 1, and an
- * `Error` for a script with no `issue`.
+ * `Error` for a script with no `issue`, or a `step` or `issue` that returns a promise: what it does
+ * after its first `await` would come too late to be hashed.
  */
 export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): HeadlessResult {
   const { state, step, ticks } = options
@@ -67,11 +68,18 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
   const checkpoints: [number, string][] = []
   for (let tick = 0; tick < ticks; tick++) {
     const due = byTick.get(tick)
-    if (due && issue) for (const command of due) issue(state, structuredClone(command))
-    step(state)
+    if (due && issue) for (const command of due) refusePromise(issue(state, structuredClone(command)), 'issue')
+    refusePromise(step(state), 'step')
     if (every !== undefined && (tick + 1) % every === 0) checkpoints.push([tick + 1, hashState(select(state))])
   }
   return { ticks, hash: hashState(select(state)), checkpoints }
+}
+
+/** Throws if `result` is a promise, which TypeScript lets a function typed to return `void` give back. */
+function refusePromise(result: unknown, name: string): void {
+  if (typeof result === 'object' && result !== null && 'then' in result && typeof result.then === 'function') {
+    throw new Error(`iio: \`${name}\` returned a promise; the rules of a game run to the end of each tick at once`)
+  }
 }
 
 /** A run that was recorded, to be played again later: how it started, what was issued, and how it ended. */
