@@ -148,11 +148,17 @@ describe('reading imports', () => {
       'class A { #import(path) {} }',
       'class A { import(path: string)\n{ return path } }',
       'interface A { import(path: (x: string) => void): void }',
+      // After a field with no semicolon.
+      'class A {\n  a = 1\n  import(path) { return path }\n}',
+      'class A {\n  a = [f()]\n  import(path: string): string { return path }\n}',
+      'class A {\n  a = `x\n`\n  import(path) { return path }\n}',
+      'class A {\n  a: Map<string, number>\n  import(path: string)\n  { return path }\n}',
+      'interface A {\n  a: string\n  import(path: string): void\n}',
     ]) {
       expect(importsOf(source)).toEqual([])
     }
     // These run an import.
-    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }']) {
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)']) {
       expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
     }
   })
@@ -699,6 +705,19 @@ describe('type-checking the pure layers with no browser', () => {
     add('leaky', 'declare global {\n  function uptime(): number\n}\nexport declare const leaky: number\n')
     write('src/sim/uses.ts', "import { leaky } from 'leaky'\nexport const a = leaky + uptime()\n")
     expect(rules()).toEqual(['pure/library tsconfig.json'])
+    for (const types of [
+      'declare global {\n  abstract class Host { static uptime(): number }\n}\nexport declare const leaky: number\n',
+      'declare global {\n  export abstract class Host { static uptime(): number }\n}\nexport declare const leaky: number\n',
+      'declare abstract class Host { static uptime(): number }\n',
+    ]) {
+      add('leaky', types)
+      write('src/sim/uses.ts', "import 'leaky'\nexport const a = Host.uptime()\n")
+      expect(rules()).toEqual(['pure/library tsconfig.json'])
+    }
+    // An abstract class of the package's own is no global.
+    add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
+    write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
+    expect(rules()).toEqual([])
   })
 
   it('says so when the game has no compiler', () => {
