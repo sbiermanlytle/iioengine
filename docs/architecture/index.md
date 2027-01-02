@@ -96,7 +96,7 @@ the kernel.
 | [The kernel](kernel.md) | What the shared modules are, their rules, what stays in a game | need something a game should not write again |
 | [Checks and specs](checks.md) | The checks, their config and limits, and the docs a game keeps for its agents | set up a game, or a check fails |
 | [The harness](harness.md) | Headless runs, state hashes, replay, timing, rendering to an image | need to show a change works |
-| [Formats and MCP](formats-and-mcp.md) | The asset manifest, the scene description, and the tools that hand a user's art to a game | load art or data a person made elsewhere |
+| [Formats and MCP](formats-and-mcp.md) | The asset manifest, the scene description, and Varia MCP, which serves iio's guide, docs and formats to an agent with no shell | read or write a manifest, or build with no installed package |
 | [Private layers](private-layers.md) | Building on iio without publishing the result | keep part of a game private |
 
 The entity top itself is documented in the rest of this site: [Concepts](../guide/concepts.md),
@@ -118,4 +118,4 @@ To come:
   [The kernel](kernel.md#status) lists which of those exports work on their own and which need
   the entity top.
 - `npx iioengine check` and `npx iioengine init`.
-- The MCP server described in [Formats and MCP](formats-and-mcp.md).
+- Varia MCP, described in [Formats and MCP](formats-and-mcp.md).
