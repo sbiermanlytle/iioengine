@@ -11,24 +11,25 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "module-sync": "./dist/iio.js",
       "import": "./dist/iio.js",
       "require": "./dist/iio.umd.cjs"
     },
     "./box2d": {
       "types": "./dist/box2d/index.d.ts",
-      "import": "./dist/box2d.js"
+      "default": "./dist/box2d.js"
     },
     "./kernel": {
       "types": "./dist/kernel/index.d.ts",
-      "import": "./dist/kernel.js"
+      "default": "./dist/kernel.js"
     },
     "./browser": {
       "types": "./dist/browser/index.d.ts",
-      "import": "./dist/browser.js"
+      "default": "./dist/browser.js"
     },
     "./testkit": {
       "types": "./dist/testkit/index.d.ts",
-      "import": "./dist/testkit.js"
+      "default": "./dist/testkit.js"
     }
   },
   "typesVersions": {
