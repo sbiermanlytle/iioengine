@@ -59,6 +59,8 @@ export function startSession(canvas: HTMLCanvasElement, picture: SessionPicture,
     updateHover()
   }
   const onDown = (event: PointerEvent): void => {
+    // The main button, a touch or a pen's tip. The others are the browser's, such as its menu.
+    if (event.button !== 0) return
     // A touch may press without moving first, so the press places the pointer too.
     onMove(event)
     if (hover >= 0) issue(state, { kind: event.shiftKey ? 'lower' : 'raise', tile: hover })
