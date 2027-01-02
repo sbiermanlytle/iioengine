@@ -83,6 +83,12 @@ It refuses although harmless: any `import()` whose path is not one plain string,
 It runs the game's own `tsc` over the pure layers' TypeScript and JavaScript files and whatever they import, with the
 game's `tsconfig.json` but only the language's library and no ambient types, so the game needs
 TypeScript installed. Test files (`*.test.ts`, and the like for the other endings) are left out: they may use the test runner.
+When `tsconfig.json` only points at other projects with `references`, as Vite lays one out, it uses
+the one of those that holds the pure layers. Options of the game's that turn checking off or write
+files (`noCheck`, `declaration` and the like) do not count here.
+
+A package the pure layers import fails the rule when its types declare values for every file, as
+`@types/node` does with `process`, whether the package does so itself or asks for another that does.
 
 By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` and `localeCompare`;
 and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
@@ -97,7 +103,7 @@ names written as text, and `new Date(value)` with a value.
 ## What the assertion rule reads
 
 It reads how the code is written, not its types. `x[y]!` passes unless `y` is one piece of text;
-any other `!` after a value fails.
+any other `!` after a value fails, one after an object written out too.
 
 It does not see: `record[key]!` where `record` is an object and not a list, or `list[i]! = value`,
 where the `!` is noise.
