@@ -1,4 +1,4 @@
-# Using iio with coding agents
+# Using iio Engine with coding agents
 
 iio is written to be easy for coding agents (Claude Code, Codex, Copilot, Cursor and others) to
 build games with: one typed options object per call, world units everywhere, and a guide written
