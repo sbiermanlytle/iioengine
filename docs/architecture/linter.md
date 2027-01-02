@@ -47,7 +47,8 @@ limits:
 
 - **`layers`** has a row for each top-level folder of `root`. A folder imports from itself and from
   the layers in its `imports`; `files` names single modules (no extension) it may also import from
-  a layer it otherwise may not, or from outside `root`. A folder with no row fails, whatever it holds. A file directly in `root`
+  a layer it otherwise may not, or from outside `root`, where it gives the path as the import does
+  (`lib/tool` for `../../lib/tool`). A folder with no row fails, whatever it holds. A file directly in `root`
   (`main.ts`) wires the layers together: it may import any of them, and no layer may import it.
 - **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers, and its
   `files` may name only files and folders of pure layers.
@@ -76,7 +77,9 @@ function or class written out and then divided (`function () {} / 2`), or what a
 
 It refuses although harmless: any `import()` whose path is not one plain string, every
 `import.meta.glob`, CSS Modules, an `@import` written inside a CSS string, and a method named `import`
-whose parameters have no types and whose `{` is on the next line, which reads as a call and a block.
+whose parameters have no types and whose `{` is on the next line, which reads as a call and a block. A regular expression that starts a line
+after a type or a `declare` with no semicolon is read as a division, so import text in it counts. The
+line of a finding does not count the Unicode line separators.
 
 ## What the linter is not
 

@@ -101,6 +101,7 @@ describe('reading imports', () => {
     it('counts lines through an element', () => {
       const source = 'const a = (\n  <p\n    title="two\nlines"\n  >\n    it\'s\n  </p>\n)\nvoid import("./a")'
       expect(importsOf(source, true)).toEqual([{ kind: 'exact', specifier: './a', line: 9 }])
+      expect(importsOf('const a = <p>text</p\n>\nimport("./a")', true)[0]?.line).toBe(3)
     })
 
     it('does not take a type or a comparison for an element', () => {
@@ -173,6 +174,11 @@ describe('reading imports', () => {
     expect(importsOf('export const load = (name) => import(`./${name}`);')[0]?.kind).toBe('unreadable')
     expect(importsOf('export const load = (name) => import("./" + name);').map((found) => found.kind)).toEqual(['unreadable'])
     expect(exact('export const load = () => import("./a", { with: { type: "json" } });')).toEqual(['./a'])
+  })
+
+  it('reads what is spread', () => {
+    expect(importsOf('const all = { ...import.meta.glob("./*.ts") }')[0]?.kind).toBe('glob')
+    expect(exact('const all = [...import("./a"), ...(await import("./b")).list]')).toEqual(['./a', './b'])
   })
 
   it('reports import.meta.glob, however it is spaced', () => {
@@ -268,6 +274,13 @@ describe('the layer rule', () => {
     expect(rule('src/sim/step.test.ts', `import { fake } from "../../tests/helpers";`)).toEqual([])
     expect(rule('src/main.ts', `import { x } from "../lib/x";`)).toEqual([])
     expect(rule('src/ui/hud.ts', `import { x } from "../../lib/x";`, configOf({ layers: { ui: { files: ['lib/x'] } } }))).toEqual([])
+  })
+
+  it('lets a row name a file outside the source folder only as the import does', () => {
+    const found = (file: string) => importFindings('src/sim/step.ts', `import "../../lib/tool";`, configOf({ layers: { sim: { files: [file] } } })).map((item) => item.rule)
+    expect(found('lib/tool')).toEqual([])
+    // The import may be of lib/tool.ts, beside the folder.
+    expect(found('lib/tool/index')).toEqual(['layers/outside'])
   })
 
   it('lets a file directly in the root import any layer, but not an import it cannot read', () => {
