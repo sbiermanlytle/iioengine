@@ -66,8 +66,9 @@ Code moves from a game into the kernel only when all of these hold:
 
 ## Status
 
-True today: both entries. `iioengine` exports everything in them too, as the same objects, so a
-game that uses the iio game state model never needs them.
+True today: both entries. `iioengine` exports everything in them too, so a game that uses the iio
+game state model never needs them. In Node and in ES module builds they are the same objects. The
+UMD build, for `<script>` tags and older tools, has its own copies: do not mix it with these entries.
 
 | Module | `iioengine/kernel` |
 |---|---|
