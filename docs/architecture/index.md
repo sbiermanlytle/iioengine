@@ -13,11 +13,16 @@ the game should own, and how the pieces fit.
 iio is the base a game's own engine is built on. It is not meant to be the whole engine of every
 game.
 
-An agent does not need an engine to save typing, or to hide complexity so the code can be
-followed. What it cannot produce for free is knowledge that has been checked: how a chorded mouse
-press behaves, when a browser lets audio start, how to time frames, what a pixel ratio does to a
-canvas. Checking is the scarce thing, not writing. So iio holds what is worth checking once and
-sharing, and leaves the rest to the game.
+An agent does not need an engine for shorthand: typing costs it nothing, and a shorter way to
+write something easy is one more name to know. What it cannot produce for free is knowledge that
+has been checked: how a chorded mouse press behaves, when a browser lets audio start, how to time
+frames, what a pixel ratio does to a canvas, a noise function that gives the same numbers
+everywhere. Checking is the scarce thing, not writing. So iio holds what is hard to get right,
+checked once and shared, and leaves the rest to the game.
+
+That is also why a whole algorithm behind one call is worth having. Every line a game does not
+own is a line no session has to read, get right again or test again, and a fault found in it is
+fixed for every game at once.
 
 That gives a game three parts:
 
@@ -31,8 +36,9 @@ That gives a game three parts:
 New parts of iio are judged by these. The entity top keeps its short, declarative feel; the kernel
 does not aim for it.
 
-1. **Verified over convenient.** A module is in iio because it is tested and measured, not because
-   it saves lines.
+1. **Verified over convenient.** A module is in iio because it holds something hard to get right,
+   tested and measured once so that no game has to check it again. Packaging a whole algorithm
+   behind one call is the point. Shorthand that only saves typing is not a reason.
 2. **Explicit over implicit.** No argument guessing, no default that changes behaviour without
    being named, no work done as a side effect of a call that does not say so.
 3. **Rules a machine checks.** A rule that matters has a check. The check says which rule broke,
