@@ -3,7 +3,7 @@
 Part of [Architecture](index.md).
 
 A game changed by many agent sessions stays sound through two things: rules a machine checks, and
-docs that tell each session the rules before it starts. iio ships the first and lays out the
+docs that tell each session the rules before it starts. iio Engine ships the first and lays out the
 second.
 
 ## The checks
