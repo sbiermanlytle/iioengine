@@ -19,6 +19,10 @@ session. `render/layout.ts` is the one place that knows where a tile is on scree
 read it, so a click lands on the tile that was drawn there. Do not re-derive the squash or the
 lift anywhere else.
 
+Which tile is under the pointer changes when the pointer moves, and also when the picture moves under
+it: a tile rising or sinking, or the canvas changing size. `updateHover` in `game/session.ts` finds
+it again. Anything new that moves the picture, such as a camera, must call it too.
+
 ## Rules for code that runs every frame
 
 - **Allocate nothing per tile.** No arrays, objects or closures made inside the tile loop.
