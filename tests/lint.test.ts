@@ -80,6 +80,18 @@ describe('reading imports', () => {
     expect(exact("const a = `use ${\n  // don't wait }\n  import('../ui/x')\n}`")).toEqual(['../ui/x'])
   })
 
+  it('reads on after a division it cannot tell from a regular expression', () => {
+    expect(importsOf('const a = b as Score<number> / 2\nimport("./a")')).toEqual([{ kind: 'exact', specifier: './a', line: 2 }])
+    expect(exact('const a = (b as Score<number>) / 2; import("./a")')).toEqual(['./a'])
+    expect(importsOf(String.raw`const a = b > /[/]import "..\/ui\/hud"/.test(text)`)).toEqual([])
+  })
+
+  it('reads on after a private member with the name of a keyword', () => {
+    for (const word of ['break', 'continue', 'return']) {
+      expect(exact(`class A { #${word} = 4; go() { const a = this.#${word} / 2; return import("./a") } }`)).toEqual(['./a'])
+    }
+  })
+
   it('reads a regular expression after a break or a continue', () => {
     for (const word of ['break', 'continue']) {
       expect(importsOf(`for (;;) { ${word}\n/import ".\\/a"/.test(text) }`)).toEqual([])
@@ -165,6 +177,8 @@ describe('reading imports', () => {
       'class A { import(...paths: string[])\n{ return paths } }',
       'class A { import({ a, b: [c] }: Options)\n{ return a } }',
       'class A { import([a]?: string[])\n{ return a } }',
+      "class A { import(path = 'a.json', overwrite?: boolean)\n{ return path } }",
+      'class A { import(path = f(1, [2]), { a }: Options)\n{ return path } }',
       'interface A { import(path: (x: string) => void): void }',
       // After a field with no semicolon.
       'class A {\n  a = 1\n  import(path) { return path }\n}',
@@ -176,7 +190,7 @@ describe('reading imports', () => {
       expect(importsOf(source)).toEqual([])
     }
     // These run an import.
-    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }']) {
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }', 'import(path, { with: { type: "json" } })\n{ done() }', 'import(path, a ? b : c)\n{ done() }', 'import(f(a, { b: 1 }))\n{ done() }']) {
       expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
     }
   })
@@ -725,6 +739,16 @@ describe('type-checking the pure layers with no browser', () => {
     expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
   })
 
+  it('refuses a stylesheet, whatever the game says of imports for their effect', () => {
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', noUncheckedSideEffectImports: false } }))
+    write('src/sim/uses.css', 'body {}\n')
+    write('src/sim/setup.ts', 'export const ready = 1\n')
+    write('src/sim/uses.ts', "import './setup'\nexport const a = 1\n")
+    expect(rules()).toEqual([])
+    write('src/sim/uses.ts', "import './uses.css'\nexport const a = 1\n")
+    expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
+  })
+
   it('refuses a package whose types declare names beyond the language, and allows one whose types do not', () => {
     const add = (name: string, types: string) => {
       write(`node_modules/${name}/package.json`, JSON.stringify({ name, version: '1.0.0', types: 'index.d.ts' }))
@@ -761,6 +785,12 @@ describe('type-checking the pure layers with no browser', () => {
     ship('const own = 1\nexport const raw = own\n')
     write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw\n")
     expect(rules()).toEqual([])
+    // Its files are modules, so what they declare is their own, export or not.
+    ship("import './side'\nexport const raw = 1\n")
+    write('node_modules/raw/side.ts', 'const own = 1\nvoid own\n')
+    expect(rules()).toEqual([])
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw + own\n")
+    expect(rules()).toEqual(['pure/browser src/sim/uses.ts:2'])
     // An abstract class of the package's own is no global.
     add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
     write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
