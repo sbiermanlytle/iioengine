@@ -6,7 +6,7 @@ This guide explains how to build a game with iio Engine. It is written for codin
 
 ## iio Engine overview
 
-iio Engine is a complete 2D game engine. Its built-in game state model (referred to as "the iio game state model" in these docs) provides the game loop, objects, collision detection, input handling, asset loading, camera, five views, and rendering. The game defines its own levels, art, and gameplay rules.
+iio Engine is a complete 2D game engine. Its built-in game state model (referred to as "the iio game state model") provides the game loop, objects, collision detection, input handling, asset loading, camera, five views, and rendering. The game defines its own levels, art, and gameplay rules.
 
 Games that outgrow the built-in model can use iio Engine as a foundation for a custom architecture. A game can manage its own state, simulation, and rendering while using the same shared kernel, linter, and test kit. It does not need to reimplement timing, input handling, or asset loading. This modular foundation is part of iio's planned architecture.
 
