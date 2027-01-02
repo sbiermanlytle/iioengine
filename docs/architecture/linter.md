@@ -65,7 +65,7 @@ The table in the game's docs is written from this file, and the linter fails whe
 
 It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
 `import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
-the project's root, as a bundler reads it. A path to a layer's folder (`../sim`) is that layer's index
+the project's root, as a bundler reads it; one that starts with `//` in a stylesheet is another site's address, and passes. A path to a layer's folder (`../sim`) is that layer's index
 file. What follows a `?` in a path, as in `./map.ts?raw`, is left out. A layer that imports code outside
 `root` by its path fails, since that code is not read and could import any layer; a picture or a data
 file may be outside, and a test may use helpers there. Package names are not in a layer and pass.
