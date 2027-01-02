@@ -1,4 +1,4 @@
-# Coming from iio 1
+# Coming from iio Engine 1
 
 iio 2 is a rewrite, not an upgrade: iio 1 code doesn't run on it. What changed:
 
@@ -13,7 +13,7 @@ iio 2 is a rewrite, not an upgrade: iio 1 code doesn't run on it. What changed:
 - Collisions are still declared once per pair, now between tags rather than objects or arrays:
   `game.collide('laser', 'meteor', fn)` for iio 1's `app.collision(lasers, meteors, fn)`.
 
-## iio 1 names in iio 2
+## iio Engine 1 names in iio Engine 2
 
 | iio 1 | iio 2 |
 |---|---|
@@ -28,7 +28,7 @@ iio 2 is a rewrite, not an upgrade: iio 1 code doesn't run on it. What changed:
 | negative `fps` | `speed: -1` |
 | `app.collision(a, b, fn)` | `game.collide('a', 'b', fn)` |
 
-## Where iio 1 is
+## Where iio Engine 1 is
 
 iio 1 stays on npm, and installs with:
 
