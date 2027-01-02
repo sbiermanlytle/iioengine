@@ -1,7 +1,8 @@
 // Reads and checks `iio.config.json`, the one file that says how a game's source is laid out:
 // its layers and which may import which, which layers are pure, and the size limits.
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
+import { layerOf } from './layers.mjs'
 
 /** The config file's name, in the project's root. */
 export const CONFIG_FILE = 'iio.config.json'
@@ -32,15 +33,18 @@ const isLines = (value) => Number.isInteger(value) && value > 0
 export function parseConfig(raw) {
   const errors = []
   if (!isObject(raw)) return { errors: ['the config is not an object'] }
-  const root = raw.root ?? 'src'
-  if (typeof root !== 'string' || root === '' || root.startsWith('/') || root.split('/').includes('..')) {
+  const written = raw.root ?? 'src'
+  // "./src" and "src/" are "src": every path is compared with the root as text.
+  const root = typeof written === 'string' ? posix.normalize(written).replace(/\/+$/, '') : ''
+  if (root === '' || root === '.' || /^\/|\\/.test(root) || root.split('/').includes('..')) {
     errors.push('"root" must be a folder inside the project, such as "src"')
   }
   if (!isObject(raw.layers) || Object.keys(raw.layers).length === 0) {
     return { errors: [...errors, '"layers" must name at least one folder'] }
   }
   const names = Object.keys(raw.layers)
-  const layers = {}
+  // No prototype, so a folder named "constructor" has no row unless the config gives it one.
+  const layers = Object.create(null)
   for (const name of names) {
     const layer = raw.layers[name]
     if (!isObject(layer)) {
@@ -60,6 +64,10 @@ export function parseConfig(raw) {
     const layer = layers[name]
     if (!layer?.pure) continue
     for (const other of layer.imports) if (layers[other] && !layers[other].pure) errors.push(`layer "${name}" is pure but imports "${other}", which is not`)
+    for (const file of layer.files) {
+      const other = layerOf(file, { root })
+      if (other !== null && layers[other] && !layers[other].pure) errors.push(`layer "${name}" is pure but may import "${file}", from "${other}", which is not`)
+    }
   }
   const sizes = { ...DEFAULT_SIZES, ...(isObject(raw.sizes) ? raw.sizes : {}) }
   if (raw.sizes !== undefined && !isObject(raw.sizes)) errors.push('"sizes" must be an object')
@@ -68,7 +76,7 @@ export function parseConfig(raw) {
   const kinds = raw.kinds ?? DEFAULT_KINDS
   if (!isStrings(kinds) || kinds.length === 0) errors.push('"kinds" must be a list of file endings, such as ["ts", "css", "md"]')
   if (errors.length > 0) return { errors }
-  return { config: { root: root.replace(/\/+$/, ''), layers, sizes: { warn: sizes.warn, max: sizes.max, allow: sizes.allow }, kinds } }
+  return { config: { root, layers, sizes: { warn: sizes.warn, max: sizes.max, allow: sizes.allow }, kinds } }
 }
 
 /** Reads the config of the project in `dir`. Returns `{ config }` or `{ errors }`. */

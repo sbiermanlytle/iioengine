@@ -47,10 +47,14 @@ limits:
 
 - **`layers`** has a row for each top-level folder of `root`. A folder imports from itself and from
   the layers in its `imports`; `files` names single modules (no extension) it may also import from
-  a layer it otherwise may not. A folder with no row fails. A file directly in `root`
+  a layer it otherwise may not. A folder with no row fails, whatever it holds. A file directly in `root`
   (`main.ts`) wires the layers together: it may import any of them, and no layer may import it.
-- **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers.
-- **`sizes`**: a file over `warn` lines draws a warning and one over `max` fails, unless `allow`
+- **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers, and its
+  `files` may name only files of pure layers.
+- **`kinds`** lists the endings a file in `root` may have. Imports are read in TypeScript and
+  JavaScript files (`.ts`, `.tsx`, `.js`, `.jsx` and their `.m` and `.c` forms) and in `.css`; of any
+  other kind only the length is read.
+- **`sizes`**: a file of any listed kind over `warn` lines draws a warning and one over `max` fails, unless `allow`
   lists it. `root`, `sizes` and `kinds` may be left out; the values above are the defaults.
 
 The table in the game's docs is written from this file, and the linter fails when the two differ
@@ -60,7 +64,8 @@ The table in the game's docs is written from this file, and the linter fails whe
 
 It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
 `import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
-the project's root, as a bundler reads it. Package names are not in a layer and pass.
+the project's root, as a bundler reads it. A path to a layer's folder (`../sim`) is that layer's index
+file. Package names are not in a layer and pass.
 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
 `require()` call on its own, or what a `.md` file says.

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parseConfig } from '../lint/config.mjs'
 import { lint, formatFinding, type Config } from '../lint/index.mjs'
-import { importFindings, kindFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
+import { importFindings, kindFinding, layerFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
 import { cssImportsOf, importsOf } from '../lint/scan.mjs'
 
 const RAW = {
@@ -59,6 +59,39 @@ describe('reading imports', () => {
     expect(importsOf(`const text = 'import { a } from "../render/x"';`)).toEqual([])
     expect(importsOf(String.raw`export const pattern = /import "..\/ui\/hud"/;`)).toEqual([])
     expect(importsOf('const a = `${`import("../ui/x")`}`')).toEqual([])
+    expect(importsOf(String.raw`if (found) /import "..\/ui\/hud"/.test(text)`)).toEqual([])
+    expect(importsOf(String.raw`while (next()) /import "..\/ui\/hud"/.test(text)`)).toEqual([])
+  })
+
+  it('reads the code inside a template, on its own line', () => {
+    expect(exact('const a = `${await import("../ui/x")} and ${`${import("../ui/y")}`}`')).toEqual(['../ui/x', '../ui/y'])
+    expect(importsOf('const a = `\n${\nimport("../ui/x")}`')[0]?.line).toBe(3)
+  })
+
+  it('reads on after a division by what is in brackets', () => {
+    expect(exact('const a = (b + c) / 2; const d = e / (f); void import("./a")')).toEqual(['./a'])
+    expect(exact('const a = x.if(b) / 2; void import("./a"); const d = 1 / 2')).toEqual(['./a'])
+  })
+
+  it('reads on after a closing tag', () => {
+    expect(exact('const a = <b>text</b>; void import("./a")')).toEqual(['./a'])
+  })
+
+  it('does not take a method named import for an import', () => {
+    for (const source of [
+      'export const actions = { import(path: string) { return path } }',
+      'export const actions = { a: 1, async import(path) { return path } }',
+      'class A { import(path: string): string { return path } }',
+      'class A { a = 1; static import({ path }: Options) {} }',
+      'class A { #import(path) {} }',
+      'interface A { import(path: (x: string) => void): void }',
+    ]) {
+      expect(importsOf(source)).toEqual([])
+    }
+    // These run an import.
+    for (const source of ['const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }']) {
+      expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
+    }
   })
 
   it('does not take a declaration, a property or a division for an import', () => {
@@ -71,6 +104,8 @@ describe('reading imports', () => {
   it('reports an import that is worked out when the code runs', () => {
     expect(importsOf('export const load = (path) => import(path);')[0]?.kind).toBe('unreadable')
     expect(importsOf('export const load = (name) => import(`./${name}`);')[0]?.kind).toBe('unreadable')
+    expect(importsOf('export const load = (name) => import("./" + name);').map((found) => found.kind)).toEqual(['unreadable'])
+    expect(exact('export const load = () => import("./a", { with: { type: "json" } });')).toEqual(['./a'])
   })
 
   it('reports import.meta.glob, however it is spaced', () => {
@@ -123,8 +158,23 @@ describe('the layer rule', () => {
   })
 
   it('refuses a folder that is not a layer, and a layer importing a file directly in the root', () => {
-    expect(importFindings('src/extras/x.ts', '', config)[0]?.rule).toBe('layers/unknown')
+    expect(layerFinding('src/extras/x.ts', config)?.rule).toBe('layers/unknown')
+    expect(layerFinding('src/extras/notes.md', config)?.rule).toBe('layers/unknown')
+    expect(layerFinding('src/constructor/x.ts', config)?.rule).toBe('layers/unknown')
+    expect(layerFinding('src/sim/x.ts', config)).toBe(null)
+    expect(layerFinding('src/main.ts', config)).toBe(null)
     expect(importFindings('src/world/roads.ts', `import { x } from "../renderer";`, config)[0]?.rule).toBe('layers/root-file')
+  })
+
+  it("reads an import of a folder as its layer's own index", () => {
+    expect(problems('src/render/draw.ts', `import { s } from "../sim";`)).toBe(0)
+    expect(problems('src/render/draw.ts', `import { s } from "../sim/";`)).toBe(0)
+    expect(problems('src/sim/step.ts', `import { s } from ".";`)).toBe(0)
+    expect(problems('src/sim/step.ts', `import { s } from "/src/world";`)).toBe(0)
+    expect(importFindings('src/sim/step.ts', `import { d } from "../render";`, config)[0]?.rule).toBe('layers/import')
+    // The source folder's own index wires the layers, and so does a file with a layer's name.
+    expect(importFindings('src/sim/step.ts', `import { m } from "..";`, config)[0]?.rule).toBe('layers/root-file')
+    expect(importFindings('src/render/draw.ts', `import { s } from "../sim";`, config, ['src/sim.ts', 'src/sim/index.ts'])[0]?.rule).toBe('layers/root-file')
   })
 
   it('lets a file directly in the root import any layer, but not an import it cannot read', () => {
@@ -184,6 +234,7 @@ describe('kinds and sizes', () => {
     expect(sizeFinding('src/core/a.ts', 'a\nb\nc\n', sized)).toMatchObject({ rule: 'sizes/warn', severity: 'warning' })
     expect(sizeFinding('src/core/a.ts', 'a\nb\nc\nd\n', sized)).toMatchObject({ rule: 'sizes/max', severity: 'error' })
     expect(sizeFinding('src/core/big.ts', 'a\nb\nc\nd\n', sized)).toBe(null)
+    expect(sizeFinding('src/core/art.png', 'a\nb\nc\nd\n\0', sized)).toBe(null)
   })
 })
 
@@ -193,6 +244,20 @@ describe('the config', () => {
     expect(config.sizes).toEqual({ warn: 800, max: 1000, allow: [] })
     expect(config.kinds).toEqual(['ts', 'css', 'md'])
     expect(config.layers['core']).toEqual({ imports: [], files: [], pure: true })
+  })
+
+  it('reads the root however it is written', () => {
+    for (const root of ['./src', 'src/', './src//', 'src/.']) expect(configOf({ ...RAW, root }).root).toBe('src')
+    for (const root of ['.', './', '', '/src', 'src/../..', 'src\\game', 7]) {
+      expect(parseConfig({ ...RAW, root }).errors?.[0]).toContain('"root" must be a folder inside the project')
+    }
+  })
+
+  it('refuses a pure layer that names a file of a layer that is not', () => {
+    const named = (file: string) => parseConfig({ layers: { sim: { pure: true, files: [file] }, core: { pure: true }, render: {} } })
+    expect(named('src/render/pick').errors?.[0]).toContain('"sim" is pure but may import "src/render/pick"')
+    expect(named('./src/render/pick').errors).toHaveLength(1)
+    expect(named('src/core/hex').errors).toBeUndefined()
   })
 
   it('says what is wrong instead of throwing', () => {
@@ -261,6 +326,35 @@ describe('the command', () => {
     expect(result.ok).toBe(false)
     expect(result.findings.map((found) => found.rule).sort()).toEqual(['files/kind', 'layers/import'])
     expect(result.findings.every((found) => found.why && found.fix)).toBe(true)
+  })
+
+  it('holds every kind of code the config lists to the layer rule', () => {
+    const kinds = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs']
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: {} }, kinds }))
+    write('src/main.ts', '')
+    write('src/render/draw.ts', '')
+    for (const kind of kinds) write(`src/sim/bad.${kind}`, `import { draw } from '../render/draw'\nexport const again = draw\n`)
+    expect(lint(project).findings.filter((found) => found.rule === 'layers/import').map((found) => found.file)).toEqual(kinds.map((kind) => `src/sim/bad.${kind}`).sort())
+  })
+
+  it('holds a Markdown file to the size limit and to a listed folder', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, sizes: { warn: 4, max: 5 } }))
+    write('src/sim/rules.md', 'rule\n'.repeat(6))
+    write('src/notes/plan.md', 'plan\n')
+    expect(lint(project).findings.map((found) => `${found.rule} ${found.file}`)).toEqual(['layers/unknown src/notes/plan.md', 'sizes/max src/sim/rules.md'])
+  })
+
+  it('reports a folder named for something every object has', () => {
+    write('src/constructor/a.ts', `import { state } from '../sim/state'\nexport const a = state\n`)
+    const { code, out } = run(['lint', '--json'])
+    expect(code).toBe(1)
+    expect((JSON.parse(out) as ReturnType<typeof lint>).findings.map((found) => found.rule)).toEqual(['layers/unknown'])
+  })
+
+  it('holds the layers when the root is written "./src"', () => {
+    write('iio.config.json', JSON.stringify({ root: './src', layers: { sim: {}, render: { imports: ['sim'] } } }))
+    write('src/sim/bad.ts', `import { draw } from '../render/draw'\nexport const again = draw\n`)
+    expect(lint(project).findings.map((found) => found.rule)).toEqual(['layers/import'])
   })
 
   it('passes with only warnings', () => {

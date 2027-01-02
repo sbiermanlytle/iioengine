@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
-import { importFindings, kindFinding, sizeFinding } from './layers.mjs'
+import { importFindings, kindFinding, layerFinding, readsImports, sizeFinding } from './layers.mjs'
 
 /** Folders under the source root that are never source. */
 const SKIPPED = new Set(['node_modules', '.git'])
@@ -47,13 +47,18 @@ export function lint(dir) {
     return { ok: false, files: 0, findings: [{ rule: 'config', severity: 'error', file: CONFIG_FILE, message: `"root" is "${config.root}", which is not a folder here`, why: 'The linter reads the source under this folder.', fix: 'Set "root" to the folder the game\'s source is in.' }] }
   }
   for (const path of files) {
+    const unknown = layerFinding(path, config)
+    if (unknown) findings.push(unknown)
     const kind = kindFinding(path, config)
-    if (kind) findings.push(kind)
-    if (!/\.(ts|css)$/.test(path)) continue
+    if (kind) {
+      findings.push(kind)
+      continue
+    }
     const source = readFileSync(join(dir, path), 'utf8')
     const size = sizeFinding(path, source, config)
     if (size) findings.push(size)
-    findings.push(...importFindings(path, source, config))
+    if (!readsImports(path)) continue
+    findings.push(...importFindings(path, source, config, files))
   }
   return { ok: !findings.some((item) => item.severity === 'error'), findings, files: files.length }
 }
