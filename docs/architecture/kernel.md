@@ -67,8 +67,8 @@ game on the entity top never needs them.
 | Module | `iioengine/kernel` |
 |---|---|
 | Clock | `Clock` |
-| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
-| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`, `SpatialHash` |
+| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`; `Camera`, which its owner steps: `savePrev()` at the start of each tick and `update()` at the end, so `view(alpha)` draws between the two and `follow()` tracks its target (anything with `removed` and `worldPos(out)`) |
+| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`; `SpatialHash`, which builds a string key per cell and returns a new `Set` per query, so it is for setup and occasional queries, not for code that runs per thing per frame |
 | Random numbers and noise | `seededRandom`, `nextRandom`, `makeRng`, `randomInt`; `makeNoise`, `fbm` |
 | Grids | hex: `hexCenterX`, `hexCenterY`, `hexCorners`, `hexNeighbor`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset` (flat-top, odd columns half a tile lower) |
 | State hashes | `hashState` |
@@ -77,7 +77,7 @@ game on the entity top never needs them.
 | Module | `iioengine/browser` |
 |---|---|
 | Input | `Input`. Its owner steps it: `update()` at the start of each tick, `endStep()` at the end, `destroy()` when done. `Game` does this for the entity top; a game with a loop of its own does it itself |
-| Assets | `Assets`, `Sound` |
+| Assets | `Assets`, `Sound`. A game with no `Game` calls `assets.unlockAudio()` itself on the player's first key or pointer press (`input.onFirstGesture`) |
 | Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
 | Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |
 

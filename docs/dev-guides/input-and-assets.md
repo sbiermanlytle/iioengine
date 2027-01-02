@@ -26,7 +26,7 @@ Changes are queued as they happen and replayed at the start of the next update, 
 run once per press, in the order presses happened (#58). `isDown` reads the state as of that
 update. Don't run game logic straight from DOM events.
 
-`Input` is also used with no `Game`, by a game with a loop of its own (`iioengine/browser`), so
+`Input` (and `Camera`, with `savePrev()` and `update()`) is also used with no `Game`, by a game with a loop of its own (`iioengine/browser`), so
 `update()` and `endStep()` are public API: whoever owns the `Input` calls them around each tick.
 Anything a step needs goes in one of those two, never in a third method only `Game` knows to call.
 
