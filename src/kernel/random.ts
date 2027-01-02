@@ -37,7 +37,13 @@ export function makeRng(seed: number): Rng {
   return () => nextRandom(random)
 }
 
-/** A whole number from `min` up to but not including `max`, drawn from `random`. */
+/**
+ * A whole number from `min` up to but not including `max`, drawn from `random`. Throws a
+ * `RangeError`, drawing nothing, unless both are whole numbers and `max` is above `min`.
+ */
 export function randomInt(random: RandomState, min: number, max: number): number {
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max <= min) {
+    throw new RangeError(`iio: randomInt needs whole numbers with max above min, got ${min} and ${max}`)
+  }
   return min + Math.floor(nextRandom(random) * (max - min))
 }

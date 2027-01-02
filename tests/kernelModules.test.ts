@@ -1,4 +1,5 @@
 // The kernel's seeded random numbers, noise, hex grid and state hash.
+import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import {
   axialToOffset,
@@ -64,6 +65,15 @@ describe('seeded random numbers', () => {
     for (let i = 0; i < 500; i++) seen.add(randomInt(random, 2, 6))
     expect([...seen].sort()).toEqual([2, 3, 4, 5])
   })
+
+  it('refuses a range with no whole number to give, and draws nothing', () => {
+    const random = seededRandom(3)
+    for (const [min, max] of [[2.5, 6], [0, 2.5], [5, 5], [5, 2], [NaN, 2], [0, Infinity]] as const) {
+      expect(() => randomInt(random, min, max), `${min} to ${max}`).toThrow(RangeError)
+    }
+    expect(random).toEqual(seededRandom(3))
+    expect(randomInt(random, -1, 0)).toBe(-1)
+  })
 })
 
 describe('noise', () => {
@@ -90,6 +100,12 @@ describe('noise', () => {
   it('with one octave is the noise itself', () => {
     const noise = makeNoise(makeRng(2))
     expect(fbm(noise, 0.4, 0.9, 1)).toBe(noise(0.4, 0.9))
+  })
+
+  it('refuses a number of octaves it cannot add up', () => {
+    const noise = makeNoise(makeRng(2))
+    for (const octaves of [0, -1, 2.5, 51, 1025, NaN, Infinity]) expect(() => fbm(noise, 0.4, 0.9, octaves), `${octaves}`).toThrow(RangeError)
+    expect(fbm(noise, 0.4, 0.9, 50)).toBeCloseTo(fbm(noise, 0.4, 0.9, 30), 6)
   })
 })
 
@@ -189,6 +205,21 @@ describe('hex grid', () => {
     }
   })
 
+  it('counts the same far from the origin, past 32 bits', () => {
+    for (const col of [2 ** 31 - 2, 2 ** 31 - 1, 2 ** 31, 2 ** 40 + 1, -(2 ** 31) - 1]) {
+      expect(axialToOffset(...offsetToAxial(col, 3))).toEqual([col, 3])
+      for (let dir = 0; dir < 6; dir++) expect(hexDistance(col, 3, ...hexNeighbor(col, 3, dir)), `${col}, direction ${dir}`).toBe(1)
+    }
+  })
+
+  it('refuses a radius that is not a scale', () => {
+    for (const radius of [0, -1, NaN, Infinity]) {
+      for (const use of [() => hexAt(10, 10, radius), () => hexCorners(radius), () => hexHalfHeight(radius), () => hexCenterX(1, radius), () => hexCenterY(1, 1, radius)]) {
+        expect(use, `${radius}`).toThrow(RangeError)
+      }
+    }
+  })
+
   it('writes into the pair it is given', () => {
     const out: [number, number] = [0, 0]
     expect(hexNeighbor(3, 3, HEX_DIRECTIONS.N, out)).toBe(out)
@@ -204,7 +235,7 @@ describe('hashState', () => {
     expect(hashState({ tick: 3, pos: [1, 2], name: 'a' })).toBe(hashState({ name: 'a', pos: [1, 2], tick: 3 }))
     expect(hashState({ a: 1 })).toMatch(/^[0-9a-f]{16}$/)
     // A fixed value, so a change to the hash cannot pass unseen: saved hashes would stop matching.
-    expect(hashState({ tick: 0 })).toBe('ceec551efeb84d73')
+    expect(hashState({ tick: 0 })).toBe('11e09d08c7fbca71')
   })
 
   it('differs when anything differs', () => {
@@ -225,6 +256,35 @@ describe('hashState', () => {
     expect(hashState(['a', 'bc'])).not.toBe(hashState(['ab', 'c']))
     expect(hashState(1n)).not.toBe(hashState(1))
     expect(hashState(true)).not.toBe(hashState(false))
+  })
+
+  it('tells strings apart whatever characters they hold', () => {
+    // U+FFFF once marked the end of a string, which let one string pass for two.
+    expect(hashState(['a', 'b\uffffs\uffffc'])).not.toBe(hashState(['a\uffffs\uffffb', 'c']))
+    expect(hashState({ a: 'x\uffffb\uffffs\uffffy' })).not.toBe(hashState({ a: 'x', b: 'y' }))
+  })
+
+  it('hashes plain data made in another realm as its own', () => {
+    const made: unknown = runInNewContext("({ list: [1, 2], map: new Map([[1, 'a']]), set: new Set([3]), bytes: new Uint8Array([4]), bare: Object.create(null) })")
+    expect(hashState(made)).toBe(hashState({ list: [1, 2], map: new Map([[1, 'a']]), set: new Set([3]), bytes: new Uint8Array([4]), bare: {} }))
+    expect(() => hashState(runInNewContext('({ when: new Date(0) })'))).toThrow('an instance of a class at when')
+  })
+
+  it('refuses what it would otherwise pass over in silence', () => {
+    class Bag extends Map<string, number> {
+      gold = 10
+    }
+    class Row extends Array<number> {}
+    class Grid extends Uint8Array {}
+    for (const inventory of [new Bag(), new Row(), new Grid(2), new (class extends Set {})(), Object.create({ gold: 1 }) as object]) {
+      expect(() => hashState({ inventory })).toThrow('an instance of a class at inventory')
+    }
+    expect(() => hashState({ a: { [Symbol('x')]: 1 } })).toThrow('a symbol key at a')
+    expect(() => hashState({ a: Object.assign([1, 2], { gold: 1 }) })).toThrow('the field "gold" of an array at a')
+    expect(() => hashState({ a: Object.assign([1, 2], { '1.5': 1 }) })).toThrow('the field "1.5" of an array at a')
+    expect(() => hashState({ a: Object.assign(new Map(), { gold: 1 }) })).toThrow('the field "gold" of a Map at a')
+    expect(() => hashState({ a: Object.assign(new Set(), { gold: 1 }) })).toThrow('the field "gold" of a Set at a')
+    expect(hashState(new DataView(new ArrayBuffer(2)))).toMatch(/^[0-9a-f]{16}$/)
   })
 
   it('reads a typed array by its own bytes, not its whole buffer', () => {

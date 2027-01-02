@@ -1,7 +1,10 @@
+import { checkScale } from '../math/scaleRange.js'
+
 /**
  * Hex grid geometry, for flat-top hexagons in an "odd-q" offset layout: columns are `col`, rows
  * are `row`, and odd columns sit half a tile lower. `radius` is a tile's centre-to-corner distance
- * in world units. The plane is the undistorted top-down one, y down; a view squashes it.
+ * in world units, a scale like any other: one outside `MIN_SCALE` to `MAX_SCALE` throws a
+ * `RangeError`. The plane is the undistorted top-down one, y down; a view squashes it.
  *
  * Tile (0, 0) has its centre at (0, half a tile's height), so its top edge is on y = 0.
  *
@@ -19,12 +22,12 @@ const ROOT3 = Math.sqrt(3)
 
 /** A tile's centre-to-edge distance, half its height, for a centre-to-corner `radius`. */
 export function hexHalfHeight(radius: number): number {
-  return (ROOT3 / 2) * radius
+  return (ROOT3 / 2) * checkScale('hex radius', radius)
 }
 
 /** World x of the centre of every tile in column `col`. */
 export function hexCenterX(col: number, radius: number): number {
-  return col * 1.5 * radius
+  return col * 1.5 * checkScale('hex radius', radius)
 }
 
 /** World y of the centre of the tile at `col`, `row`. */
@@ -86,21 +89,21 @@ export function hexNeighbor(col: number, row: number, dir: number, out: HexPair 
  */
 export function offsetToAxial(col: number, row: number, out: HexPair = [0, 0]): HexPair {
   out[0] = col
-  out[1] = row - ((col - (col & 1)) >> 1)
+  out[1] = row - (col - (col & 1)) / 2
   return out
 }
 
 /** Column and row of the tile at axial (q, r). */
 export function axialToOffset(q: number, r: number, out: HexPair = [0, 0]): HexPair {
   out[0] = q
-  out[1] = r + ((q - (q & 1)) >> 1)
+  out[1] = r + (q - (q & 1)) / 2
   return out
 }
 
 /** How many steps between neighbours it takes to get from one tile to another. */
 export function hexDistance(colA: number, rowA: number, colB: number, rowB: number): number {
   const dq = colB - colA
-  const dr = rowB - ((colB - (colB & 1)) >> 1) - (rowA - ((colA - (colA & 1)) >> 1))
+  const dr = rowB - (colB - (colB & 1)) / 2 - (rowA - (colA - (colA & 1)) / 2)
   return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2
 }
 
