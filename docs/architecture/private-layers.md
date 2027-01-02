@@ -2,7 +2,7 @@
 
 Part of [Architecture](index.md).
 
-iio is public and MIT-licensed. A game built on it does not have to be, and neither does a feature
+iio Engine is public and MIT-licensed. A game built on it does not have to be, and neither does a feature
 built for that game. This page says how to keep work private while building on iio, and what may
 move from a private game into iio.
 
@@ -17,7 +17,7 @@ in a package of its owner's.
 - **When iio's public entries are not enough, iio changes in the open.** The need is met by a new
   export or option in iio, written there, not by copying iio's code into the layer and editing it.
 
-## What moves into iio, and who decides
+## What moves into iio Engine, and who decides
 
 What is merged into iio is published for good. So the default runs one way: private code stays
 private.

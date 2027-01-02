@@ -2,7 +2,7 @@
 
 Part of [Architecture](index.md).
 
-The kernel is the part of iio everything else stands on: small modules that are tested, measured and
+The kernel is the part of iio Engine everything else stands on: small modules that are tested, measured and
 usable one at a time. The iio game state model is built on it, and a game with
 [a custom game state model](custom-game-state-model.md) imports it directly.
 

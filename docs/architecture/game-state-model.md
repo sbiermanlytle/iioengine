@@ -2,15 +2,15 @@
 
 Part of [Architecture](index.md).
 
-A game state model is what holds a game's world, changes it each tick and draws it. There are two. In **the iio game state model** the world is a `Scene` of entities, and iio steps and draws them. In **a custom game state model** there is no `Scene`: the game keeps its own state and writes its own rules and drawing, on iio's kernel. Decide which a game has before writing anything, because changing later means
+A game state model is what holds a game's world, changes it each tick and draws it. There are two. In **the iio Engine game state model** (the iio game state model, for short) the world is a `Scene` of entities, and iio Engine steps and draws them. In **a custom game state model** there is no `Scene`: the game keeps its own state and writes its own rules and drawing, on iio's kernel. Decide which a game has before writing anything, because changing later means
 rewriting the game.
 
 ## The choices
 
 | Game state model | What owns the game | Use it for |
 |---|---|---|
-| **The iio game state model** (`iioengine`) | iio. A `Scene` holds `Entity` objects; behaviours and collision handlers change them; `Game` projects, sorts and draws every entity each frame | a small game, a demo, a tutorial, a preview: rules that fit behaviours and handlers, and as many things as it draws within the frame budget (measured, not guessed) |
-| **A template** (`iioengine/templates/*`, to come) | iio. A whole game is started from a manifest of images and settings | showing art in a playable scene with no game code |
+| **The iio Engine game state model** (`iioengine`) | iio Engine. A `Scene` holds `Entity` objects; behaviours and collision handlers change them; `Game` projects, sorts and draws every entity each frame | a small game, a demo, a tutorial, a preview: rules that fit behaviours and handlers, and as many things as it draws within the frame budget (measured, not guessed) |
+| **A template** (`iioengine/templates/*`, to come) | iio Engine. A whole game is started from a manifest of images and settings | showing art in a playable scene with no game code |
 | **A custom game state model** | the game. Its state, tick and render loop are written for it, on the kernel | a game whose rules need a state of their own: a simulation that must replay exactly, a map of thousands of tiles, drawing the entity renderer cannot organize |
 
 ## How to pick
