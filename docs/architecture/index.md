@@ -59,7 +59,7 @@ iio Engine kernel           iioengine/kernel       environment-independent modul
                             iioengine/browser      browser-dependent modules       (to come)
 
  shared across all layers
-iio Engine linter           npx iioengine lint     layer imports, sizes; purity to come
+iio Engine linter           npx iioengine lint     layer imports, purity, sizes
 iio Engine test kit         iioengine/testkit      headless runs, replay, timing    (to come)
 iio Engine formats          iioengine/formats      manifest and scene schemas      (to come)
 ```

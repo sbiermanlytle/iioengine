@@ -28,11 +28,11 @@ const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
  * The tokens of `source`. Each is `{ kind, text, line }`, where `kind` is `word`, `number`,
  * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
  * when it has a `${}`), `regex`, `tag` (a whole JSX element) or `punct` (one character, or `++`,
- * `--`, `...` or `${`). The code inside each `${}` of a template, and each `{}` of an element, comes before
+ * `--`, `...`, `${` or the `$}` that closes one). The code inside each `${}` of a template, and each `{}` of an element, comes before
  * the template's or element's own token, after a `${` of its own. So do an element's type arguments.
  *
  * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
- * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each `//` comment.
+ * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each comment.
  * `jsx` says the source may hold JSX, as a `.tsx` or `.jsx` file does; its text is not code.
  */
 export function tokens(text, onComment, jsx = false) {
@@ -141,6 +141,7 @@ export function tokens(text, onComment, jsx = false) {
       push('punct', '${')
       const types = source.slice(start, i)
       for (const token of tokens(types)) out.push({ ...token, line: token.line + line - 1, ...(token.endLine ? { endLine: token.endLine + line - 1 } : {}) })
+      push('punct', '$}')
       line += types.split('\n').length - 1
     }
     // Attributes, to the end of the opening tag.
@@ -215,6 +216,7 @@ export function tokens(text, onComment, jsx = false) {
       } else if (c === '/' && source[i + 1] === '*') {
         const end = source.indexOf('*/', i + 2)
         const stop = end < 0 ? n : end + 2
+        onComment?.(source.slice(i, stop), line)
         for (let k = i; k < stop; k++) if (source[k] === '\n') line++
         i = stop
       } else if (c === '"' || c === "'") {
@@ -257,6 +259,7 @@ export function tokens(text, onComment, jsx = false) {
         i++
       } else if (c === ')' || c === ']' || c === '}') {
         if (inTemplate && c === '}' && open.length === 0) {
+          push('punct', '$}')
           i++
           return true
         }
@@ -295,11 +298,26 @@ function literal(token) {
 
 const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
 
-/** Words that may come before a method's name. */
-const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 'override', 'abstract'])
+/** Words that may come before the name of a method or a field. */
+const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 'override', 'abstract', 'readonly', 'declare', 'accessor'])
+
+/**
+ * Whether the word at `i` stands where the name of a member of a class, a type or an object does. A
+ * member may start on the line after a field with no semicolon, which ends in a value or in a type
+ * such as `T<U>`.
+ */
+export function startsMember(list, i) {
+  const prev = list[i - 1]
+  // `*a() {}` is a method, and `b * a` is not.
+  if (is(prev, 'punct', '*')) return startsMember(list, i - 1)
+  if (prev?.kind === 'punct' && '{},;#'.includes(prev.text)) return true
+  if (prev?.kind === 'word' && MODIFIERS.has(prev.text)) return true
+  const fieldEnds = prev !== undefined && (prev.value || (is(prev, 'punct', '>') && !is(list[i - 2], 'punct', '=')))
+  return fieldEnds && (prev.endLine ?? prev.line) < list[i].line
+}
 
 /** Whether the parameter that starts at `k` has a type: `a: T`, `a?: T`, `...a: T[]` or `{ a }: T`. */
-function hasType(list, k) {
+export function hasType(list, k) {
   if (is(list[k], 'punct', '...')) k++
   if (is(list[k], 'punct', '{') || is(list[k], 'punct', '[')) {
     let depth = 0
@@ -327,20 +345,16 @@ function anyHasType(list, k) {
 }
 
 /**
- * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
+ * Whether the word at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
  * `import(path: string): void`: it stands where a member starts, and its list of parameters is
  * followed by a body or a type. A module's name in a string is never a parameter. A `{` on the next
- * line may be a block after a call, so there a parameter must have a type. A member may also
- * start on the line after a field with no semicolon, which ends in a value or in a type such as `T<U>`.
+ * line may be a block after a call, so there a parameter must have a type.
  */
-function isMethod(list, i) {
+export function isMethod(list, i) {
   const prev = list[i - 1]
-  // A setter, which in a type has no body and no type after its parameter.
-  if (is(prev, 'word', 'set') && prev.line === list[i].line) return true
-  const opens = prev?.kind === 'punct' ? '{},;*#'.includes(prev.text) : prev?.kind === 'word' && MODIFIERS.has(prev.text)
-  const fieldEnds = prev !== undefined && (prev.value || (is(prev, 'punct', '>') && !is(list[i - 2], 'punct', '=')))
-  const starts = opens || (fieldEnds && (prev.endLine ?? prev.line) < list[i].line)
-  if (!starts || literal(list[i + 2]) !== null) return false
+  // A getter or a setter, which in a type may have no body and no type after its parameter.
+  if ((is(prev, 'word', 'set') || is(prev, 'word', 'get')) && prev.line === list[i].line) return true
+  if (!startsMember(list, i) || literal(list[i + 2]) !== null) return false
   let depth = 0
   for (let k = i + 1; k < list.length; k++) {
     if (is(list[k], 'punct', '(')) depth++
@@ -371,9 +385,108 @@ function clauseEnd(list, k) {
   return k
 }
 
+/** The entry for a call whose path starts at `k`: `exact` when one plain string is the whole first argument. */
+function callEntry(list, k, name, line) {
+  // `"./" + name` starts with a string and is not one.
+  const whole = is(list[k + 1], 'punct', ')') || is(list[k + 1], 'punct', ',')
+  const text = whole ? literal(list[k]) : null
+  return text === null ? { kind: 'unreadable', specifier: `${name}(…)`, line } : { kind: 'exact', specifier: text, line }
+}
+
+const isOpening = (token) => token?.kind === 'punct' && ['(', '[', '{', '${'].includes(token.text)
+const isClosing = (token) => token?.kind === 'punct' && [')', ']', '}', '$}'].includes(token.text)
+
+/** The index of the bracket that is open at `i`; -1 when none is. */
+export function openedBy(list, i) {
+  let depth = 0
+  for (let k = i - 1; k >= 0; k--) {
+    if (isClosing(list[k])) depth++
+    else if (isOpening(list[k]) && depth-- === 0) return k
+  }
+  return -1
+}
+
+/** Whether a parameter with a type starts at `k`: `a: T` or `{ a }: T`, in the brackets of a function. */
+const isTypedParameter = (list, k) => (is(list[k - 1], 'punct', '(') || is(list[k - 1], 'punct', ',')) && hasType(list, k) && is(list[openedBy(list, k)], 'punct', '(')
+
+/** The index of the bracket that closes the one at `open`; the list's length when none does. */
+export function closedBy(list, open) {
+  let depth = 0
+  for (let k = open; k < list.length; k++) {
+    if (isOpening(list[k])) depth++
+    else if (isClosing(list[k]) && --depth === 0) return k
+  }
+  return list.length
+}
+
+/** Words that start a statement or a declaration, so what is before one on the line above has ended. */
+const STATEMENT_WORD = new Set(['export', 'import', 'const', 'let', 'var', 'function', 'class', 'interface', 'type', 'enum', 'declare', 'if', 'for', 'while', 'return'])
+
+/** Where the type or the expression that starts at `k` ends: the index after its last token. */
+function runEnd(list, k, stopsAt = () => false) {
+  for (let at = k; at < list.length; at++) {
+    const token = list[at]
+    if (isClosing(token) || is(token, 'punct', ';') || is(token, 'punct', ',')) return at
+    if (at > k) {
+      if (stopsAt(at)) return at
+      const prev = list[at - 1]
+      const ended = prev.value || prev.text === 'void' || STATEMENT_WORD.has(token.text)
+      if (token.kind === 'word' && ended && token.line > (prev.endLine ?? prev.line) && !['in', 'instanceof', 'as', 'satisfies'].includes(token.text)) return at
+    }
+    if (isOpening(token)) at = closedBy(list, at)
+  }
+  return list.length
+}
+
+/** Where the function whose parameters are in the `(` at `open` ends; a type's ends with the type. */
+function functionEnd(list, open) {
+  const isArrow = (at) => is(list[at], 'punct', '=') && is(list[at + 1], 'punct', '>')
+  let k = closedBy(list, open) + 1
+  // The type of what it returns. A `{` after a whole type is the body.
+  if (is(list[k], 'punct', ':')) k = runEnd(list, k + 1, (at) => isArrow(at) || (is(list[at], 'punct', '{') && !['|', '&'].includes(list[at - 1].text)))
+  if (isArrow(k)) k += 2
+  else if (!is(list[k], 'punct', '{')) return k
+  return is(list[k], 'punct', '{') ? closedBy(list, k) : runEnd(list, k)
+}
+
+/**
+ * Where the name at `i`, `require` or `module`, is the file's own, when it is given to something there:
+ * the first index and the one it ends before, or null when it is not. A `require` made with
+ * `createRequire` loads modules like the usual one, and a `declare` says the usual one is there. So does
+ * a parameter with no type, which is how a module's wrapper is handed them.
+ */
+function ownName(list, i) {
+  const prev = list[i - 1]
+  const next = list[i + 1]
+  if (is(list[i - 2], 'word', 'declare')) return null
+  /** The function whose parameter starts at `k`. */
+  const inFunction = (k) => [k, functionEnd(list, openedBy(list, k))]
+  /** The block that holds what is declared at `k`. */
+  const inBlock = (k) => {
+    let open = openedBy(list, k)
+    while (open >= 0 && !is(list[open], 'punct', '{')) open = openedBy(list, open)
+    return open < 0 ? [0, list.length] : [open, closedBy(list, open)]
+  }
+  const declares = (token) => token?.kind === 'word' && ['const', 'let', 'var'].includes(token.text)
+  if (is(prev, 'word', 'function')) return inBlock(i)
+  if (isTypedParameter(list, i)) return inFunction(i)
+  // Taken apart: `const { require } = tools`, `({ require }: Tools) =>`.
+  if (is(next, 'punct', ',') || is(next, 'punct', '}') || is(next, 'punct', '=')) {
+    const open = openedBy(list, i)
+    if (is(list[open], 'punct', '{')) {
+      if (declares(list[open - 1])) return inBlock(open)
+      if (isTypedParameter(list, open)) return inFunction(open)
+    }
+  }
+  if (!declares(prev)) return null
+  for (let k = i + 1; k < list.length && list[k].line === list[i].line; k++) if (is(list[k], 'word', 'createRequire')) return null
+  return inBlock(i)
+}
+
 /**
  * Everything a TypeScript source imports: static imports, re-exports, `import()` calls,
- * `import("...")` types and `import x = require("...")`. Each entry has a `line` and is
+ * `import("...")` types, `import x = require("...")` and `require()` calls. Each entry has a `line`
+ * and is
  *
  * - `exact`: `specifier` names one module;
  * - `unreadable`: the module is worked out when the code runs, and `specifier` says what was
@@ -381,12 +494,37 @@ function clauseEnd(list, k) {
  * - `glob`: an `import.meta.glob`, which imports whatever files match when the game is built.
  *
  * `jsx` says the source may hold JSX.
+ *
+ * Where a file gives the name `require` to something of its own, such as a check it imports, it calls
+ * that and no module.
  */
 export function importsOf(source, jsx = false) {
   const list = tokens(source, undefined, jsx)
   const found = []
+  /** The entries that are calls of `require`, with where each is, and where that is a name of the file's own. */
+  const required = new Map()
+  const own = { require: [], module: [] }
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
+    if (is(token, 'word', 'module')) {
+      const scope = ownName(list, i)
+      if (scope) own.module.push(scope)
+      continue
+    }
+    if (is(token, 'word', 'require')) {
+      // `require?.(` calls it too.
+      const open = is(list[i + 1], 'punct', '?') && is(list[i + 2], 'punct', '.') ? i + 3 : i + 1
+      const scope = ownName(list, i)
+      // `module.require(` is the usual one, and that of anything else is a method.
+      const ofModule = is(list[i - 1], 'punct', '.') && is(list[i - 2], 'word', 'module') && !is(list[i - 3], 'punct', '.')
+      if (scope) own.require.push(scope)
+      else if (is(list[open], 'punct', '(') && !is(list[open + 1], 'punct', ')') && (ofModule || !is(list[i - 1], 'punct', '.')) && !is(list[i - 1], 'punct', '#') && !is(list[i - 1], 'word', 'function') && !isMethod(list, i)) {
+        const entry = callEntry(list, open + 1, 'require', token.line)
+        required.set(entry, { at: i, name: ofModule ? 'module' : 'require' })
+        found.push(entry)
+      }
+      continue
+    }
     if (token.kind !== 'word' || (token.text !== 'import' && token.text !== 'export')) continue
     // `x.import`, `#import` and `{ import: 1 }` are names, not the keyword.
     if (is(list[i - 1], 'punct', '.') || is(list[i - 1], 'punct', '#')) continue
@@ -401,10 +539,7 @@ export function importsOf(source, jsx = false) {
       if (is(next, 'punct', '(')) {
         const arg = list[i + 2]
         if (!arg || is(arg, 'punct', ')') || isMethod(list, i)) continue
-        // The path is the whole first argument: `"./" + name` starts with a string and is not one.
-        const whole = is(list[i + 3], 'punct', ')') || is(list[i + 3], 'punct', ',')
-        const text = whole ? literal(arg) : null
-        found.push(text === null ? { kind: 'unreadable', specifier: 'import(…)', line: token.line } : { kind: 'exact', specifier: text, line: token.line })
+        found.push(callEntry(list, i + 2, 'import', token.line))
         continue
       }
       const direct = literal(next)
@@ -420,12 +555,20 @@ export function importsOf(source, jsx = false) {
     const k = clauseEnd(list, i + 1)
     if (is(list[k], 'word', 'from') && literal(list[k + 1]) !== null) {
       found.push({ kind: 'exact', specifier: literal(list[k + 1]), line: token.line })
+      // `import { check as require } from`, and not `import { require as load } from`.
+      if (token.text === 'import') {
+        for (let at = i + 1; at < k; at++) if ((is(list[at], 'word', 'require') || is(list[at], 'word', 'module')) && !is(list[at + 1], 'word', 'as')) own[list[at].text].push([0, list.length])
+      }
     } else if (token.text === 'import' && is(list[k], 'punct', '=') && is(list[k + 1], 'word', 'require') && is(list[k + 2], 'punct', '(')) {
-      const text = literal(list[k + 3])
-      found.push(text === null ? { kind: 'unreadable', specifier: 'require(…)', line: token.line } : { kind: 'exact', specifier: text, line: token.line })
+      found.push(callEntry(list, k + 3, 'require', token.line))
+      // Read here, so not again as a call.
+      i = k + 1
     }
   }
-  return found
+  return found.filter((entry) => {
+    const call = required.get(entry)
+    return !call || !own[call.name].some(([from, to]) => call.at >= from && call.at < to)
+  })
 }
 
 /**

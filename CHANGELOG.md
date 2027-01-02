@@ -9,9 +9,11 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 ### Added
 
 - **`npx iioengine lint`** checks a game's source against `iio.config.json`: which top-level folder
-  may import which, that the source holds only the kinds of file the linter reads, and file sizes.
-  It exits 1 when a rule is broken, and `--json` gives each finding its rule, file, line, reason
-  and fix. It runs on plain Node with nothing else installed.
+  may import which, that the source holds only the kinds of file the linter reads, file sizes, that
+  the layers marked `pure` type-check with no browser and name no clock, unseeded chance or locale,
+  and that `!` is used only as `list[i]!`. It exits 1 when a rule is broken, and `--json` gives each
+  finding its rule, file, line, reason and fix. It needs nothing installed but iio, and the game's
+  own TypeScript for the purity check.
 - **A docs site**, for docs.iioengine.com, built from `docs/` with VitePress: getting started (with
   jsDelivr for pages without a build step), concepts, a page for each view, entities, behaviours,
   collisions, input, assets, the camera, Box2D, coding agents and coming from iio 1, plus an API
@@ -37,8 +39,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - The Tic-Tac-Toe demo takes clicks with `game.onClick` on its nine squares, as its tutorial
   teaches, instead of finding the square under the pointer itself.
 - **An architecture spec** on the docs site, for agents building games: which game state model to build on (the
-  entity API, a template, or an engine of the game's own), the kernel, checks, the test kit,
-  formats and MCP, and private layers. It describes iio as designed; each page's Status section
+  iio game state model, a template, or a custom game state model), the kernel, the linter, the test
+  kit, formats and MCP, and private layers. It describes iio as designed; each page's Status section
   says what exists today and what is to come.
 - The Markdown copies of the docs' pages, which agents read from `/llms.txt`, link to each other
   correctly: a folder's index page (`/architecture.md`, `/tutorials.md`) had relative links that

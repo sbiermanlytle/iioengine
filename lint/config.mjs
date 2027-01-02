@@ -10,6 +10,9 @@ export const CONFIG_FILE = 'iio.config.json'
 /** Size limits used when the config gives none: lines at which a file warns, and fails. */
 export const DEFAULT_SIZES = { warn: 800, max: 1000, allow: [] }
 
+/** The library the pure layers are type-checked against when the config gives none. */
+export const DEFAULT_PURE_LIB = 'es2022'
+
 /** The endings of the files a source folder may hold when the config gives none. */
 export const DEFAULT_KINDS = ['ts', 'css', 'md']
 
@@ -28,7 +31,8 @@ const isLines = (value) => Number.isInteger(value) && value > 0
  *   import from, single files (no extension) it may import from layers it otherwise may not, and
  *   whether it must type-check with no browser;
  * - `sizes`: `{ warn, max, allow }`, in lines, with `allow` listing files let over `max`;
- * - `kinds`: the file endings `root` may hold.
+ * - `kinds`: the file endings `root` may hold;
+ * - `pureLib`: the language library the pure layers are type-checked against, `"es2022"` by default.
  */
 export function parseConfig(raw) {
   const errors = []
@@ -76,8 +80,11 @@ export function parseConfig(raw) {
   if (!isStrings(sizes.allow)) errors.push('"sizes": "allow" must be a list of paths')
   const kinds = raw.kinds ?? DEFAULT_KINDS
   if (!isStrings(kinds) || kinds.length === 0) errors.push('"kinds" must be a list of file endings, such as ["ts", "css", "md"]')
+  const pureLib = raw.pureLib ?? DEFAULT_PURE_LIB
+  // A name of the language alone: "dom" and "webworker" are what a pure layer does without.
+  if (typeof pureLib !== 'string' || !/^(es\d+|esnext)$/i.test(pureLib)) errors.push('"pureLib" must be a version of the language, such as "es2022"')
   if (errors.length > 0) return { errors }
-  return { config: { root, layers, sizes: { warn: sizes.warn, max: sizes.max, allow: sizes.allow }, kinds } }
+  return { config: { root, layers, sizes: { warn: sizes.warn, max: sizes.max, allow: sizes.allow }, kinds, pureLib: pureLib.toLowerCase() } }
 }
 
 /** Reads the config of the project in `dir`. Returns `{ config }` or `{ errors }`. */

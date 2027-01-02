@@ -8,17 +8,16 @@ The iio Engine linter reads a game's source without running it and holds it to t
 
 ## The rules
 
-Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs nothing
-installed but iio Engine.
+Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs iio Engine
+installed and, for a game with pure layers, TypeScript.
 
 | Rule | What it holds |
 |---|---|
 | Layers | Which folder may import which. It reads the plain forms of import and refuses the forms it cannot read |
 | Kinds | The source holds only the kinds of file the linter reads |
-| Purity (to come) | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached |
+| Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached; and they do not name the clock, unseeded chance or formatting by the machine's language, which are part of the language |
 | Sizes | A file's warning line count and its hard limit |
-| Assertions (to come) | `!` only on a read by number from a list |
-| Names (to come) | No clock, unseeded chance or formatting by the machine's language in pure layers |
+| Assertions | `!` only on a read by number from a list, `list[i]!`. Not read in `.tsx` files, where `!` is also text |
 | Determinism (to come) | A fixed seed and command script reach the same state hash every run |
 
 `--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
@@ -57,6 +56,8 @@ limits:
   other kind only the length is read.
 - **`sizes`**: a file of any listed kind over `warn` lines draws a warning and one over `max` fails, unless `allow`
   lists it. `root`, `sizes` and `kinds` may be left out; the values above are the defaults.
+- **`pureLib`** (`"es2022"` when left out) is the version of the language the pure layers are
+  type-checked against.
 
 The table in the game's docs is written from this file, and the linter fails when the two differ
 (to come), so the rule an agent reads is the rule the machine enforces.
@@ -64,27 +65,73 @@ The table in the game's docs is written from this file, and the linter fails whe
 ## What the layer rule reads
 
 It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
-`import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
+`import x = require("…")`, `require()` calls, and `@import` in stylesheets. A path that starts with `/` is read from
 the project's root, as a bundler reads it; one that starts with `//` in a stylesheet is another site's address, and passes. A path to a layer's folder (`../sim`) is that layer's index
 file. What follows a `?` in a path, as in `./map.ts?raw`, is left out. A layer that imports code outside
 `root` by its path fails, since that code is not read and could import any layer; a picture or a data
 file may be outside, and a test may use helpers there. Package names are not in a layer and pass.
 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
-`require()` call on its own, a path outside `root` whose ending is not one of code
+`require` under another name (`const load = createRequire(…)`) or taken from elsewhere
+(`const require = window.require`), `module?.require(…)`, a path outside `root` whose ending is not one of code
 (`../../vite.config`), JSX in a `.js` file, an import on the same line as a
 function, a class or a generic type written out and then divided (`function () {} / 2`,
 `n as Score<number> / 2`), a data file with the name of the layer's folder beside it (`src/sim.json`,
 which a path to `src/sim` may load), or what a `.md` file says.
 
-It refuses although harmless: any `import()` whose path is not one plain string, every
-`import.meta.glob`, CSS Modules, an `@import` written inside a CSS string, and a regular expression
+It refuses although harmless: any `import()` or `require()` whose path is not one plain string, every
+`import.meta.glob`, a call of a `var require` of the file's own from outside the block that declares it, CSS Modules, an `@import` written inside a CSS string, and a regular expression
 with import text in it that starts a line after a type or a `declare` with no semicolon, a labelled
 block or a `break` to a label. The line of a finding does not count the Unicode line separators.
+
+A parameter named `require` with no type is read as the real one, which is how a module's wrapper is handed it
+(`define((require) => …)`), so a call of it is refused even where it is something else. Give the parameter
+another name or, in TypeScript, a type.
 
 A method named `import` may be refused too, wherever it stands: without parsing the whole
 file it can read as a call, as one does after a field with no semicolon or with its `{` on the next
 line. Give it another name, such as `load`.
+
+## What the purity rule reads
+
+It runs the game's own `tsc` over the pure layers' TypeScript and JavaScript files and whatever they import, with the
+game's `tsconfig.json` but only the language's library and no ambient types, so the game needs
+TypeScript installed, there or in a folder above it. Test files (`*.test.ts`, and the like for the other endings) are left out: they may use the test runner.
+When `tsconfig.json` only points at other projects with `references`, as Vite lays one out, each file
+is checked with the one of those that holds it. Options of the game's that turn checking off or write
+files (`noCheck`, `declaration` and the like) do not count here.
+
+A package the pure layers import fails the rule when its types declare values for every file, as
+`@types/node` does with `process`, whether the package does so itself or asks for another that does, and whether it ships
+`.d.ts` files or its TypeScript source.
+
+It refuses any import of a stylesheet there, `.css` or one of the languages that build to it (`.scss`, `.less`, `.pcss` and the like), and a `declare` of a value (`declare const document: …`, or one
+in `declare global`), which makes the compiler take a name that does not exist when the code runs. A
+`declare` of types alone passes, and so does `declare const brand: unique symbol`.
+
+It refuses the comments that hide the compiler's errors there, `@ts-nocheck`, `@ts-ignore` and
+`@ts-expect-error`, since a browser's name would pass behind one.
+
+By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` and `localeCompare`;
+and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
+`globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
+
+It does not see: a member read by a name put together when the code runs, what a package the
+pure layer imports does when it runs, a `declare const brand: unique symbol` read as a value,
+`constructor` taken apart in the head of a loop that declares nothing (`for ({ constructor } of list)`), or, with TypeScript older than 5.6, an import of a file that is
+neither code nor a stylesheet for its effect alone (`import './a.png'`).
+
+It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
+names written as text, `new Date(value)` with a value, a `@ts-expect-error` over an error that has nothing to do with the browser, an `import type` from a stylesheet, and a `declare` of
+a constant the build fills in, which does not exist where there is no build.
+
+## What the assertion rule reads
+
+It reads how the code is written, not its types. `x[y]!` passes unless `y` is one piece of text;
+any other `!` after a value fails, one after an object written out too.
+
+It does not see: `record[key]!` where `record` is an object and not a list, or `list[i]! = value`,
+where the `!` is noise.
 
 ## What the linter is not
 
@@ -124,12 +171,10 @@ failed check still commits.
 
 ## Status
 
-**The linter.** True today: `npx iioengine lint` with the layers, kinds and sizes rules, `--json`, and
-`iio.config.json`.
+**The linter.** True today: `npx iioengine lint` with the layers, kinds, purity, sizes and assertions rules,
+`--json`, and `iio.config.json`.
 
-To come: the purity, assertions, name and determinism rules (`pure` is read from the config
-and held to the rule that a pure layer imports only pure layers, but nothing type-checks it yet), and the rule that the docs' layer table matches the config. A game that wants
-those now writes them as scripts in its own repository.
+To come: the determinism rule, and the rule that the docs' layer table matches the config. A game that wants those now writes them as scripts in its own repository.
 
 **The agent docs.** True today: `npx iioengine agents`, which points a game's agents at the guide for the iio game state model.
 

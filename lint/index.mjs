@@ -3,7 +3,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
-import { importFindings, kindFinding, layerFinding, readsImports, sizeFinding } from './layers.mjs'
+import { assertionFindings, hasAssertions } from './assertions.mjs'
+import { importFindings, kindFinding, layerFinding, layerOf, readsImports, sizeFinding } from './layers.mjs'
+import { browserFindings, declareFindings, isPureSource, nameFindings, referenceFindings, stylesheetFindings, uncheckedFindings } from './pure.mjs'
 
 /** Folders under the source root that are never source. */
 const SKIPPED = new Set(['node_modules', '.git'])
@@ -46,6 +48,7 @@ export function lint(dir) {
   } catch {
     return { ok: false, files: 0, findings: [{ rule: 'config', severity: 'error', file: CONFIG_FILE, message: `"root" is "${config.root}", which is not a folder here`, why: 'The linter reads the source under this folder.', fix: 'Set "root" to the folder the game\'s source is in.' }] }
   }
+  const pure = []
   for (const path of files) {
     const unknown = layerFinding(path, config)
     if (unknown) findings.push(unknown)
@@ -59,7 +62,16 @@ export function lint(dir) {
     if (size) findings.push(size)
     if (!readsImports(path)) continue
     findings.push(...importFindings(path, source, config, files))
+    if (hasAssertions(path)) findings.push(...assertionFindings(path, source))
+    if (config.layers[layerOf(path, config) ?? '']?.pure && isPureSource(path)) {
+      pure.push(path)
+      findings.push(...nameFindings(path, source), ...referenceFindings(path, source), ...stylesheetFindings(path, source), ...declareFindings(path, source), ...uncheckedFindings(path, source))
+    }
   }
+  // The compiler may refuse the same import of a stylesheet: one finding says it.
+  const said = findings.filter((item) => item.rule === 'pure/browser')
+  const isSaid = (item) => said.some((other) => other.file === item.file && other.line === item.line && /^Cannot find module\b[^']*'(.+?)'/.exec(item.message)?.[1] === /"(.+)"/.exec(other.message)?.[1])
+  findings.push(...browserFindings(dir, pure, config).filter((item) => !isSaid(item)))
   return { ok: !findings.some((item) => item.severity === 'error'), findings, files: files.length }
 }
 

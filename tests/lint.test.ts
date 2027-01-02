@@ -1,13 +1,15 @@
 // `npx iioengine lint` (lint/): the import reader, the layer, kind and size rules, the config
 // parser, and the command run in a temporary project as a game would run it.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { assertionFindings } from '../lint/assertions.mjs'
 import { parseConfig } from '../lint/config.mjs'
 import { lint, formatFinding, type Config } from '../lint/index.mjs'
 import { importFindings, kindFinding, layerFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
+import { declareFindings, nameFindings, referenceFindings, uncheckedFindings } from '../lint/pure.mjs'
 import { cssImportsOf, importsOf } from '../lint/scan.mjs'
 
 const RAW = {
@@ -201,6 +203,48 @@ describe('reading imports', () => {
     expect(importsOf(`const x = module.import("./a"); const y = { import: "./b" }`)).toEqual([])
     expect(exact(`const half = total / 2; const more = half / 2;\nimport { a } from "./a"`)).toEqual(['./a'])
     expect(importsOf(`export const base = import.meta.url`)).toEqual([])
+  })
+
+  it('reads a call of require', () => {
+    expect(exact('const { a } = require("./a"), b = require(`./b`)\nexports.c = require("./c").c')).toEqual(['./a', './b', './c'])
+    expect(exact('import { createRequire } from "node:module"\nconst require = createRequire(import.meta.url)\nrequire("./a")')).toEqual(['node:module', './a'])
+    expect(exact('declare function require(path: string): unknown\nrequire("./a")')).toEqual(['./a'])
+    expect(importsOf('require("./" + name)\nif (a) require(b)').map((found) => `${found.kind} ${found.specifier}`)).toEqual(['unreadable require(…)', 'unreadable require(…)'])
+    expect(exact('require?.("./a")')).toEqual(['./a'])
+    expect(importsOf('require?.(name)').map((found) => found.kind)).toEqual(['unreadable'])
+    // What a module's wrapper is handed, and a property of that name.
+    expect(exact('define((require, exports) => { exports.a = require("./a") })')).toEqual(['./a'])
+    expect(exact('const a = f({ b, require: 1 }, on ? require : null)\nrequire("./a")')).toEqual(['./a'])
+    expect(exact('module.require("./a")\nmodule.require?.("./b")')).toEqual(['./a', './b'])
+    // Once, and not again as a call.
+    expect(importsOf('import type a = require("./a")')).toHaveLength(1)
+  })
+
+  it('does not take another thing called require for a module', () => {
+    for (const source of ['loader.require("./a")', 'a.module.require("./a")', 'const module = { require: (n: string) => n }\nmodule.require("./a")', 'const f = (module: M, n: string) => module.require(n)', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'export const f = (require: (n: string) => number, n: string) => require(n)', 'export function f(n: string, require?: (n: string) => number) { return require?.(n) }', 'const { a, require } = tools\nrequire(a)', 'export const f = ({ require }: Tools, n: string) => require(n)', 'const a = "require(b)" // require("./a")']) {
+      expect(importsOf(source)).toEqual([])
+    }
+    expect(exact('import { check as require } from "./check"\nrequire(a > 0)')).toEqual(['./check'])
+    expect(exact('import { require as load } from "./check"\nrequire("./a")')).toEqual(['./check', './a'])
+  })
+
+  it('takes require for a name of the file\'s own only where it is one', () => {
+    for (const source of [
+      'export type Load = (require: (n: string) => unknown) => void\nexport const a = require("./a")',
+      'export type Load = (require: string) => { a: 1 }\nrequire("./a")',
+      'interface L { load(require: string): void }\nrequire("./a")',
+      'interface L {\n  load(require: string): { a: 1 }\n  b: 1\n}\nrequire("./a")',
+      'const f = (require: F) => require("./b")\nrequire("./a")',
+      'const f = (require: F): number =>\n  require("./b") +\n  require("./c"), g = require("./a")',
+      'function f(require: F): { a: 1 } { return require("./b") }\nrequire("./a")',
+      'function f({ require }: F) { return `${require("./b")}` }\nrequire("./a")',
+      'function f() { const require = g; return require("./b") }\nrequire("./a")',
+      'function f() { const { require } = g; if (a) { require("./b") } }\nrequire("./a")',
+      'function f() { const module = g; module.require("./b") }\nmodule.require("./a")',
+      'class A { b(require: F) { require("./b") } c() { require("./a") } }',
+    ]) {
+      expect(exact(source)).toEqual(['./a'])
+    }
   })
 
   it('reports an import that is worked out when the code runs', () => {
@@ -441,7 +485,7 @@ describe('the command', () => {
 
   beforeEach(() => {
     project = mkdtempSync(join(tmpdir(), 'iioengine-lint-'))
-    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } } }))
     write('src/main.ts', `import { draw } from './render/draw'\ndraw()\n`)
     write('src/sim/state.ts', 'export const state = { tick: 0 }\n')
     write('src/render/draw.ts', `import { state } from '../sim/state'\nexport const draw = () => state.tick\n`)
@@ -476,6 +520,13 @@ describe('the command', () => {
     expect(result.findings.every((found) => found.why && found.fix)).toBe(true)
   })
 
+  it('reads assertions in TypeScript, and not the text of a tag', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, kinds: ['ts', 'mts', 'tsx'] }))
+    write('src/sim/a.mts', 'export const a = maybe!\n')
+    write('src/sim/b.tsx', 'export const b = <p>Well done!</p>\n')
+    expect(lint(project).findings.map((found) => `${found.rule} ${found.file}`)).toEqual(['assertions/non-null src/sim/a.mts'])
+  })
+
   it('holds every kind of code the config lists to the layer rule', () => {
     const kinds = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs']
     write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: {} }, kinds }))
@@ -483,6 +534,14 @@ describe('the command', () => {
     write('src/render/draw.ts', '')
     for (const kind of kinds) write(`src/sim/bad.${kind}`, `import { draw } from '../render/draw'\nexport const again = draw\n`)
     expect(lint(project).findings.filter((found) => found.rule === 'layers/import').map((found) => found.file)).toEqual(kinds.map((kind) => `src/sim/bad.${kind}`).sort())
+  })
+
+  it('holds a call of require to the layer rule', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, kinds: ['ts', 'js', 'cjs'] }))
+    write('src/sim/a.cjs', "exports.draw = require('../render/draw')\n")
+    write('src/sim/b.js', "const load = (name) => require('../render/' + name)\n")
+    write('src/render/c.cjs', "exports.state = require('../sim/state')\n")
+    expect(lint(project).findings.map((found) => `${found.rule} ${found.file}`)).toEqual(['layers/import src/sim/a.cjs', 'layers/unreadable src/sim/b.js'])
   })
 
   it('holds a Markdown file to the size limit and to a listed folder', () => {
@@ -537,5 +596,443 @@ describe('the command', () => {
     const base = { rule: 'r', severity: 'error' as const, file: 'a.ts', message: 'm', why: 'w', fix: 'f' }
     expect(formatFinding(base)).toBe('error    a.ts: m [r]')
     expect(formatFinding({ ...base, severity: 'warning', line: 4 })).toBe('warning  a.ts:4: m [r]')
+  })
+})
+
+describe('the assertion rule', () => {
+  const found = (source: string) => assertionFindings('src/sim/a.ts', source).map((item) => item.line)
+
+  it('allows `!` on a read by number from a list', () => {
+    expect(found('const a = list[i]!\nconst b = grid[y]![x]!\nconst c = rows()[0]!.name\nconst d = this.cells[y * w + x]!')).toEqual([])
+  })
+
+  it('refuses `!` anywhere else', () => {
+    expect(found('const a = maybe!')).toEqual([1])
+    expect(found('const a = find(id)!.name')).toEqual([1])
+    expect(found('const a = item["label"]!\nconst b = item[`label`]!')).toEqual([1, 2])
+    expect(found('const a = [1, 2]!')).toEqual([1])
+    expect(found('const a = `${map.get(k)!}`')).toEqual([1])
+    expect(assertionFindings('src/a.ts', 'x!')[0]).toMatchObject({ rule: 'assertions/non-null', severity: 'error' })
+  })
+
+  it('does not take "not" or "not equal" for an assertion', () => {
+    expect(found('if (!a) return !b\nconst c = a !== b && a != b\nconst d = [!a, !b]\nif (a) !b && run()\nreturn !list[0]\nconst e = typeof !a')).toEqual([])
+    expect(found('const a = b\n!c && run()')).toEqual([])
+    expect(found('// maybe!\nconst a = "x!"')).toEqual([])
+    expect(found('const a = `${!ready} ${!list[0]}`')).toEqual([])
+    expect(found('if (a) { b() } !c && d()')).toEqual([])
+  })
+
+  it('refuses `!` after an object written out, and after a template or a member with a keyword\'s name', () => {
+    expect(found('const a = { name: "test" }!.name')).toEqual([1])
+    expect(found('const a = f({ b: { c: 1 }! })')).toEqual([1])
+    expect(found('const a = `${list[i]}`!')).toEqual([1])
+    expect(found('const a = `x\ny`!')).toEqual([2])
+    expect(found('const a = o.in!')).toEqual([1])
+  })
+})
+
+describe('values a pure file declares', () => {
+  const lines = (source: string) => declareFindings('src/sim/a.ts', source).map((item) => item.line)
+
+  it('refuses a value', () => {
+    for (const source of [
+      'declare const document: { title: string }',
+      'export declare let host: number',
+      'declare function setTimeout(run: () => void): number',
+      'declare abstract class Image {}',
+      'declare global { var document: { title: string } }',
+      'declare global { interface Window { a: 1 } namespace Host { const a: number } }',
+      'declare namespace Host { function now(): number }',
+      'declare const { document }: { document: { title: string } }',
+      'declare const [host]: number[]',
+      'declare const brand: unique symbol, document: { title: string }',
+      'declare global { const mark: unique symbol, other: unique symbol, host: number }',
+    ]) {
+      expect(lines(source)).toEqual([1])
+    }
+    expect(lines('const a = 1\ndeclare global {\n  interface A { a: 1 }\n  var b: number\n}')).toEqual([4])
+  })
+
+  it('allows types, the mark of a type, and what is not a declaration', () => {
+    for (const source of [
+      'declare const brand: unique symbol\nexport type Id = number & { readonly [brand]: true }',
+      'declare const a: unique symbol, b: unique symbol',
+      'declare global { interface Array<T> { const: T; function(): T } }',
+      'declare namespace Shapes { interface Box { w: number } }',
+      'declare module "./map" { interface Map { a: 1 } }',
+      'class A { declare x: number; declare const: string }',
+      'const declare = 1\nconst b = declare\nfunction c() {}',
+      '// declare const a: number\nconst b = "declare const a"',
+    ]) {
+      expect(lines(source)).toEqual([])
+    }
+  })
+})
+
+describe('names a pure layer may not use', () => {
+  const rules = (source: string) => nameFindings('src/sim/a.ts', source).map((item) => item.rule)
+
+  it.each([
+    ['Math.random', 'export const roll = () => Math.random()', 'pure/chance'],
+    ['Math under another name', 'const rng = Math\nexport const roll = () => rng.random()', 'pure/chance'],
+    ['Math destructured', 'const { random } = Math', 'pure/chance'],
+    ['Math indexed', 'export const roll = (name: "random") => Math[name]()', 'pure/chance'],
+    ['Date.now', 'export const now = () => Date.now()', 'pure/clock'],
+    ['new Date()', 'export const now = () => new Date().getTime()', 'pure/clock'],
+    ['Date as a type', 'export const at = (when: Date) => when.getTime()', 'pure/clock'],
+    ['Date under another name', 'const Clock = Date', 'pure/clock'],
+    ['Date in a template', 'export const text = () => `${Date.now()}`', 'pure/clock'],
+    ['a call after a comment that holds a brace, in a template', 'export const a = `${/* } */ Math.random()}`', 'pure/chance'],
+    ['a call after a regular expression that holds a brace, in a template', 'export const a = `${/}/.test("x") ? Date.now() : 0}`', 'pure/clock'],
+    ['a call in a template inside a template', 'export const a = `${`${/* ` */ Date.now()}`}`', 'pure/clock'],
+    ['a call divided by, after an increment', 'export const a = (n: number) => n++ / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after a decrement', 'export const a = (n: number) => n-- / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after an assertion', 'export const a = list[0]! / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after a member with a keyword\'s name', 'export const a = o.in / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after an object', 'export const a = { b: 1 } / Math.random() / 2', 'pure/chance'],
+    ['Intl', 'export const clock = () => new Intl.DateTimeFormat().format()', 'pure/locale'],
+    ['toLocaleString', 'export const shown = () => (1234.5).toLocaleString()', 'pure/locale'],
+    ['localeCompare', 'export const order = (a: string, b: string) => a.localeCompare(b)', 'pure/locale'],
+    ['a locale method read by a string', "export const shown = (n: number) => n['toLocaleString']()", 'pure/locale'],
+    ['a locale method taken apart', 'const { toLocaleString: show } = n', 'pure/locale'],
+    ['a locale method named in a template', 'export const name = (): string => `localeCompare`', 'pure/locale'],
+    ['Reflect', 'export const make = () => Reflect.get(() => 0, "x")', 'pure/reach'],
+    ['Function', 'export const roll = () => Function("return 1")()', 'pure/reach'],
+    ['eval', 'export const roll = () => eval("1")', 'pure/reach'],
+    ['globalThis', 'export const roll = () => globalThis.Math.random()', 'pure/reach'],
+    ['a constructor read as a member', 'export const clock = (when: object) => when.constructor', 'pure/reach'],
+    ['a constructor read by a string', "export const clock = (when: object) => when['constructor']", 'pure/reach'],
+    ['a constructor taken apart', 'const { constructor: Clock } = Object.getPrototypeOf(when)', 'pure/reach'],
+    ['a descriptor lookup', "export const look = (o: object) => Object.getOwnPropertyDescriptor(o, 'x')", 'pure/reach'],
+  ])('refuses %s', (_name, code, rule) => {
+    expect(rules(code)).toContain(rule)
+  })
+
+  it("allows the ordinary uses of Math, a class's constructor, and the names as a property's name", () => {
+    const code = [
+      'export const half = (n: number): number => Math.floor(n / 2) + Math.PI',
+      'export const names = { Math: 1, Date: 2 }',
+      'export const read = (o: { Math: number; Date: number }): number => o.Math + o.Date',
+      'export class Grid {\n  constructor(readonly w: number) {}\n}',
+      '// Date.now() and Math.random() are not used here',
+    ].join('\n')
+    expect(rules(code)).toEqual([])
+  })
+
+  it('reads a regular expression where a statement or an expression starts', () => {
+    expect(rules('if (true) /Date/.test("word")')).toEqual([])
+    expect(rules('for (const a of b) /Date/.test(a)')).toEqual([])
+    expect(rules('if (a) { b() }\n/Date/.test("word")')).toEqual([])
+    expect(rules('const f = () => { b() }\n/Date/.test("word")')).toEqual([])
+    expect(rules('const a = `${/Date/.test("word")}`')).toEqual([])
+    // Not a statement's head: a method that happens to be called `if`, then two divisions.
+    expect(rules('const a = o.if(b) / Date.now() / 2')).toEqual(['pure/clock'])
+  })
+
+  it('does not take text in a string or a block comment for a directive', () => {
+    expect(referenceFindings('src/sim/a.ts', 'export const text = `\n/// <reference lib="dom" />\n`\n/*\n/// <reference lib="dom" />\n*/')).toEqual([])
+  })
+
+  it('tells a value between `?` and `:` from the name of a property', () => {
+    for (const value of ['new Date', 'typeof Date', 'await Date', 'Date', '\n  new\n  Date']) expect(rules(`const a = on ? ${value} : null`)).toEqual(['pure/clock'])
+    expect(rules('switch (a) { case Date: break }')).toEqual(['pure/clock'])
+    expect(rules('const a = on ? new Function : null')).toEqual(['pure/reach'])
+    expect(rules('interface A {\n  a: string\n  Date: number\n  readonly Intl: string\n}\nclass B { static Date: number; private readonly Date: number }')).toEqual([])
+  })
+
+  it('lets a member have the name of something refused', () => {
+    for (const source of [
+      'interface Day { Date?: number }',
+      'interface Day {\n  a: string[]\n  Date: number\n  b: Map<string, number>\n  Date?: number\n  c: { d: 1 }\n  Intl: string\n}',
+      'interface Day { Date(): number; get Intl(): string }',
+      'const a = { Date() { return 1 }, async eval(x) { return x }, *Function() {} }',
+      'class A { get Date() { return 1 } static Date(n: number): number { return n } #Date = 1; b() { return this.#Date } }',
+    ]) {
+      expect(rules(source)).toEqual([])
+    }
+    for (const source of [
+      'class A { Date<T>(value: T): T { return value } }',
+      'interface A {\n  Date<T>(value: T): T\n  Date?(): number\n  eval?<T>(a: T): void\n}',
+      'const a = {\n  b: 1,\n  Date()\n  {\n    return 1\n  },\n}',
+      'class A extends mix(B)\n{\n  a = 1\n  Date()\n  {\n    return 1\n  }\n  Intl = 2\n  Function\n}',
+      'enum A { Date, Intl = 2, Function }',
+      'class A { a = `${1}`; Date<T>(b: T) {} }',
+      'const a = { b: { Date() { return 1 } } }\nclass A {\n  a = 1\n  b: { Date(): number }\n}',
+      'f({ Date() { return 1 } }, on ? { eval<T>(a: T) {} } : null)',
+    ]) {
+      expect(rules(source)).toEqual([])
+    }
+    for (const source of ['f(a, Date())', 'const a = on ? 2 * Date() : 0', 'const a = on ? Date() : 0', 'const a = on ? 2 * Date : 0', 'const a = { Date }', 'const a = [b, Date ? 1 : 2]', 'if (a) { Date() }', 'a = b\nDate()', 'switch (a) {\n  case 1: {\n    b()\n    Date()\n  }\n}', 'switch (a) { default: { Date() } }', 'work: { Date() }', 'const f = () => {\n  b()\n  work: {\n    b()\n    Date()\n  }\n}', 'if (a) { work: again: { Date() } }', 'class A { a = Date() }', 'class A { b() {\n  c()\n  Date()\n} }', 'class A { a: Map<string, Date> }', 'const a = { b: 1, Date }', 'const a = () => {\n  b()\n  Date()\n}', 'enum A { B = Date.length }']) {
+      expect(rules(source)).toEqual(['pure/clock'])
+    }
+  })
+
+  it('refuses a constructor that is taken apart', () => {
+    for (const source of ['const { constructor } = a', 'const { b, constructor } = a', 'const { constructor = b, c } = a', 'const { constructor: b } = a', 'const f = ({ constructor }) => constructor.name', 'const f = ({ constructor }: A, b: number): string => b', 'function f(a, { constructor }) {}', '({ constructor } = a)', 'const { b: { constructor } } = a', 'for (const [{ constructor: b }] of a) {}', 'const { a = `${1}`, constructor } = b']) {
+      expect(rules(source)).toContain('pure/reach')
+    }
+    // Put together, and not taken apart.
+    for (const source of ['const a = { constructor }', 'const a = { b: { constructor }, c: 1 }', 'f({ b, constructor })', 'export { constructor }', 'const a = { constructor: B }', 'const a = on ? { constructor } : null', 'export const f = (constructor: number) => ({ constructor })', 'if (a) { constructor = b }', 'interface A { constructor: B }']) {
+      expect(rules(source)).toEqual([])
+    }
+    expect(rules('class A { constructor(a: number) {} }\nclass B { private constructor() {} }\nconst make = (a, constructor, b) => build(constructor, a)')).toEqual([])
+  })
+
+  it('refuses a comment that hides the errors of the compiler', () => {
+    const lines = (source: string) => uncheckedFindings('src/sim/a.ts', source).map((item) => item.line)
+    expect(lines('// @ts-nocheck\nexport {}\n/* @ts-ignore */\n/**\n * @ts-expect-error: later\n */\n//@ts-ignore')).toEqual([1, 3, 5, 7])
+    expect(lines('// Written without @ts-ignore.\n// @ts-check\nexport const a = "// @ts-nocheck"\nexport const b = `\n// @ts-ignore\n`')).toEqual([])
+  })
+
+  it('refuses a /// <reference> directive', () => {
+    expect(referenceFindings('src/sim/a.ts', 'export {}\n  /// <reference lib="dom" />\n// <reference>')).toMatchObject([{ rule: 'pure/reference', line: 2 }])
+  })
+})
+
+describe('type-checking the pure layers with no browser', () => {
+  let project: string
+  const write = (file: string, text: string) => {
+    mkdirSync(join(project, file, '..'), { recursive: true })
+    writeFileSync(join(project, file), text)
+  }
+  const rules = () => lint(project).findings.map((item) => `${item.rule} ${item.file}${item.line === undefined ? '' : `:${item.line}`}`)
+
+  beforeEach(() => {
+    project = mkdtempSync(join(tmpdir(), 'iioengine-pure-'))
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, target: 'es2022', module: 'esnext', moduleResolution: 'bundler', lib: ['es2022', 'dom'], noEmit: true }, include: ['src'] }))
+    write('src/sim/state.ts', 'export const state = { tick: 0 }\nexport const next = (n: number): number => Math.floor(n) + 1\n')
+    write('src/render/draw.ts', `import { state } from '../sim/state'\nexport const draw = () => document.title + state.tick\n`)
+    mkdirSync(join(project, 'node_modules'))
+    symlinkSync(resolve(__dirname, '../node_modules/typescript'), join(project, 'node_modules/typescript'))
+  })
+  afterEach(() => rmSync(project, { recursive: true, force: true }))
+
+  it('passes pure layers that use only the language, and lets other layers use the page', () => {
+    expect(lint(project)).toEqual({ ok: true, findings: [], files: 2 })
+  })
+
+  it('refuses a browser name in a pure layer, however it is reached', () => {
+    write('src/sim/title.ts', 'export const title = () => document.title\n')
+    write('src/sim/later.ts', 'export const later = (run: () => void) => {\n  const start = setTimeout\n  start(run, 10)\n}\n')
+    write('src/sim/tick.test.ts', 'export const now = () => performance.now()\n')
+    expect(rules()).toEqual(['pure/browser src/sim/later.ts:2', 'pure/browser src/sim/title.ts:1'])
+  })
+
+  it('refuses a name that is spread', () => {
+    expect(nameFindings('src/sim/a.ts', 'const keys = [...Reflect.ownKeys(o)]').map((found) => found.rule)).toEqual(['pure/reach'])
+  })
+
+  it('reads the code of an element in a pure layer, and not its text', () => {
+    const source = "export const a = <p>Today's Date {Date.now()}</p>\nexport const b = Date.now()\n"
+    expect(nameFindings('src/sim/a.tsx', source).map((found) => found.line)).toEqual([1, 2])
+  })
+
+  it('reads every kind of code in a pure layer, not only .ts', () => {
+    const kinds = ['js', 'jsx', 'mts', 'tsx']
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } }, kinds: ['ts', ...kinds] }))
+    for (const kind of kinds) write(`src/sim/${kind}file.${kind}`, 'export const title = () => document.title\nexport const now = () => Date.now()\n')
+    write('src/sim/sound.js', 'export const twice = (n) => n * 2\n')
+    const expected = kinds.flatMap((kind) => [`pure/browser src/sim/${kind}file.${kind}:1`, `pure/clock src/sim/${kind}file.${kind}:2`])
+    expect(rules().sort()).toEqual(expected.sort())
+  })
+
+  it('refuses a library brought in by a directive', () => {
+    write('src/sim/dom.ts', '/// <reference lib="dom" />\nexport const title = () => document.title\n')
+    const found = rules()
+    expect(found).toContain('pure/reference src/sim/dom.ts:1')
+    expect(found.some((item) => item.startsWith('pure/library'))).toBe(true)
+  })
+
+  const options = { strict: true, target: 'es2022', module: 'esnext', moduleResolution: 'bundler', lib: ['es2022', 'dom'], noEmit: true }
+  const image = () => write('src/sim/image.ts', 'export const a = new Image()\n')
+
+  it('type-checks even when the game\'s own config turns checking off', () => {
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { ...options, noCheck: true }, include: ['src'] }))
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+  })
+
+  it('works with a config that asks for declarations and build records', () => {
+    const emits = { declaration: true, declarationMap: true, declarationDir: 'types', emitDeclarationOnly: true, isolatedDeclarations: true, composite: true, incremental: true, tsBuildInfoFile: 'node_modules/.tmp/a.tsbuildinfo' }
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { ...options, noEmit: false, ...emits }, include: ['src'] }))
+    expect(rules()).toEqual([])
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+  })
+
+  it('takes the options of the referenced project that holds the pure layers', () => {
+    write('tsconfig.json', '{\n  // As Vite lays a new project out.\n  "files": [],\n  "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.app.json" }]\n}\n')
+    write('tsconfig.node.json', JSON.stringify({ compilerOptions: { ...options, target: 'es5', lib: ['es5'] }, include: ['vite.config.ts'] }))
+    write('vite.config.ts', 'export default {}\n')
+    write('tsconfig.app.json', JSON.stringify({ compilerOptions: { ...options, paths: { '@/*': ['./src/*'] }, tsBuildInfoFile: './node_modules/.tmp/app.tsbuildinfo' }, include: ['src'] }))
+    write('src/sim/counter.ts', 'export { state } from "@/sim/state"\nexport class Counter {\n  #n = 0\n  next(): number {\n    return ++this.#n\n  }\n}\n')
+    expect(rules()).toEqual([])
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+  })
+
+  it('checks each pure file with the options of the project that holds it', () => {
+    const project = (name: string) => JSON.stringify({ compilerOptions: { strict: true, composite: true, module: 'esnext', moduleResolution: 'bundler', paths: { [`@${name}/*`]: [`./src/${name}/*`] } }, include: [`src/${name}`] })
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, core: { pure: true, imports: ['sim'] }, render: {} } }))
+    write('tsconfig.json', JSON.stringify({ files: [], references: [{ path: './all' }] }))
+    // One that leads to others in its turn.
+    write('all/tsconfig.json', JSON.stringify({ files: [], references: [{ path: '../tsconfig.sim.json' }, { path: '../tsconfig.core.json' }] }))
+    write('tsconfig.sim.json', project('sim'))
+    write('tsconfig.core.json', project('core'))
+    write('src/render/draw.ts', '')
+    write('src/sim/a.ts', 'export { state } from "@sim/state"\n')
+    write('src/core/value.ts', 'export const value = 1\n')
+    write('src/core/b.ts', 'export { value } from "@core/value"\nexport { state } from "../sim/a"\n')
+    expect(rules()).toEqual([])
+    write('src/sim/a.ts', 'export { state } from "@sim/state"\nexport const a = new Image()\n')
+    write('src/core/value.ts', 'export const value = document.title\n')
+    expect(rules().sort()).toEqual(['pure/browser src/core/value.ts:1', 'pure/browser src/sim/a.ts:2'])
+  }, 15_000)
+
+  it('reads what one project imports of another, each with a root folder of its own', () => {
+    const options = { strict: true, composite: true, rootDir: '../../src/LAYER', outDir: '../../dist/LAYER', module: 'esnext', moduleResolution: 'bundler' }
+    const project = (layer: string, rest: object) => write(`projects/${layer}/tsconfig.json`, JSON.stringify({ compilerOptions: options, include: ['../../src/LAYER'], ...rest }).replaceAll('LAYER', layer))
+    write('iio.config.json', JSON.stringify({ layers: { core: { pure: true }, sim: { pure: true, imports: ['core'] }, render: {} } }))
+    write('tsconfig.json', JSON.stringify({ files: [], references: [{ path: './projects/core' }, { path: './projects/sim' }] }))
+    project('core', {})
+    project('sim', { references: [{ path: '../core' }] })
+    write('src/render/draw.ts', '')
+    write('src/core/k.ts', 'export const k = 1\n')
+    write('src/sim/a.ts', "export { k } from '../core/k'\n")
+    expect(rules()).toEqual([])
+    write('src/sim/b.ts', 'export const title = () => document.title\n')
+    expect(rules()).toEqual(['pure/browser src/sim/b.ts:1'])
+  }, 15_000)
+
+  it('keeps the root folder that leads from a built file to its source', () => {
+    const options = { strict: true, target: 'es2022', module: 'nodenext', moduleResolution: 'nodenext', outDir: 'dist' }
+    write('package.json', JSON.stringify({ name: 'game', type: 'module', imports: { '#k': './dist/sim/k.js' } }))
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { ...options, rootDir: 'src' }, include: ['src'] }))
+    write('src/sim/k.ts', 'export const k = 1\n')
+    write('src/sim/a.ts', "export { k } from '#k'\n")
+    expect(rules()).toEqual([])
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+    // With none, the compiler may ask for one.
+    write('tsconfig.json', JSON.stringify({ compilerOptions: options, include: ['src'] }))
+    write('src/sim/a.ts', "export { k } from './k.js'\n")
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+  }, 15_000)
+
+  it('refuses a file the compiler is told to pass over', () => {
+    write('src/sim/uses.ts', '// @ts-nocheck\nexport const a = new Image()\n')
+    expect(rules()).toEqual(['pure/unchecked src/sim/uses.ts:1'])
+    write('src/sim/uses.ts', '/* @ts-ignore */\nexport const a = new Image()\n')
+    expect(rules()).toEqual(['pure/unchecked src/sim/uses.ts:1'])
+  })
+
+  it('refuses a stylesheet, whatever the game says of imports for their effect', () => {
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', noUncheckedSideEffectImports: false } }))
+    write('src/sim/uses.css', 'body {}\n')
+    write('src/sim/setup.ts', 'export const ready = 1\n')
+    write('src/sim/uses.ts', "import './setup'\nexport const a = 1\n")
+    expect(rules()).toEqual([])
+    write('src/sim/uses.ts', "import './uses.css'\nexport const a = 1\n")
+    expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
+    // With its types beside it, the compiler takes it.
+    write('src/sim/uses.css.d.ts', 'export declare const box: string\n')
+    for (const source of ["import './uses.css'\nexport const a = 1\n", "export { box } from './uses.css'\n", "export const a = () => import('./uses.css?inline')\n"]) {
+      write('src/sim/uses.ts', source)
+      expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
+    }
+  })
+
+  it('refuses a stylesheet of any kind, from a package too', () => {
+    for (const kind of ['pcss', 'scss', 'less']) {
+      write(`node_modules/styled/a.${kind}`, '')
+      write(`node_modules/styled/a.${kind}.d.ts`, 'export {}\n')
+      write(`src/sim/${kind}.ts`, `import 'styled/a.${kind}'\nexport const a = 1\n`)
+    }
+    expect(rules()).toEqual(['pure/browser src/sim/less.ts:1', 'pure/browser src/sim/pcss.ts:1', 'pure/browser src/sim/scss.ts:1'])
+  })
+
+  it('reports what else is wrong on the line of a stylesheet', () => {
+    write('src/sim/uses.ts', "import './uses.css'; export const title = document.title\n")
+    const found = lint(project).findings
+    expect(found.map((item) => item.message)).toEqual(['imports "./uses.css", a stylesheet', expect.stringContaining("'document'")])
+  })
+
+  it('refuses a name that is only declared', () => {
+    write('src/sim/uses.ts', 'declare const document: { title: string }\nexport const title = () => document.title\n')
+    expect(rules()).toEqual(['pure/declare src/sim/uses.ts:1'])
+  })
+
+  it('refuses a package whose types declare names beyond the language, and allows one whose types do not', () => {
+    const add = (name: string, types: string) => {
+      write(`node_modules/${name}/package.json`, JSON.stringify({ name, version: '1.0.0', types: 'index.d.ts' }))
+      write(`node_modules/${name}/index.d.ts`, types)
+    }
+    add('plain', 'declare global {\n  interface Array<T> { readonly plain?: T }\n  namespace Only { interface Types { a: 1 } }\n}\nexport declare const plain: number\n')
+    write('src/sim/uses.ts', "import { plain } from 'plain'\nexport const a = plain\n")
+    expect(rules()).toEqual([])
+    add('@types/host', 'declare var host: { uptime(): number }\n')
+    add('leaky', '/// <reference types="host" />\nexport declare const leaky: number\n')
+    write('src/sim/uses.ts', "import { leaky } from 'leaky'\nexport const a = leaky + host.uptime()\n")
+    expect(rules()).toEqual(['pure/library tsconfig.json'])
+    expect(lint(project).findings[0]?.message).toContain('@types/host')
+    add('leaky', 'declare global {\n  function uptime(): number\n}\nexport declare const leaky: number\n')
+    write('src/sim/uses.ts', "import { leaky } from 'leaky'\nexport const a = leaky + uptime()\n")
+    expect(rules()).toEqual(['pure/library tsconfig.json'])
+    for (const types of [
+      'declare global {\n  abstract class Host { static uptime(): number }\n}\nexport declare const leaky: number\n',
+      'declare global {\n  export abstract class Host { static uptime(): number }\n}\nexport declare const leaky: number\n',
+      'declare abstract class Host { static uptime(): number }\n',
+    ]) {
+      add('leaky', types)
+      write('src/sim/uses.ts', "import 'leaky'\nexport const a = Host.uptime()\n")
+      expect(rules()).toEqual(['pure/library tsconfig.json'])
+    }
+    // A package may ship its source in place of `.d.ts` files.
+    const ship = (source: string) => {
+      write('node_modules/raw/package.json', JSON.stringify({ name: 'raw', version: '1.0.0', types: 'index.ts' }))
+      write('node_modules/raw/index.ts', source)
+    }
+    ship('declare global {\n  var host: { uptime(): number }\n}\nexport const raw = 1\n')
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw + host.uptime()\n")
+    expect(rules()).toEqual(['pure/library tsconfig.json'])
+    ship('const own = 1\nexport const raw = own\n')
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw\n")
+    expect(rules()).toEqual([])
+    // Its files are modules, so what they declare is their own, export or not.
+    ship("import './side'\nexport const raw = 1\n")
+    write('node_modules/raw/side.ts', 'const own = 1\nvoid own\n')
+    expect(rules()).toEqual([])
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw + own\n")
+    expect(rules()).toEqual(['pure/browser src/sim/uses.ts:2'])
+    // An abstract class of the package's own is no global.
+    add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
+    write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
+    expect(rules()).toEqual([])
+  })
+
+  it('uses the compiler of a folder above the game, and leaves nothing in the game', () => {
+    const game = join(project, 'games/one')
+    for (const file of ['iio.config.json', 'tsconfig.json', 'src']) cpSync(join(project, file), join(game, file), { recursive: true })
+    writeFileSync(join(game, 'src/sim/uses.ts'), 'export const a = new Image()\n')
+    expect(lint(game).findings.map((item) => `${item.rule} ${item.file}`)).toEqual(['pure/browser src/sim/uses.ts'])
+    expect(readdirSync(game).sort()).toEqual(['iio.config.json', 'src', 'tsconfig.json'])
+  })
+
+  it('says so when the game has no compiler', () => {
+    rmSync(join(project, 'node_modules'), { recursive: true, force: true })
+    expect(rules()).toEqual(['pure/compiler package.json'])
+  })
+
+  it('says so when the compiler is installed half-way', () => {
+    rmSync(join(project, 'node_modules/typescript'))
+    write('node_modules/typescript/bin/tsc', '')
+    expect(rules()).toEqual(['pure/compiler package.json'])
+  })
+
+  it('refuses a "pureLib" that is not the language alone', () => {
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true } }, pureLib: 'dom' }))
+    expect(rules()).toEqual(['config iio.config.json'])
   })
 })
