@@ -27,6 +27,10 @@ export const RULES = {
     why: 'A library beyond the language\'s own makes names of the browser or of Node exist in the pure layers.',
     fix: 'Remove the `/// <reference>`, or the import of the package that asks for it or declares them.',
   },
+  'pure/engine': {
+    why: 'Of iio Engine, only `iioengine/kernel` runs with no browser and reads no clock.',
+    fix: 'Import it from `iioengine/kernel`, which has the maths, the clock, the projections and the collision tests; move code that needs the rest to a layer that is not pure.',
+  },
   'pure/declare': {
     why: '`declare` tells the compiler that a value exists and adds none, so a name the pure layers may not use passes the check and fails when the code runs.',
     fix: 'Remove the `declare` and take the value as a parameter from a layer that is not pure.',
@@ -171,6 +175,16 @@ export function stylesheetFindings(path, source) {
   return importsOf(source, mayHoldJsx(path))
     .filter((item) => item.kind === 'exact' && STYLESHEET.test(item.specifier))
     .map((item) => finding('pure/browser', path, `imports "${item.specifier}", a stylesheet`, item.line))
+}
+
+/**
+ * Findings for the parts of iio Engine a pure file may not import: all but `iioengine/kernel`. The
+ * compiler sees them only when it checks the types of packages, which `skipLibCheck` turns off.
+ */
+export function engineFindings(path, source) {
+  return importsOf(source, mayHoldJsx(path))
+    .filter((item) => item.kind === 'exact' && /^iioengine(\/|$)/.test(item.specifier) && item.specifier !== 'iioengine/kernel')
+    .map((item) => finding('pure/engine', path, `imports "${item.specifier}"`, item.line))
 }
 
 /**

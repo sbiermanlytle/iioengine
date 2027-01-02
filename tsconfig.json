@@ -14,7 +14,9 @@
     // Demos import the package by name, as a game would; these point the names at the working tree.
     "paths": {
       "iioengine": ["./src/index.ts"],
-      "iioengine/box2d": ["./src/box2d/index.ts"]
+      "iioengine/box2d": ["./src/box2d/index.ts"],
+      "iioengine/kernel": ["./src/kernel/index.ts"],
+      "iioengine/browser": ["./src/browser/index.ts"]
     }
   },
   "include": ["src", "tests", "demos", "docs/tutorials", "vite.config.ts", "vite.umd.config.ts"]

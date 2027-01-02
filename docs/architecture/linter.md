@@ -109,6 +109,9 @@ A package the pure layers import fails the rule when its types declare values fo
 `@types/node` does with `process`, whether the package does so itself or asks for another that does, and whether it ships
 `.d.ts` files or its TypeScript source.
 
+Of iio Engine, those files may import `iioengine/kernel` only: `iioengine`, `iioengine/browser` and the
+other entries hold code that needs a page or reads the clock.
+
 It refuses any import of a stylesheet there, `.css` or one of the languages that build to it (`.scss`, `.less`, `.pcss` and the like), and a `declare` of a value (`declare const document: …`, or one
 in `declare global`), which makes the compiler take a name that does not exist when the code runs. A
 `declare` of types alone passes, and so does `declare const brand: unique symbol`.
@@ -122,11 +125,13 @@ and the ways of reaching them without naming them: `Math` written any way but `M
 
 It does not see: a member read by a name put together when the code runs, what a package the
 pure layer imports does when it runs, a `declare const brand: unique symbol` read as a value,
-`constructor` taken apart in the head of a loop that declares nothing (`for ({ constructor } of list)`), or, with TypeScript older than 5.6, an import of a file that is
+`constructor` taken apart in the head of a loop that declares nothing (`for ({ constructor } of list)`), browser types named in a package's own types when the game sets
+`skipLibCheck`, or, with TypeScript older than 5.6, an import of a file that is
 neither code nor a stylesheet for its effect alone (`import './a.png'`).
 
 It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
-names written as text, `new Date(value)` with a value, a `@ts-expect-error` over an error that has nothing to do with the browser, an `import type` from a stylesheet, and a `declare` of
+names written as text, `new Date(value)` with a value, a `@ts-expect-error` over an error that has nothing to do with the browser, an `import type` from a stylesheet or from an
+entry of iio Engine other than the kernel, and a `declare` of
 a constant the build fills in, which does not exist where there is no build.
 
 ## What the assertion rule reads

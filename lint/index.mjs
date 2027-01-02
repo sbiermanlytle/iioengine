@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
 import { assertionFindings, hasAssertions } from './assertions.mjs'
 import { importFindings, kindFinding, layerFinding, layerOf, readsImports, sizeFinding } from './layers.mjs'
-import { browserFindings, declareFindings, isPureSource, nameFindings, referenceFindings, stylesheetFindings, uncheckedFindings } from './pure.mjs'
+import { browserFindings, declareFindings, engineFindings, isPureSource, nameFindings, referenceFindings, stylesheetFindings, uncheckedFindings } from './pure.mjs'
 
 /** Folders under the source root that are never source. */
 const SKIPPED = new Set(['node_modules', '.git'])
@@ -65,7 +65,7 @@ export function lint(dir) {
     if (hasAssertions(path)) findings.push(...assertionFindings(path, source))
     if (config.layers[layerOf(path, config) ?? '']?.pure && isPureSource(path)) {
       pure.push(path)
-      findings.push(...nameFindings(path, source), ...referenceFindings(path, source), ...stylesheetFindings(path, source), ...declareFindings(path, source), ...uncheckedFindings(path, source))
+      findings.push(...nameFindings(path, source), ...referenceFindings(path, source), ...stylesheetFindings(path, source), ...engineFindings(path, source), ...declareFindings(path, source), ...uncheckedFindings(path, source))
     }
   }
   // The compiler may refuse the same import of a stylesheet: one finding says it.

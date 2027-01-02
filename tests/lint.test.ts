@@ -9,7 +9,7 @@ import { assertionFindings } from '../lint/assertions.mjs'
 import { parseConfig } from '../lint/config.mjs'
 import { lint, formatFinding, type Config } from '../lint/index.mjs'
 import { importFindings, kindFinding, layerFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
-import { declareFindings, nameFindings, referenceFindings, uncheckedFindings } from '../lint/pure.mjs'
+import { declareFindings, engineFindings, nameFindings, referenceFindings, uncheckedFindings } from '../lint/pure.mjs'
 import { cssImportsOf, importsOf } from '../lint/scan.mjs'
 
 const RAW = {
@@ -640,6 +640,26 @@ describe('the assertion rule', () => {
   })
 })
 
+describe('the parts of iio Engine a pure file may import', () => {
+  const found = (source: string) => engineFindings('src/sim/a.ts', source).map((item) => item.rule)
+
+  it('refuses every entry but the kernel', () => {
+    for (const source of [
+      "import { Assets } from 'iioengine/browser'",
+      "import 'iioengine/browser'",
+      "import { start } from 'iioengine'",
+      "export * from 'iioengine'",
+      "export const load = () => import('iioengine/box2d')",
+      "import { Perf } from 'iioengine/testkit'",
+      "import type { Loop } from 'iioengine/browser'",
+      "const { Assets } = require('iioengine/browser')",
+    ]) {
+      expect(found(source)).toEqual(['pure/engine'])
+    }
+    expect(found("import { Clock } from 'iioengine/kernel'\nimport { a } from 'iioengine-extras'\nimport { b } from './iioengine'")).toEqual([])
+  })
+})
+
 describe('values a pure file declares', () => {
   const lines = (source: string) => declareFindings('src/sim/a.ts', source).map((item) => item.line)
 
@@ -950,6 +970,17 @@ describe('type-checking the pure layers with no browser', () => {
       write('src/sim/uses.ts', source)
       expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
     }
+  })
+
+  it('refuses the browser parts of iio Engine when the compiler skips the types of packages', () => {
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', skipLibCheck: true } }))
+    write('node_modules/iioengine/package.json', JSON.stringify({ name: 'iioengine', version: '2.0.0', exports: { './browser': { types: './browser.d.ts' }, './kernel': { types: './kernel.d.ts' } } }))
+    write('node_modules/iioengine/browser.d.ts', 'export declare function draw(canvas: HTMLCanvasElement): void\n')
+    write('node_modules/iioengine/kernel.d.ts', 'export declare const TAU: number\n')
+    write('src/sim/uses.ts', "import { draw } from 'iioengine/browser'\nexport const a: unknown = draw\n")
+    expect(rules()).toEqual(['pure/engine src/sim/uses.ts:1'])
+    write('src/sim/uses.ts', "import { TAU } from 'iioengine/kernel'\nexport const a = TAU\n")
+    expect(rules()).toEqual([])
   })
 
   it('refuses a stylesheet of any kind, from a package too', () => {

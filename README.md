@@ -39,7 +39,8 @@ game.camera.follow(car)
 Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from above.
 
 iio Engine ships as an ES module with type declarations, plus a UMD build (`dist/iio.umd.cjs`) for
-`require` and `<script>` tags.
+`<script>` tags and older tools. `require` works too: in Node and in bundlers such as Vite it loads
+the ES module.
 
 ## Demos
 
@@ -261,8 +262,8 @@ are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's
 | `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
 | `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
 | `npm run lint` | Runs iio Engine's own `npx iioengine lint` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
-| `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks both entries load, and that Box2D stays optional. |
-| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
+| `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks every entry loads, that `iioengine/kernel` type-checks with no browser types, and that Box2D stays optional. |
+| `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for every entry). |
 
 The tests run in Node; no browser is needed. Tests that touch the DOM (canvas, input, clicks)
 start with `// @vitest-environment happy-dom`, which runs them under

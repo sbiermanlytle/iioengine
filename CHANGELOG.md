@@ -10,7 +10,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 - **`npx iioengine lint`** checks a game's source against `iio.config.json`: which top-level folder
   may import which, that the source holds only the kinds of file the linter reads, file sizes, that
-  the layers marked `pure` type-check with no browser and name no clock, unseeded chance or locale,
+  the layers marked `pure` type-check with no browser, import iio only as `iioengine/kernel` and
+  name no clock, unseeded chance or locale,
   and that `!` is used only as `list[i]!`. It exits 1 when a rule is broken, and `--json` gives each
   finding its rule, file, line, reason and fix. It needs nothing installed but iio, and the game's
   own TypeScript for the purity check.
@@ -31,6 +32,12 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - `demos/catalog.json` lists the demos with their names, summaries, controls and whether they need
   Box2D; `demos/index.html` is built from it.
 
+- **Two new entry points.** `iioengine/kernel` holds the parts that run anywhere: `Clock`, the
+  projections, `Camera`, the collision tests, `SpatialHash` and the maths. Its declarations name
+  nothing of the browser, so a game's pure layers can import it and still type-check with no
+  browser types. `iioengine/browser` holds the parts that need a page: sprites, `CanvasRenderer`,
+  `Input`, `Assets` and `Loop`. Both are ES modules only, which `require` loads too in Node.
+  `iioengine` exports everything in them, as the same objects in Node and in ES module builds.
 - `Clock`: the fixed-step accounting on its own. Give it the time of each frame and it says how
   many ticks are owed, with a cap on catching up, and how far the time is into the next tick. It
   reads no clock and needs no page; `Loop` is now built on it.
@@ -45,6 +52,12 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
   exported from `iioengine` moved or changed.
 - `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.
+- In Node, and in bundlers that read the `module` condition, such as Vite, `require('iioengine')`
+  now loads the same ES module as `import`, not the UMD build, so a program that uses both has one
+  copy of each class. Other tools still get the UMD build. The exports of an ES module are
+  read-only, so a test can no longer replace one on the object `require` returns
+  (`mock.method(require('iioengine'), 'start')` throws); mock the module instead.
+- `require('iioengine/box2d')` works, where its types said it did and Node refused it.
 - `Loop` reads `step` once, when it is created. Changing it on the options object afterwards, which
   was never documented, has no effect.
 - `Loop` counts a frame time earlier than the last one as no time passed. It used to draw with an

@@ -187,11 +187,8 @@ Unit tests verify what the renderer calculates and decides, rather than the appe
 
 ## Status
 
-Available today:
-
-- Games can implement the architecture described in this guide using existing iio Engine functionality and game-owned code. The recipe does not depend on planned iio Engine features.
-
-To come:
-
-- The `npx iioengine init` command, which creates this structure for new games.
-- Dedicated kernel exports for timing, seeded random number generation, grids, and input actions. See [The kernel](kernel.md).
+This page is a recipe a game follows; none of it needs anything from iio Engine that does not exist.
+`iioengine/kernel` supplies the clock, projections, camera and collision tests today, and
+`npx iioengine lint` holds the layers. To come: `npx iioengine init`, which lays this out for a
+new game, and kernel modules for the generator and grids
+([The kernel](kernel.md)); until then a game writes those itself.

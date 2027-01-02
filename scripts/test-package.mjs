@@ -45,6 +45,9 @@ try {
   for (const file of scripts) {
     check(!readFileSync(join(dist, file), 'utf8').includes('box2d3-wasm'), `dist/${file} does not reference box2d3-wasm`)
   }
+  for (const entry of ['kernel', 'browser']) {
+    check(existsSync(join(dist, `${entry}.js`)) && existsSync(join(dist, entry, 'index.d.ts')), `dist/${entry}.js and its declarations are present`)
+  }
   check(existsSync(join(dist, 'box2d.js')), 'dist/box2d.js is present')
   check(existsSync(join(dist, 'box2d', 'index.d.ts')), 'dist/box2d/index.d.ts is present')
 
@@ -110,6 +113,113 @@ void main()
     typecheck = String(e.stdout || e.message)
   }
   check(typecheck === '', `a CommonJS game typechecks with the core from require and Box2D from import()${typecheck ? `\n${typecheck}` : ''}`)
+
+  // The kernel entry in a pure layer: it runs in plain Node, and it type-checks with only the
+  // language's library, its own declarations included (no --skipLibCheck), so no browser name is
+  // reached through it.
+  writeFileSync(
+    join(app, 'kernel.mts'),
+    `
+import { Clock, SpatialHash, Vec2, isometric, overlap } from 'iioengine/kernel'
+const clock = new Clock({ step: 1 / 60 })
+clock.frame(0)
+clock.frame(50)
+let ticks = 0
+while (clock.owed()) {
+  ticks++
+  clock.take()
+}
+const view = isometric({ tile: [64, 32] })
+const hit = overlap({ kind: 'circle', x: 0, y: 0, r: 1 }, { kind: 'circle', x: 1, y: 0, r: 1 })
+export const result: [number, string, boolean, number] = [ticks, typeof view.toScreen, hit !== null, new Vec2(3, 4).length()]
+export const hash = new SpatialHash(4)
+`,
+  )
+  let kernelTypes = ''
+  try {
+    execFileSync(
+      process.execPath,
+      [tsc, '--ignoreConfig', '--noEmit', '--strict', '--module', 'nodenext', '--target', 'es2022', '--lib', 'es2022', '--types', '', 'kernel.mts'],
+      { cwd: app, encoding: 'utf8' },
+    )
+  } catch (e) {
+    kernelTypes = String(e.stdout || e.message)
+  }
+  check(kernelTypes === '', `iioengine/kernel typechecks with no browser types${kernelTypes ? `\n${kernelTypes}` : ''}`)
+  writeFileSync(
+    join(app, 'kernel.mjs'),
+    `
+import * as kernel from 'iioengine/kernel'
+import * as iio from 'iioengine'
+const clock = new kernel.Clock({ step: 0.1 })
+clock.frame(0)
+clock.frame(100)
+// One copy of each class, whichever entry it came from.
+console.log(clock.owed() && kernel.Vec2 === iio.Vec2 && kernel.Clock === iio.Clock ? 'OK' : 'DIFFERENT')
+`,
+  )
+  const kernelRun = execFileSync(process.execPath, ['kernel.mjs'], { cwd: app, encoding: 'utf8' }).trim()
+  check(kernelRun === 'OK', `iioengine/kernel runs in Node and shares its classes with iioengine (got: ${kernelRun})`)
+  writeFileSync(join(app, 'browser.mjs'), "import * as browser from 'iioengine/browser'\nimport * as iio from 'iioengine'\nconsole.log(browser.Input === iio.Input && typeof browser.Loop === 'function' ? 'OK' : 'DIFFERENT')\n")
+  const browserRun = execFileSync(process.execPath, ['browser.mjs'], { cwd: app, encoding: 'utf8' }).trim()
+  check(browserRun === 'OK', `iioengine/browser loads and shares its classes with iioengine (got: ${browserRun})`)
+
+  // A CommonJS game: `require` of every entry type-checks, runs, and gives the objects `import` gives.
+  writeFileSync(
+    join(app, 'require.cts'),
+    `
+import iio = require('iioengine')
+import kernel = require('iioengine/kernel')
+import browser = require('iioengine/browser')
+import physics = require('iioengine/box2d')
+async function main() {
+  const imported = await import('iioengine')
+  const shared = iio.Vec2 === kernel.Vec2 && iio.Input === browser.Input && iio.Vec2 === imported.Vec2
+  const css: string = iio.Color.parse(new kernel.Color(1, 2, 3)).toCss()
+  console.log(shared && css === 'rgba(1,2,3,1)' && typeof physics.box2d === 'function' ? 'OK' : 'DIFFERENT')
+}
+void main()
+`,
+  )
+  let required = ''
+  try {
+    execFileSync(
+      process.execPath,
+      [tsc, '--ignoreConfig', '--strict', '--skipLibCheck', '--module', 'nodenext', '--target', 'es2022', '--lib', 'es2022,dom', '--rootDir', '.', '--outDir', 'required', 'require.cts'],
+      { cwd: app, encoding: 'utf8' },
+    )
+    required = execFileSync(process.execPath, [join('required', 'require.cjs')], { cwd: app, encoding: 'utf8' }).trim()
+  } catch (e) {
+    required = String(e.stdout || e.message)
+  }
+  check(required === 'OK', `a CommonJS game can require every entry, and shares classes with import (got: ${required})`)
+
+  // A bundled page whose CommonJS dependency requires iioengine: one copy of each class there too.
+  const dependency = join(app, 'node_modules', 'commonjs-dependency')
+  mkdirSync(dependency)
+  writeFileSync(join(dependency, 'package.json'), JSON.stringify({ name: 'commonjs-dependency', version: '1.0.0', main: 'index.js' }))
+  writeFileSync(join(dependency, 'index.js'), "exports.Color = require('iioengine').Color\n")
+  writeFileSync(
+    join(app, 'bundle.js'),
+    `
+import { Color } from 'iioengine/kernel'
+import dependency from 'commonjs-dependency'
+console.log(dependency.Color === Color && dependency.Color.parse(new Color(1, 2, 3)).toCss() === 'rgba(1,2,3,1)' ? 'OK' : 'DIFFERENT')
+`,
+  )
+  writeFileSync(
+    join(app, 'vite.config.mjs'),
+    `export default { build: { outDir: 'bundled', lib: { entry: 'bundle.js', formats: ['es'], fileName: () => 'bundle.mjs' } } }\n`,
+  )
+  let bundled = ''
+  try {
+    // In a process of its own: a build sets NODE_ENV to production, and npm would then install no dev dependencies.
+    execFileSync(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'error'], { cwd: app, encoding: 'utf8', stdio: 'pipe' })
+    bundled = execFileSync(process.execPath, [join('bundled', 'bundle.mjs')], { cwd: app, encoding: 'utf8' }).trim()
+  } catch (e) {
+    bundled = String(e.stdout || e.stderr || e.message)
+  }
+  check(bundled === 'OK', `a Vite build shares classes with a CommonJS dependency (got: ${bundled})`)
 
   // The guide for coding agents ships at the path `npx iioengine agents` points them to.
   const guide = join(pkg, 'GUIDE.md')

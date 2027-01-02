@@ -3,8 +3,9 @@
 Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
-`src/index.ts` (the `iioengine` entry), `src/box2d/index.ts` (`iioengine/box2d`), `package.json`,
-`CHANGELOG.md`.
+`src/index.ts` (the `iioengine` entry), `src/kernel/index.ts` (`iioengine/kernel`),
+`src/browser/index.ts` (`iioengine/browser`), `src/box2d/index.ts` (`iioengine/box2d`),
+`package.json`, `CHANGELOG.md`.
 
 ## `src/index.ts` is the API
 
@@ -72,7 +73,12 @@ a release.
 
 ## Packaging
 
-The ES build has two entries sharing a chunk; the UMD build is the core only; declarations come
+The ES build has four entries (`iioengine`, `iioengine/box2d`, `iioengine/kernel`,
+`iioengine/browser`) sharing chunks, so a class is the same object whichever entry it came from. In
+`package.json`, `module-sync` gives Node's `require` that same ES build for `iioengine`, `module` gives
+it to a `require` that a bundler such as Vite follows, and the other entries use `default`, not `import`, so `require` loads them too; no entry may use top-level `await`,
+which `require` refuses. The UMD build is the core only, with its own copies of the classes, for
+`<script>` tags and tools that know neither condition. Declarations come
 from `tsconfig.build.json` (NodeNext, one tree for ES module and CommonJS users, #68). Changes to
 `exports`, `files`, the build config or an entry point run `npm run test:package` and
 `npm run lint:package` (publint, Are the Types Wrong).

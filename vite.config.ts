@@ -2,8 +2,8 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 /**
- * ES build of both entry points. Code they share goes in a common chunk, so `box2d.js` does not
- * carry a second copy of the engine. `box2d3-wasm` stays external: games install it themselves.
+ * ES build of the four entry points. Code they share goes in common chunks, so `box2d.js` does not
+ * carry a second copy of the engine, and `iio.js` holds one copy of the kernel with `kernel.js`. `box2d3-wasm` stays external: games install it themselves.
  * The UMD build of the core entry is `vite.umd.config.ts`.
  */
 export default defineConfig({
@@ -13,11 +13,13 @@ export default defineConfig({
     alias: [
       { find: /^iioengine$/, replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) },
       { find: /^iioengine\/box2d$/, replacement: fileURLToPath(new URL('./src/box2d/index.ts', import.meta.url)) },
+      { find: /^iioengine\/kernel$/, replacement: fileURLToPath(new URL('./src/kernel/index.ts', import.meta.url)) },
+      { find: /^iioengine\/browser$/, replacement: fileURLToPath(new URL('./src/browser/index.ts', import.meta.url)) },
     ],
   },
   build: {
     lib: {
-      entry: { iio: 'src/index.ts', box2d: 'src/box2d/index.ts' },
+      entry: { iio: 'src/index.ts', box2d: 'src/box2d/index.ts', kernel: 'src/kernel/index.ts', browser: 'src/browser/index.ts' },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,
     },

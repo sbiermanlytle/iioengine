@@ -10,8 +10,10 @@ usable one at a time. The iio game state model is built on it, and a game with
 
 | Entry | Runs | Holds |
 |---|---|---|
-| `iioengine/kernel` (to come) | anywhere: Node, a worker, a page | the clock, seeded random numbers, grids, projections, camera maths, collision tests, commands and events, state hashes, saves |
-| `iioengine/browser` (to come) | in a page | input, assets and audio, the `Renderer` and its backends, caches, perf spans, platform services |
+| `iioengine/kernel` | anywhere: Node, a worker, a page | the clock, seeded random numbers, grids, projections, camera maths, collision tests, commands and events, state hashes, saves |
+| `iioengine/browser` | in a page | input, assets and audio, the `Renderer` and its backends, caches, perf spans, platform services |
+
+What each has so far, and what is to come, is under [Status](#status).
 
 They are separate so that a game's pure layers can import `iioengine/kernel` and still type-check
 with no browser types.
@@ -64,26 +66,30 @@ Code moves from a game into the kernel only when all of these hold:
 
 ## Status
 
-True today: the modules below are exported from `iioengine`. Those marked kernel are in a layer of
-their own in iio Engine's source, `src/kernel/`, which iio Engine's own linter holds to importing
-nothing above it and to type-checking with no browser; the others need a page.
+True today: both entries. `iioengine` exports everything in them too, so a game that uses the iio
+game state model never needs them. In Node and in ES module builds they are the same objects. The
+UMD build, for `<script>` tags and older tools, has its own copies: do not mix it with these entries.
 
-| Module | Import today from `iioengine` | Layer |
-|---|---|---|
-| Clock | `Clock` | kernel |
-| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` | kernel |
-| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `SpatialHash` | kernel |
-| Frame loop | `Loop`, which schedules frames and runs a `Clock` | browser |
-| Input | `Input` | browser |
-| Assets | `Assets` | browser |
-| Drawing | `CanvasRenderer`, the `Renderer` type | browser |
+| Module | `iioengine/kernel` |
+|---|---|
+| Clock | `Clock` |
+| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
+| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`, `SpatialHash` |
+| Maths | `Vec2`, `Vec3`, `lerp`, `clamp`, `Color`, the easing functions |
 
-They work without `Game`, with one limit: `Input` and `Camera` are stepped through methods still
-marked internal, so a game that uses either on its own relies on something that may change.
+| Module | `iioengine/browser` |
+|---|---|
+| Input | `Input` |
+| Assets | `Assets`, `Sound` |
+| Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
+| Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |
 
-To come: the two entries, and the modules for seeded random numbers, hex grids, commands and
-events, caches, perf and platform.
+`Input` and `Camera` are stepped through methods still marked internal (`Game` calls them), so a
+game that uses either on its own relies on something that may change.
 
-`iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
-`iioengine/kernel` exists, a game with pure layers keeps these imports out of its pure
-layers.
+To come: the modules for seeded random numbers and noise, grids, commands and events, state hashes
+and saves in the kernel; caches, perf and platform in the browser entry. `Input` has named actions
+bound to keys and buttons (`input.map`).
+
+One exception to the kernel's rules stands: `Color.random()` uses unseeded chance. A pure layer
+that must give the same result every run does not call it.

@@ -8,7 +8,7 @@ This guide explains how to build a game with iio Engine. It is written for codin
 
 iio Engine is a complete 2D game engine. Its built-in game state model (referred to as "the iio game state model") provides the game loop, objects, collision detection, input handling, asset loading, camera, five views, and rendering. The game defines its own levels, art, and gameplay rules.
 
-Games that outgrow the built-in model can use iio Engine as a foundation for a custom architecture. A game can manage its own state, simulation, and rendering while using the same shared kernel, linter, and test kit. It does not need to reimplement timing, input handling, or asset loading. This modular foundation is part of iio's planned architecture.
+Games that outgrow the built-in model can use iio Engine as a foundation for a custom architecture. A game can manage its own state, simulation, and rendering while using the same shared kernel, linter, and test kit. It does not need to reimplement timing, input handling, or asset loading.
 
 iio Engine is designed for coding agents as well as human developers. Agents can generate code quickly, but verifying its correctness is expensive. A utility that only saves a few lines of code adds another API to learn without providing much value.
 
@@ -55,8 +55,8 @@ private layers              features built on iio that their owner keeps private
 iio Engine game state model iioengine              Game, Scene, Entity
 (optional)                  iioengine/templates/*  manifest-driven games          (to come)
  ↑
-iio Engine kernel           iioengine/kernel       environment-independent modules (to come)
-                            iioengine/browser      browser-dependent modules       (to come)
+iio Engine kernel           iioengine/kernel       environment-independent modules
+                            iioengine/browser      browser-dependent modules
 
  shared across all layers
 iio Engine linter           npx iioengine lint     layer imports, purity, sizes
@@ -90,14 +90,13 @@ Available today:
 - The built-in game state model, `iioengine`, including its five views, collision detection, input handling, asset loading, and camera.
 - Optional Box2D physics, `iioengine/box2d`.
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
+- `iioengine/kernel` and `iioengine/browser`, with the modules [The kernel](kernel.md) lists under
+  Status.
 - `npx iioengine lint`, which holds a game's layers to their rules ([The linter](linter.md)).
   iio Engine's own source is held by it: the kernel is a layer that type-checks with no browser.
 
 To come:
 
-- `iioengine/kernel`, `iioengine/browser`, `iioengine/testkit`, `iioengine/formats` and
-  `iioengine/templates/*`. Today everything is exported from `iioengine`;
-  [The kernel](kernel.md#status) lists which of those exports work on their own and which require
-  the built-in game state model.
+- `iioengine/testkit`, `iioengine/formats` and `iioengine/templates/*`.
 - `npx iioengine init`.
 - Varia MCP, described in [Formats and MCP](formats-and-mcp.md).

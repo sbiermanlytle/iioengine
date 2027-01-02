@@ -54,8 +54,8 @@ The main cost of this approach is synchronizing the game state with its visual r
 Available today:
 
 - The iio Engine game state model.
+- The kernel entries a custom game state model builds on. See [The kernel](kernel.md) for what they hold so far.
 
 To come:
 
 - Game templates through `iioengine/templates/*`.
-- Dedicated kernel exports for custom game state models. See [The kernel](kernel.md) for the existing exports available in the meantime.
