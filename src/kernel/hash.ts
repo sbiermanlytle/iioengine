@@ -11,16 +11,37 @@ class Hasher {
     this.b = Math.imul(this.b ^ ((n >>> 8) & 0xff), 0x01000197)
   }
 
+  /** Mixes in a string, its length first, so "ab" then "c" differs from "a" then "bc" whatever they hold. */
   text(s: string): void {
+    this.code(s.length)
+    this.code(s.length >>> 16)
     for (let i = 0; i < s.length; i++) this.code(s.charCodeAt(i))
-    // An end mark, so "ab" then "c" differs from "a" then "bc".
-    this.code(0xffff)
   }
 
   digest(): string {
     const hex = (n: number) => (n >>> 0).toString(16).padStart(8, '0')
     return hex(this.a) + hex(this.b)
   }
+}
+
+/** How many prototypes `value` has: 1 for a plain object, 2 for an array, one more for each class that extends them. */
+function depth(value: object): number {
+  let count = 0
+  for (let proto: unknown = Object.getPrototypeOf(value); proto !== null; proto = Object.getPrototypeOf(proto)) count++
+  return count
+}
+
+/** Whether `value` is a plain object, made in this realm or another (a frame, a Node `vm` context). */
+function isPlain(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value)
+  // Every realm has an `Object.prototype` of its own: the prototype with none above it that owns this.
+  return proto === null || (depth(value) === 1 && Object.prototype.hasOwnProperty.call(proto, 'isPrototypeOf'))
+}
+
+/** The last of an array's own keys, when it names a field and not an item; items always come first. */
+function fieldOf(list: readonly unknown[]): string | undefined {
+  const last = Object.keys(list).at(-1)
+  return last === undefined || (String(Number(last) >>> 0) === last && Number(last) < list.length) ? undefined : last
 }
 
 function feed(h: Hasher, value: unknown, path: string): void {
@@ -43,36 +64,49 @@ function feed(h: Hasher, value: unknown, path: string): void {
     default:
       throw new TypeError(`iio: cannot hash a ${typeof value} at ${path || 'the top'}; state is plain data`)
   }
-  if (Array.isArray(value)) {
-    h.text(`[${value.length}`)
-    for (let i = 0; i < value.length; i++) feed(h, value[i], `${path}[${i}]`)
+  const where = path || 'the top'
+  // What the walk below would pass over is refused, so that no part of a state goes unhashed.
+  if (Object.getOwnPropertySymbols(value).length > 0) throw new TypeError(`iio: cannot hash a symbol key at ${where}; state is plain data`)
+  const tag = Object.prototype.toString.call(value)
+  const bytesOf = ArrayBuffer.isView(value) ? value : undefined
+  const isMap = tag === '[object Map]'
+  const isSet = tag === '[object Set]'
+  const list: readonly unknown[] | undefined = Array.isArray(value) ? value : undefined
+  // A typed array has one prototype more than the others, shared by every kind of them.
+  const builtIn = list || isMap || isSet || bytesOf
+  if (builtIn ? depth(value) !== (bytesOf && tag !== '[object DataView]' ? 3 : 2) : !isPlain(value)) {
+    throw new TypeError(`iio: cannot hash an instance of a class at ${where}; state is plain data`)
+  }
+  const field = list ? fieldOf(list) : isMap || isSet ? Object.keys(value)[0] : undefined
+  if (field !== undefined) throw new TypeError(`iio: cannot hash the field "${field}" of ${list ? 'an array' : isMap ? 'a Map' : 'a Set'} at ${where}; state is plain data`)
+  if (list) {
+    h.text(`[${list.length}`)
+    for (let i = 0; i < list.length; i++) feed(h, list[i], `${path}[${i}]`)
     return
   }
-  if (ArrayBuffer.isView(value)) {
-    const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+  if (bytesOf) {
+    const bytes = new Uint8Array(bytesOf.buffer, bytesOf.byteOffset, bytesOf.byteLength)
     // "[object Uint8Array]": the kind of array is part of the state.
-    h.text(`${Object.prototype.toString.call(value)}${bytes.length}`)
+    h.text(`${tag}${bytes.length}`)
     for (let i = 0; i < bytes.length; i++) h.code(bytes[i] ?? 0)
     return
   }
-  if (value instanceof Map) {
-    h.text(`M${value.size}`)
+  if (isMap) {
+    const map = value as ReadonlyMap<unknown, unknown>
+    h.text(`M${map.size}`)
     let i = 0
-    for (const [key, item] of value) {
+    for (const [key, item] of map) {
       feed(h, key, `${path}<key ${i}>`)
       feed(h, item, `${path}<value ${i++}>`)
     }
     return
   }
-  if (value instanceof Set) {
-    h.text(`S${value.size}`)
+  if (isSet) {
+    const set = value as ReadonlySet<unknown>
+    h.text(`S${set.size}`)
     let i = 0
-    for (const item of value) feed(h, item, `${path}<item ${i++}>`)
+    for (const item of set) feed(h, item, `${path}<item ${i++}>`)
     return
-  }
-  const proto: unknown = Object.getPrototypeOf(value)
-  if (proto !== Object.prototype && proto !== null) {
-    throw new TypeError(`iio: cannot hash an instance of a class at ${path || 'the top'}; state is plain data`)
   }
   const record = value as Record<string, unknown>
   // Keys in a fixed order, so two objects built in different orders hash alike. A property set to
@@ -93,9 +127,10 @@ function feed(h: Hasher, value: unknown, path: string): void {
  *
  * State is plain data: numbers, strings, booleans, `null`, bigints, arrays, typed arrays, plain
  * objects, and `Map`s and `Set`s (whose order counts, as it does when they are walked). Object
- * keys are read in sorted order. A function, a symbol or an instance of a class throws a
- * `TypeError` naming where it is. Walks the whole value once; allocates the sorted key list of
- * each object.
+ * keys are read in sorted order. Anything else throws a `TypeError` naming where it is: a function,
+ * a symbol, an instance of a class (one that extends `Map` or an array too), a symbol key, and a
+ * field added to an array, a `Map` or a `Set`. Fields added to a typed array are not looked for.
+ * Walks the whole value once; allocates the list of keys of each object and array.
  */
 export function hashState(state: unknown): string {
   const h = new Hasher()
