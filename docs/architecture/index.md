@@ -77,7 +77,7 @@ Both the private layers and the built-in game state model are optional.
 | [Drawing](drawing.md) | Frames, render passes, caches, performance-critical code, and budgets | When implementing per-frame rendering in a game with a custom state model |
 | [The kernel](kernel.md) | Shared modules, their design rules, and which responsibilities belong in game code | When deciding whether to implement a feature in the game or use a shared module |
 | [The linter and agent docs](linter.md) | The rules `npx iioengine lint` holds, its configuration and limitations, and the documentation a game keeps for its coding agents | When setting up a game or resolving a linter failure |
-| [The test kit](test-kit.md) | Headless execution, state hashing, input replay, performance measurement, and rendering to images | When verifying that a change works |
+| [iio Engine Test Kit](test-kit.md) | Headless execution, state hashing, input replay, performance measurement, and rendering to images | When verifying that a change works |
 | [Formats and MCP](formats-and-mcp.md) | Asset manifests, scene descriptions, and Varia MCP, which provides agents without shell access with iio Engine's guide, documentation, and formats | When reading or writing a manifest, or building without an installed package |
 | [Private layers](private-layers.md) | Extending iio Engine without publishing the resulting code | When keeping shared or game-specific features private |
 
