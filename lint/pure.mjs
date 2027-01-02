@@ -146,16 +146,16 @@ const VALUE_DECLARATION = new Set(['var', 'let', 'const', 'function', 'class', '
 /**
  * Whether a declaration file gives every file a value to use by name with no import: a `declare
  * var` in a file that is no module, or one inside `declare global`. Types alone do not count: a
- * type does nothing when the code runs. `jsx` says the source may hold JSX.
+ * type does nothing when the code runs. `isModule` says the file is a module whatever it holds, and
+ * `jsx` that it may hold JSX.
  */
-export function declaresGlobals(source, jsx = false) {
+export function declaresGlobals(source, { isModule = false, jsx = false } = {}) {
   const list = tokens(source, undefined, jsx)
   let depth = 0
   const starts = (i) => {
     const prev = list[i - 1]
     return !prev || prev.line < list[i].line || ';{}'.includes(prev.text) || prev.text === 'declare' || prev.text === 'export' || prev.text === 'abstract'
   }
-  let isModule = false
   let atTop = false
   let inGlobal = false
   /** For each `{` open here, whether what is straight inside it is declared globally, and by what. */
@@ -240,9 +240,12 @@ function overrides(tsc) {
     declarationMap: false,
     declarationDir: null,
     emitDeclarationOnly: false,
+    // A source file with no import or export keeps its names to itself, as it does when it runs.
+    ...(since(4, 7) ? { moduleDetection: 'force' } : {}),
     // An older compiler refuses an option it does not know.
     ...(since(5, 5) ? { isolatedDeclarations: false } : {}),
-    ...(since(5, 6) ? { noCheck: false } : {}),
+    // `import './a.css'` names a file that only a browser's build can load.
+    ...(since(5, 6) ? { noCheck: false, noUncheckedSideEffectImports: true } : {}),
   }
 }
 
@@ -301,9 +304,10 @@ export function browserFindings(dir, files, config) {
       const path = local(line)
       // A package's types may declare what its host has, `process` or `Bun`, for every file. They are
       // in its `.d.ts` files or, when it ships its source, in the `.ts` files outside the game's own.
-      if (!/\.d\.[cm]?ts$/.test(path) && (!/\.([cm]?ts|tsx)$/.test(path) || path.startsWith(`${config.root}/`))) continue
+      const isSource = !/\.d\.[cm]?ts$/.test(path)
+      if (isSource && (!/\.([cm]?ts|tsx)$/.test(path) || path.startsWith(`${config.root}/`))) continue
       const owner = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path)?.[1] ?? path
-      if (leaking.has(owner) || !declaresGlobals(readFileSync(resolve(root, line), 'utf8'), mayHoldJsx(path))) continue
+      if (leaking.has(owner) || !declaresGlobals(readFileSync(resolve(root, line), 'utf8'), { isModule: isSource, jsx: mayHoldJsx(path) })) continue
       leaking.add(owner)
       out.push(finding('pure/library', 'tsconfig.json', `${owner} is loaded: something reached from the pure layers brings in its types, which declare names beyond the language's own`))
     }
