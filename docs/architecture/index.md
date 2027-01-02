@@ -31,7 +31,7 @@ The following principles guide the design and development of iio Engine. The bui
 3. **Enforceable rules.** Every important architectural rule must have a corresponding automated check. Each check explains which rule was violated, why the rule exists, and how to resolve the violation. The documentation must also describe what the check cannot detect.
 4. **Readable in full.** Each source file should be small and focused on one concept, with no module-level state. Documentation should consist of an index and focused topic pages, each ending with a Status section.
 5. **Deterministic by default.** Game rules take a seed and a tick number, run independently of the browser, and produce behavior that can be replayed.
-6. **Measured performance.** Performance-sensitive code must have a performance budget, a harness that measures a fixed scene, and a record of the results. Code inspection alone is not evidence of performance.
+6. **Measured performance.** Performance-sensitive code must have a performance budget, a repeatable measurement of a fixed scene, and a record of the results. Code inspection alone is not evidence of performance.
 7. **Verifiable gameplay.** Games must keep simulation rules independent of rendering, the browser page, and browser timers. This separation allows agents to run the game headlessly, step through ticks, hash game state, replay inputs, and measure performance. Agents verify visual output separately by rendering frames to images. A human reviewer can evaluate the results from a report rather than having to inspect the implementation.
 8. **Reuse before abstraction.** Code moves into iio only when it has a second use case: the built-in game state model and a game, or two separate games. Do not introduce shared abstractions for hypothetical future use.
 
@@ -60,7 +60,7 @@ iio Engine kernel           iioengine/kernel       environment-independent modul
 
  shared across all layers
 iio Engine checks           npx iioengine check    layer imports, purity, sizes
-iio Engine harness          iioengine/harness      headless runs, replay, timing    (to come)
+iio Engine test kit         iioengine/testkit      headless runs, replay, timing    (to come)
 iio Engine formats          iioengine/formats      manifest and scene schemas      (to come)
 ```
 
@@ -77,7 +77,7 @@ Both the private layers and the built-in game state model are optional.
 | [Drawing](drawing.md) | Frames, render passes, caches, performance-critical code, and budgets | When implementing per-frame rendering in a game with a custom state model |
 | [The kernel](kernel.md) | Shared modules, their design rules, and which responsibilities belong in game code | When deciding whether to implement a feature in the game or use a shared module |
 | [Checks and specs](checks.md) | Automated checks, configuration, limitations, and documentation requirements for coding agents | When setting up a game or resolving a failed check |
-| [The harness](harness.md) | Headless execution, state hashing, input replay, performance measurement, and rendering to images | When verifying that a change works |
+| [The test kit](test-kit.md) | Headless execution, state hashing, input replay, performance measurement, and rendering to images | When verifying that a change works |
 | [Formats and MCP](formats-and-mcp.md) | Asset manifests, scene descriptions, and Varia MCP, which provides agents without shell access with iio's guide, documentation, and formats | When reading or writing a manifest, or building without an installed package |
 | [Private layers](private-layers.md) | Extending iio without publishing the resulting code | When keeping shared or game-specific features private |
 
@@ -97,6 +97,6 @@ Available today:
 
 To come:
 
-- `iioengine/harness`, `iioengine/formats` and `iioengine/templates/*`.
+- `iioengine/testkit`, `iioengine/formats` and `iioengine/templates/*`.
 - `npx iioengine init`.
 - Varia MCP, described in [Formats and MCP](formats-and-mcp.md).

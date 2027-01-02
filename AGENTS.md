@@ -11,7 +11,7 @@ projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D ro
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
 physics is a second entry point, `iioengine/box2d`; the kernel on its own is `iioengine/kernel`,
 and the parts that need a page are `iioengine/browser`. How a game is built on
-iio (which game state model to use, the kernel, checks, the harness, formats) is the spec in
+iio (which game state model to use, the kernel, checks, the test kit, formats) is the spec in
 [`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |
