@@ -13,6 +13,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join, relative, resolve, sep } from 'node:path'
+import { readsImports } from './layers.mjs'
 import { tokens } from './scan.mjs'
 
 /** What each rule is for and the plain way to satisfy it, by rule id. */
@@ -58,10 +59,10 @@ function finding(rule, file, message, line) {
 
 /** File names of the parts of the language's library: the language, and nothing of a browser or a host. */
 const LANGUAGE_LIBRARY = /^lib\.(es\d+|esnext|es\d+\.[a-z.\d]+|esnext\.[a-z.\d]+|decorators|decorators\.legacy)\.d\.ts$/
-const TEST_FILE = /\.test\.ts$/
+const TEST_FILE = /\.test\.[^.]+$/
 
 /** Whether `path` is a source file the purity rules read. */
-export const isPureSource = (path) => path.endsWith('.ts') && !path.endsWith('.d.ts') && !TEST_FILE.test(path)
+export const isPureSource = (path) => readsImports(path) && !/\.css$|\.d\.[cm]?ts$/.test(path) && !TEST_FILE.test(path)
 
 /** Names of the language that a pure layer does not write, by rule. */
 const REFUSED_NAMES = {
@@ -152,12 +153,14 @@ export function browserFindings(dir, files, config) {
   const work = join(root, 'node_modules', '.cache', 'iioengine')
   const project = join(work, `tsconfig.pure.${process.pid}.json`)
   const base = join(root, 'tsconfig.json')
+  // The compiler passes over JavaScript unless it is asked to check it.
+  const script = files.some((file) => /\.([cm]?js|jsx)$/.test(file)) ? { allowJs: true, checkJs: true, noImplicitAny: false } : {}
   mkdirSync(work, { recursive: true })
   writeFileSync(
     project,
     JSON.stringify({
       ...(existsSync(base) ? { extends: base } : {}),
-      compilerOptions: { lib: [config.pureLib], types: [], noEmit: true, incremental: false, composite: false, declaration: false },
+      compilerOptions: { lib: [config.pureLib], types: [], noEmit: true, incremental: false, composite: false, declaration: false, ...script },
       include: [],
       files: files.map((file) => join(root, file)),
     }),
@@ -185,7 +188,7 @@ export function browserFindings(dir, files, config) {
       // A `/// <reference lib="dom" />`, in these files or in a package they import, loads the
       // browser's library whatever the options say.
       if (!LANGUAGE_LIBRARY.test(basename(line))) out.push(finding('pure/library', 'tsconfig.json', `${basename(line)} is loaded: something reached from the pure layers asks for a library beyond the language's own`))
-    } else if (/\.[cm]?tsx?$/.test(line)) {
+    } else if (/\.([cm]?[jt]s|[jt]sx)$/.test(line)) {
       read++
     }
   }
