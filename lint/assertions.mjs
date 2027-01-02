@@ -48,6 +48,9 @@ function isAssertion(list, i) {
   return false
 }
 
+/** Whether the rule reads the file at `path`: TypeScript, but not `.tsx`, where `!` is also text in a tag. */
+export const hasAssertions = (path) => /\.[cm]?ts$/.test(path)
+
 /** Findings for the `!` assertions in a TypeScript source. */
 export function assertionFindings(path, source) {
   const list = tokens(source)

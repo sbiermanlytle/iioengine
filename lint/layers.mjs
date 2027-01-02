@@ -6,8 +6,10 @@
 import { posix } from 'node:path'
 import { cssImportsOf, importsOf } from './scan.mjs'
 
-/** The endings an import may put on a TypeScript module's name; all of them name the .ts file. */
-const MODULE_EXTENSION = /\.(ts|tsx|js|mjs)$/
+/** A file whose imports the linter reads as code. */
+const CODE_FILE = /\.([cm]?[jt]s|[jt]sx)$/
+/** The endings an import may put on a module's name, such as ".js" for a .ts file. */
+const MODULE_EXTENSION = CODE_FILE
 /** A test file: what the test runner runs, and what the game never loads. */
 const TEST_FILE = /\.test(\.[cm]?[jt]sx?)?$/
 
@@ -39,7 +41,7 @@ export const RULES = {
   },
   'files/kind': {
     why: 'The linter reads the kinds of file the config lists; code in a file with another ending would be built into the game unchecked.',
-    fix: 'Give the file one of the listed endings, or add its ending to "kinds" in iio.config.json.',
+    fix: 'Give the file one of the listed endings, or add its ending to "kinds" in iio.config.json. Imports are read in TypeScript, JavaScript and CSS files; of any other kind only the length is.',
   },
   'sizes/max': {
     why: 'A file an agent cannot read whole is changed with part of it unseen.',
@@ -64,8 +66,21 @@ export function layerOf(path, config) {
   return parts.length > 1 ? (parts[0] ?? null) : null
 }
 
-/** Findings for one file's imports under the layer rule. `path` is a `.ts` or a `.css` file under the root. */
-export function importFindings(path, source, config) {
+/** Whether the linter reads the imports of the file at `path`: TypeScript, JavaScript and CSS. */
+export const readsImports = (path) => CODE_FILE.test(path) || path.endsWith('.css')
+
+/** A finding for a file in a top-level folder that is not a layer, or null. */
+export function layerFinding(path, config) {
+  const layer = layerOf(path, config)
+  return layer === null || config.layers[layer] ? null : finding('layers/unknown', path, `folder "${layer}" is not a layer in iio.config.json`)
+}
+
+/**
+ * Findings for one file's imports under the layer rule. `path` is a file under the root that
+ * `readsImports`. `files` are the paths of every file under the root: with them, `"../sim"` is
+ * told from a file `sim.ts` beside the folder, which a bundler takes first.
+ */
+export function importFindings(path, source, config, files = []) {
   const layer = layerOf(path, config)
   const css = path.endsWith('.css')
   const imports = css ? cssImportsOf(source) : importsOf(source)
@@ -85,7 +100,7 @@ export function importFindings(path, source, config) {
   // A file directly in the root may import from any layer, but still names what it imports.
   if (layer === null) return out
   const row = config.layers[layer]
-  if (!row) return [...out, finding('layers/unknown', path, `folder "${layer}" is not a layer in iio.config.json`)]
+  if (!row) return out
   // The files named are code; a stylesheet beside one, reached as "../render/pick", is not it.
   const allowedFiles = css ? [] : row.files
   for (const item of imports) {
@@ -98,17 +113,24 @@ export function importFindings(path, source, config) {
     const target = posix.normalize(fromRoot ? specifier.slice(1) : posix.join(posix.dirname(path), specifier))
     // Only what is under the root is in a layer; "/public/..." is not code.
     if (!`${target}/`.startsWith(`${config.root}/`)) continue
-    const targetLayer = layerOf(target, config)
+    const targetLayer = layerOf(target, config) ?? folderOf(target, config, files)
     if (targetLayer === null) {
       out.push(finding('layers/root-file', path, `imports "${specifier}", a file directly in ${config.root}/`, item.line))
     } else if (targetLayer !== layer && !row.imports.includes(targetLayer)) {
       if (allowedFiles.includes(target.replace(MODULE_EXTENSION, ''))) continue
-      const files = allowedFiles.filter((file) => layerOf(file, config) === targetLayer)
-      const except = files.length > 0 ? `, except ${files.join(' and ')}` : ''
+      const named = allowedFiles.filter((file) => layerOf(file, config) === targetLayer)
+      const except = named.length > 0 ? `, except ${named.join(' and ')}` : ''
       out.push(finding('layers/import', path, `"${layer}" may not import from "${targetLayer}"${except} ("${specifier}")`, item.line))
     }
   }
   return out
+}
+
+/** The layer whose own folder `target` is, as `"../sim"` names `src/sim/index.ts`, or null. */
+function folderOf(target, config, files) {
+  const name = target.slice(config.root.length + 1)
+  if (!config.layers[name]) return null
+  return files.some((file) => file.replace(CODE_FILE, '') === target) ? null : name
 }
 
 /**
@@ -127,8 +149,9 @@ export function lineCount(source) {
   return source.split('\n').length - (source.endsWith('\n') ? 1 : 0)
 }
 
-/** A finding for the length of a file, or null. */
+/** A finding for the length of a file, or null. A file that is not text has no lines to count. */
 export function sizeFinding(path, source, config) {
+  if (source.includes('\0')) return null
   const lines = lineCount(source)
   const { warn, max, allow } = config.sizes
   if (lines > max && !allow.includes(path)) return finding('sizes/max', path, `${lines} lines, over the limit of ${max}`)

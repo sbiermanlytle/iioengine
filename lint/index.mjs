@@ -3,8 +3,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
-import { assertionFindings } from './assertions.mjs'
-import { importFindings, kindFinding, layerOf, sizeFinding } from './layers.mjs'
+import { assertionFindings, hasAssertions } from './assertions.mjs'
+import { importFindings, kindFinding, layerFinding, layerOf, readsImports, sizeFinding } from './layers.mjs'
 import { browserFindings, isPureSource, nameFindings, referenceFindings } from './pure.mjs'
 
 /** Folders under the source root that are never source. */
@@ -50,15 +50,19 @@ export function lint(dir) {
   }
   const pure = []
   for (const path of files) {
+    const unknown = layerFinding(path, config)
+    if (unknown) findings.push(unknown)
     const kind = kindFinding(path, config)
-    if (kind) findings.push(kind)
-    if (!/\.(ts|css)$/.test(path)) continue
+    if (kind) {
+      findings.push(kind)
+      continue
+    }
     const source = readFileSync(join(dir, path), 'utf8')
     const size = sizeFinding(path, source, config)
     if (size) findings.push(size)
-    findings.push(...importFindings(path, source, config))
-    if (!path.endsWith('.ts')) continue
-    findings.push(...assertionFindings(path, source))
+    if (!readsImports(path)) continue
+    findings.push(...importFindings(path, source, config, files))
+    if (hasAssertions(path)) findings.push(...assertionFindings(path, source))
     if (config.layers[layerOf(path, config) ?? '']?.pure && isPureSource(path)) {
       pure.push(path)
       findings.push(...nameFindings(path, source), ...referenceFindings(path, source))
