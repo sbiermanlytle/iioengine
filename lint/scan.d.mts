@@ -14,8 +14,5 @@ export interface Token {
 export declare const LINE_END: RegExp
 export declare const EXPRESSION_AFTER_WORD: Set<string>
 export declare function tokens(source: string, onComment?: (text: string, line: number) => void, jsx?: boolean): Token[]
-export declare function openedBy(list: Token[], i: number): number
-export declare function startsMember(list: Token[], i: number): boolean
-export declare function isMethod(list: Token[], i: number): boolean
 export declare function importsOf(source: string, jsx?: boolean): FoundImport[]
 export declare function cssImportsOf(source: string): FoundImport[]
