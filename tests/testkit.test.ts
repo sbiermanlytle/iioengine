@@ -1,4 +1,5 @@
 // `iioengine/testkit`: headless runs, replay, the determinism check and the perf tools.
+import process from 'node:process'
 import { describe, expect, it } from 'vitest'
 import {
   checkDeterminism,
@@ -176,6 +177,22 @@ describe('checkDeterminism', () => {
     expect(runHeadless({ state: { tick: 0 }, step: (state) => ++state.tick, ticks: 2 }).ticks).toBe(2)
   })
 
+  it('leaves nothing to fail later when it refuses an async step', async () => {
+    const unhandled: unknown[] = []
+    const listen = (error: unknown): void => void unhandled.push(error)
+    process.on('unhandledRejection', listen)
+    try {
+      const fails = async (): Promise<void> => {
+        throw new Error('async failure')
+      }
+      expect(() => runHeadless({ state: {}, step: fails, ticks: 1 })).toThrow('`step` returned a promise')
+      await new Promise((done) => setTimeout(done, 10))
+    } finally {
+      process.off('unhandledRejection', listen)
+    }
+    expect(unhandled).toEqual([])
+  })
+
   it('fails runs that part and come together again', () => {
     let run = 0
     const strays = { create: () => ({ tick: 0, value: 0, run: run++ }), ticks: 6, select: (s: { tick: number; value: number }) => [s.tick, s.value] }
@@ -186,6 +203,77 @@ describe('checkDeterminism', () => {
     expect(checkDeterminism({ ...strays, step: stray, hashEvery: 1 })).toMatchObject({ ok: false, divergedAt: 3 })
     // With only the ends to compare, the same runs look alike.
     expect(checkDeterminism({ ...strays, step: stray })).toMatchObject({ ok: true, divergedAt: null })
+  })
+})
+
+describe('a scripted command', () => {
+  /** What the game is handed when `command` is scripted. */
+  function handed<C>(command: C): C {
+    const got: C[] = []
+    runHeadless<object, C>({ state: {}, step: () => undefined, issue: (_state, c) => void got.push(c), script: [{ tick: 0, command }], ticks: 1 })
+    return got[0] as C
+  }
+
+  it('reaches the game as it was written, and shares nothing with the script', () => {
+    const shared = { x: 1 }
+    const command = {
+      list: [1, , 'two', undefined],
+      map: new Map<unknown, unknown>([['k', shared]]),
+      set: new Set([shared]),
+      floats: new Float32Array([0, 1.5, 2.5]).subarray(1),
+      view: new DataView(new ArrayBuffer(4), 1, 2),
+      big: 5n,
+      nothing: null,
+      shared,
+    }
+    const copy = handed(command)
+    expect(copy).toStrictEqual(command)
+    expect(hashState(copy)).toBe(hashState(command))
+    expect(1 in copy.list).toBe(false)
+    expect(copy.shared).not.toBe(shared)
+    expect(copy.map.get('k')).toBe(copy.shared)
+    expect(copy.set.has(copy.shared)).toBe(true)
+    copy.floats[0] = 9
+    expect(command.floats[0]).toBe(1.5)
+  })
+
+  it('keeps an object with no prototype without one, and a key named "__proto__" a key', () => {
+    const bare = Object.assign(Object.create(null) as { a?: number }, { a: 1 })
+    expect('constructor' in handed(bare)).toBe(false)
+    const odd = JSON.parse('{"__proto__":{"a":1}}') as object
+    expect(Object.keys(handed(odd))).toEqual(['__proto__'])
+    expect(Object.getPrototypeOf(handed(odd))).toBe(Object.prototype)
+  })
+
+  it('has memory of its own, when the script is in shared memory', () => {
+    const command = new Uint8Array(new SharedArrayBuffer(1))
+    command[0] = 1
+    const read = (state: { value: number }, bytes: Uint8Array): void => {
+      state.value = bytes[0] ?? 0
+      bytes[0] = state.value + 1
+    }
+    const result = checkDeterminism({ create: () => ({ value: 0 }), step: () => undefined, issue: read, script: [{ tick: 0, command }], ticks: 1 })
+    expect(result.ok).toBe(true)
+    expect(command[0]).toBe(1)
+    const two = { all: new Uint8Array(4), last: new Uint8Array(0) }
+    two.last = two.all.subarray(3)
+    const copy = handed(two)
+    copy.last[0] = 7
+    expect(copy.all[3]).toBe(7)
+    expect(two.all[3]).toBe(0)
+  })
+
+  it('is refused before the first tick when it is not plain data', () => {
+    class Build {
+      tile = 1
+    }
+    let ticks = 0
+    const run = (command: unknown) => () =>
+      runHeadless<object, unknown>({ state: {}, step: () => void ticks++, issue: () => undefined, script: [{ tick: 2, command }], ticks: 3 })
+    expect(run(new Build())).toThrow(TypeError)
+    expect(run({ at: { build: new Build() } })).toThrow(/scripted for tick 2 is not plain data .*at\.build/)
+    expect(run({ then: () => 1 })).toThrow('not plain data')
+    expect(ticks).toBe(0)
   })
 })
 
@@ -253,6 +341,20 @@ describe('Perf', () => {
     for (const warmup of [-1, 0.5, Number.NaN]) expect(() => perfRun({ perf, draw, warmup })).toThrow('warmup must be')
   })
 
+  it.each([
+    ['only some of the frames', (i: number) => (i === 0 ? 1 : 0), '1 were timed'],
+    ['two frames at a time', () => 2, 'more than 3 were timed'],
+  ])('perfRun refuses to answer when the drawing timed %s', (_what, times, message) => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    const draw = (i: number): void => {
+      for (let n = 0; n < times(i); n++) frame(perf, c, 0, 1)
+      c.pass(50)
+    }
+    expect(() => perfRun({ perf, draw, frames: 3, warmup: 0 })).toThrow(message)
+    expect(perf.snapshot().frames).toBe(0)
+  })
+
   it('perfRun refuses to answer when the drawing timed no frame', () => {
     const perf = new Perf({ spans: ['sim', 'draw'] })
     const other = new Perf({ spans: ['sim', 'draw'] })
@@ -261,7 +363,7 @@ describe('Perf', () => {
       other.begin()
       other.end()
     }
-    expect(() => perfRun({ perf, draw, frames: 2, warmup: 0 })).toThrow('timed no frames')
+    expect(() => perfRun({ perf, draw, frames: 2, warmup: 0 })).toThrow('0 were timed')
     expect(perf.enabled).toBe(false)
   })
 
