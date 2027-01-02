@@ -12,7 +12,7 @@ What only one player's screen needs (the camera, the tile under the pointer) is 
 
 - `step(state)` advances the game by exactly one tick. It takes no time argument: durations in
   state are counted in ticks.
-- The page turns frames into ticks with iio's `Loop`, at `TICKS_PER_SECOND`.
+- The page turns frames into ticks with iio Engine's `Loop`, at `TICKS_PER_SECOND`.
 - The comment on `step` lists the systems in the order they run. Add a system there, in order.
 
 ## Commands

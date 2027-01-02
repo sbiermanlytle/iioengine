@@ -158,7 +158,7 @@ sprites there. For a game that steps on a grid (snake, falling blocks), use
   [`minesweeper`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/minesweeper),
   [`tictactoe`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/tictactoe) and
   [`life`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/life): grid games.
-- [`scrollshooter`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/scrollshooter): iio
+- [`scrollshooter`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/scrollshooter): iio Engine
   1's scroll shooter, rebuilt.
 - [`billiards`](https://github.com/sbiermanlytle/iioengine/tree/main/demos/billiards): Box2D
   physics seen from above.

@@ -20,13 +20,13 @@ with no browser types.
 
 - **It holds something hard to get right.** An algorithm, a fact about browsers, a piece of maths
   with edge cases: something a game would otherwise write, and get subtly wrong, and test. A
-  shorter spelling of something easy does not belong here; a game, or iio's game state model, may add one for itself.
+  shorter spelling of something easy does not belong here; a game, or iio Engine's game state model, may add one for itself.
 - **It imports nothing from what is built on it.** `Game`, `Scene` and `Entity` are built on the kernel, never
   the other way round.
 - **It can be used alone**, through its documented methods and nothing else. Taking the clock does
   not bring a scene with it, and no module needs a caller to reach for something marked internal.
 - **It takes the strict form.** Explicit options, `out` arguments in place of new objects, no
-  module-level state. Where a game or iio's game state model wants a default or a shorter call, it wraps the kernel.
+  module-level state. Where a game or iio Engine's game state model wants a default or a shorter call, it wraps the kernel.
 - **It states its cost**: what it allocates, and when.
 - **It is exported and documented.** Every export has a doc comment with the unit of each number.
 - **No runtime dependencies.**
@@ -55,7 +55,7 @@ writing them for that game is the point of a custom game state model.
 
 Code moves from a game into the kernel only when all of these hold:
 
-- Two users need it: iio's game state model and a game, or two games.
+- Two users need it: iio Engine's game state model and a game, or two games.
 - The game that gives it up ends with fewer lines, and its own checks still pass.
 - A measurement on the same machine shows no slowdown beyond the noise.
 - It arrives with its tests, its doc comments and its cost stated.
