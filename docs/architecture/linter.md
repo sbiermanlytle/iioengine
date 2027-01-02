@@ -73,14 +73,14 @@ file may be outside, and a test may use helpers there. Package names are not in 
 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
 `require` under another name (`const load = createRequire(…)`) or taken from elsewhere
-(`const require = window.require`), a path outside `root` whose ending is not one of code
+(`const require = window.require`), `module?.require(…)`, a path outside `root` whose ending is not one of code
 (`../../vite.config`), JSX in a `.js` file, an import on the same line as a
 function, a class or a generic type written out and then divided (`function () {} / 2`,
 `n as Score<number> / 2`), a data file with the name of the layer's folder beside it (`src/sim.json`,
 which a path to `src/sim` may load), or what a `.md` file says.
 
 It refuses although harmless: any `import()` or `require()` whose path is not one plain string, every
-`import.meta.glob`, CSS Modules, an `@import` written inside a CSS string, and a regular expression
+`import.meta.glob`, a call of a `var require` of the file's own from outside the block that declares it, CSS Modules, an `@import` written inside a CSS string, and a regular expression
 with import text in it that starts a line after a type or a `declare` with no semicolon, a labelled
 block or a `break` to a label. The line of a finding does not count the Unicode line separators.
 
@@ -113,7 +113,8 @@ and the ways of reaching them without naming them: `Math` written any way but `M
 `globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
 
 It does not see: a member read by a name put together when the code runs, what a package the
-pure layer imports does when it runs, a `declare const brand: unique symbol` read as a value, or, with TypeScript older than 5.6, an import of a file that is
+pure layer imports does when it runs, a `declare const brand: unique symbol` read as a value,
+`constructor` taken apart in the head of a loop that declares nothing (`for ({ constructor } of list)`), or, with TypeScript older than 5.6, an import of a file that is
 neither code nor a stylesheet for its effect alone (`import './a.png'`).
 
 It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
