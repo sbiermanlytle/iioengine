@@ -113,6 +113,8 @@ export function importFindings(path, source, config, files = []) {
   const allowedFiles = css ? [] : row.files
   for (const item of imports) {
     if (item.kind !== 'exact') continue
+    // In a stylesheet "//fonts.example.com/a.css" is an address, with the page's own protocol.
+    if (css && item.specifier.startsWith('//')) continue
     // Several slashes at the start are read as one: "//src/ui/x" is "/src/ui/x".
     const specifier = item.specifier.replace(/^\/+/, '/')
     // A bundler reads a path that starts with "/" from the project's root.

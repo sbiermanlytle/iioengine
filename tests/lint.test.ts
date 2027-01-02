@@ -95,6 +95,9 @@ describe('reading imports', () => {
       expect(exactJsx(`const a = <p>it's {import("./a")} <b on={() => import('./b')} {...rest} /> {/* don't */}</p>; import("./c")`)).toEqual(['./a', './b', './c'])
       expect(exactJsx(`const a = <>it's {ready ? <b>don't {import("./a")}</b> : null}</>\nimport("./b")`)).toEqual(['./a', './b'])
       expect(exactJsx(`const a = <List<Item> of={items}>it's</List>; import("./a")`)).toEqual(['./a'])
+      // Its type arguments are code: they can name a module.
+      expect(exactJsx(`const a = <List<import('./a').Item, '>'> of={items}>it's</List>; import("./b")`)).toEqual(['./a', './b'])
+      expect(importsOf(`const a = <List<\n  Map<string, import('./a').Item>\n> />\nimport('./b')`, true).map((found) => found.line)).toEqual([2, 4])
       for (const name of ['Café', 'État', 'ui.Panel', 'svg:rect', 'my-tag', '$']) {
         expect(exactJsx(`const a = <${name} b="c">press \` now</${name}>\nimport("./a")`)).toEqual(['./a'])
       }
@@ -148,6 +151,10 @@ describe('reading imports', () => {
       'class A { a = 1; static import({ path }: Options) {} }',
       'class A { #import(path) {} }',
       'class A { import(path: string)\n{ return path } }',
+      'class A { import(path?: string)\n{ return path } }',
+      'class A { import(...paths: string[])\n{ return paths } }',
+      'class A { import({ a, b: [c] }: Options)\n{ return a } }',
+      'class A { import([a]?: string[])\n{ return a } }',
       'interface A { import(path: (x: string) => void): void }',
       // After a field with no semicolon.
       'class A {\n  a = 1\n  import(path) { return path }\n}',
@@ -159,7 +166,7 @@ describe('reading imports', () => {
       expect(importsOf(source)).toEqual([])
     }
     // These run an import.
-    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)']) {
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }']) {
       expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
     }
   })
@@ -310,6 +317,8 @@ describe('the layer rule', () => {
   it('holds a stylesheet to the layer rule', () => {
     expect(problems('src/render/probe.css', `@import "../ui/reviewPanel.css";`)).toBe(1)
     expect(problems('src/render/probe.css', `@import url(/src/ui/reviewPanel.css);`)).toBe(1)
+    // An address on another site, with the page's own protocol.
+    expect(problems('src/render/probe.css', `@import "//fonts.example.com/a.css";\n@import url(//fonts.example.com/b.css);`)).toBe(0)
     expect(problems('src/render/probe.css', `@IMPORT\n"../ui/round5-probe.css";`)).toBe(1)
     expect(problems('src/ui/panels/hud.css', `@import "./shared.css";\n@import "tokens.css";`)).toBe(0)
     expect(problems('src/style.css', `@import "./ui/panel.css";`)).toBe(0)
@@ -731,6 +740,17 @@ describe('type-checking the pure layers with no browser', () => {
       write('src/sim/uses.ts', "import 'leaky'\nexport const a = Host.uptime()\n")
       expect(rules()).toEqual(['pure/library tsconfig.json'])
     }
+    // A package may ship its source in place of `.d.ts` files.
+    const ship = (source: string) => {
+      write('node_modules/raw/package.json', JSON.stringify({ name: 'raw', version: '1.0.0', types: 'index.ts' }))
+      write('node_modules/raw/index.ts', source)
+    }
+    ship('declare global {\n  var host: { uptime(): number }\n}\nexport const raw = 1\n')
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw + host.uptime()\n")
+    expect(rules()).toEqual(['pure/library tsconfig.json'])
+    ship('const own = 1\nexport const raw = own\n')
+    write('src/sim/uses.ts', "import { raw } from 'raw'\nexport const a = raw\n")
+    expect(rules()).toEqual([])
     // An abstract class of the package's own is no global.
     add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
     write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
