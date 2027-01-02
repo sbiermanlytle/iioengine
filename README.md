@@ -39,7 +39,7 @@ game.camera.follow(car)
 Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from above.
 
 iio Engine ships as an ES module with type declarations, plus a UMD build (`dist/iio.umd.cjs`) for
-`require` and `<script>` tags.
+`<script>` tags and older tools. `require` works too: in Node it loads the ES module.
 
 ## Demos
 
