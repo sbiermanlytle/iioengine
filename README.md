@@ -38,7 +38,7 @@ game.camera.follow(car)
 
 Swap `iio.isometric(...)` for `iio.topDown(...)` and the same game is drawn from above.
 
-iio ships as an ES module with type declarations, plus a UMD build (`dist/iio.umd.cjs`) for
+iio Engine ships as an ES module with type declarations, plus a UMD build (`dist/iio.umd.cjs`) for
 `require` and `<script>` tags.
 
 ## Demos
@@ -58,10 +58,10 @@ controls.
 | [`shapes`](demos/shapes/demo.ts), [`drawing`](demos/drawing/demo.ts), [`motion`](demos/motion/demo.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
 | [`box2d`](demos/box2d/demo.ts), [`billiards`](demos/billiards/demo.ts) | Box2D physics in the side-scroller and top-down views |
 
-Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
+Plus iio Engine 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe.
 
-How a game is built on iio, from a small one on the iio game state model to one with a custom game state model,
+How a game is built on iio Engine, from a small one on the iio game state model to one with a custom game state model,
 is in [the architecture spec](docs/architecture/index.md).
 
 ## Concepts
@@ -114,7 +114,7 @@ is in [the architecture spec](docs/architecture/index.md).
 ## Physics (optional)
 
 Rigid-body physics comes from Box2D v3 through a separate entry point, `iioengine/box2d`. It is
-optional: Box2D is not installed with iio, and adds its wasm (about 700 KB, 240 KB gzipped) only to
+optional: Box2D is not installed with iio Engine, and adds its wasm (about 700 KB, 240 KB gzipped) only to
 games that import `iioengine/box2d`. Install it alongside iio:
 
 ```bash
@@ -183,7 +183,7 @@ Changes in each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Coming from iio Engine 1
 
-iio 2 is a rewrite, not an upgrade: iio 1 code does not run on it. What changed:
+iio Engine 2 is a rewrite, not an upgrade: iio 1 code does not run on it. What changed:
 
 - **TypeScript and ES modules**, from npm, instead of a global `iio` script.
 - **World units and projections** instead of canvas pixels, so one game can be drawn top-down,
@@ -192,11 +192,11 @@ iio 2 is a rewrite, not an upgrade: iio 1 code does not run on it. What changed:
   objects (`new iio.Quad(...)`) with their own velocities; sprites and colliders are separate.
 - **Input with action names**, assets loaded with `await`, a fixed-step loop, and games that can
   be paused and destroyed.
-- **Box2D v3 through `iioengine/box2d`**, in place of iio 1's Box2D demo built on Box2DWeb.
+- **Box2D v3 through `iioengine/box2d`**, in place of iio Engine 1's Box2D demo built on Box2DWeb.
 - Collisions are still declared once per pair, now between tags rather than objects or arrays
-  (`game.collide('laser', 'meteor', fn)` for iio 1's `app.collision(lasers, meteors, fn)`).
+  (`game.collide('laser', 'meteor', fn)` for iio Engine 1's `app.collision(lasers, meteors, fn)`).
 
-iio 1 is kept in [`archived-v1/`](archived-v1/), with its demos, and stays on npm:
+iio Engine 1 is kept in [`archived-v1/`](archived-v1/), with its demos, and stays on npm:
 
 ```bash
 npm install iioengine@1
@@ -204,7 +204,7 @@ npm install iioengine@1
 
 ## Using iio Engine with coding agents
 
-The package ships a guide for coding agents building games with iio: [`GUIDE.md`](GUIDE.md), at
+The package ships a guide for coding agents building games with iio Engine: [`GUIDE.md`](GUIDE.md), at
 `node_modules/iioengine/GUIDE.md` once installed, so it always matches your version. It covers the
 mental model, a recipe for each kind of game and the mistakes to avoid. To point your project's
 agents at it, run this in your game's folder:
@@ -260,7 +260,7 @@ are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's
 | `npm test` | Runs every test in `tests/` once with Vitest. |
 | `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
 | `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
-| `npm run lint` | Runs iio's own `npx iioengine lint` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
+| `npm run lint` | Runs iio Engine's own `npx iioengine lint` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
 | `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks both entries load, and that Box2D stays optional. |
 | `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
 
@@ -313,7 +313,7 @@ the release is what publishes to npm, from GitHub Actions, never from a laptop.
    through npm's trusted publishing: no npm token in the repository, and the npm page links the
    package to the commit and workflow run that built it.
 
-5. Deploy the docs: in Leviathan, Actions → Deploy iio docs, version `2.1.0`. It builds
+5. Deploy the docs: in Leviathan, Actions → Deploy iio Engine docs, version `2.1.0`. It builds
    docs.iioengine.com from the tag (`npm ci && npm run docs:build`) and uploads it.
 
 Versions with a prerelease part, such as `2.1.0-rc.1`, go out under the `next` dist-tag

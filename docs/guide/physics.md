@@ -1,7 +1,7 @@
 # Physics with Box2D
 
 Rigid-body physics comes from [Box2D](https://box2d.org) v3, through a separate entry point,
-`iioengine/box2d`. It is optional: Box2D isn't installed with iio, and its wasm (about 700 KB,
+`iioengine/box2d`. It is optional: Box2D isn't installed with iio Engine, and its wasm (about 700 KB,
 240 KB gzipped) is added only to games that import `iioengine/box2d`. Install it alongside iio:
 
 ```bash
@@ -88,7 +88,7 @@ entity its own `physics.body()`.
 - The world steps once per update, after the entities' own updates and before collision rules, and
   writes `pos`, `rotation`, `vel` and `spin` back to each entity.
 - Setting those from game code moves the body: a teleport, or a new velocity. Don't steer a body
-  every update with iio movement (`acceleration`, `platformer`, `block` rules); push it with
+  every update with iio Engine movement (`acceleration`, `platformer`, `block` rules); push it with
   `physics.bodyOf(entity)!.applyForce(...)` or `applyImpulse(...)`.
 - `game.collide` rules skip bodies. Use `physics.onContact` instead.
 - Gravity comes from a side-scroller's `gravity`. Other views have none, as for billiards or space;
