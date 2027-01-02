@@ -11,7 +11,6 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'vite'
 
 const root = resolve(fileURLToPath(import.meta.url), '../..')
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
@@ -208,17 +207,17 @@ import dependency from 'commonjs-dependency'
 console.log(dependency.Color === Color && dependency.Color.parse(new Color(1, 2, 3)).toCss() === 'rgba(1,2,3,1)' ? 'OK' : 'DIFFERENT')
 `,
   )
+  writeFileSync(
+    join(app, 'vite.config.mjs'),
+    `export default { build: { outDir: 'bundled', lib: { entry: 'bundle.js', formats: ['es'], fileName: () => 'bundle.mjs' } } }\n`,
+  )
   let bundled = ''
   try {
-    await build({
-      root: app,
-      configFile: false,
-      logLevel: 'error',
-      build: { outDir: 'bundled', lib: { entry: 'bundle.js', formats: ['es'], fileName: () => 'bundle.mjs' } },
-    })
+    // In a process of its own: a build sets NODE_ENV to production, and npm would then install no dev dependencies.
+    execFileSync(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--logLevel', 'error'], { cwd: app, encoding: 'utf8', stdio: 'pipe' })
     bundled = execFileSync(process.execPath, [join('bundled', 'bundle.mjs')], { cwd: app, encoding: 'utf8' }).trim()
   } catch (e) {
-    bundled = String(e.stdout || e.message)
+    bundled = String(e.stdout || e.stderr || e.message)
   }
   check(bundled === 'OK', `a Vite build shares classes with a CommonJS dependency (got: ${bundled})`)
 
