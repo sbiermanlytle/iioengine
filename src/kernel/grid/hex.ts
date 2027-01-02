@@ -16,7 +16,7 @@ import { checkScale } from '../math/scaleRange.js'
 export type HexPair = [number, number]
 
 /** The six directions to a neighbour, numbered clockwise on screen from the south-east. */
-export const HEX_DIRECTIONS = { SE: 0, S: 1, SW: 2, NW: 3, N: 4, NE: 5 } as const
+export const HEX_DIRECTIONS = Object.freeze({ SE: 0, S: 1, SW: 2, NW: 3, N: 4, NE: 5 } as const)
 
 const ROOT3 = Math.sqrt(3)
 
@@ -113,8 +113,10 @@ export function hexDistance(colA: number, rowA: number, colB: number, rowB: numb
 }
 
 /**
- * Column and row of the tile whose hexagon holds the world point (`x`, `y`). Good to about 2^45
- * tiles from the origin; much further out, `x` and `y` are themselves rounded by part of a tile.
+ * Column and row of the tile whose hexagon holds the world point (`x`, `y`). Rounding can give a
+ * point very near an edge to the tile on the other side: one within about a millionth of the radius
+ * at 2^30 tiles from the origin, and a few hundredths at 2^45. Much further out, `x` and `y` are
+ * themselves rounded by part of a tile.
  */
 export function hexAt(x: number, y: number, radius: number, out: HexPair = [0, 0]): HexPair {
   // Fractional axial coordinates, measured from the centre of tile (0, 0).
