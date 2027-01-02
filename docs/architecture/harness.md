@@ -11,7 +11,7 @@ All from `iioengine/harness` (to come).
 
 | Tool | What it answers |
 |---|---|
-| Headless run | Step the game without a browser for a number of ticks, from a seed and a command script |
+| Headless run | Step the game without a browser for a number of ticks, from a first state and a command script |
 | State hash | Did this change alter the game's rules? Two runs with the same hash ended in the same state |
 | Replay | Does a recorded session still end the same way? |
 | Input script | Feed device events to the input adapters and read the actions that come out |
