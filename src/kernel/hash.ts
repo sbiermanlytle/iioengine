@@ -159,6 +159,8 @@ function feed(h: Hasher, value: unknown, path: string): void {
  * or setter, a non-enumerable field, and a field added to an array, a `Map` or a `Set`. Fields added
  * to a typed array are not looked for, but for one that hides its `length`, `buffer`, `byteLength`,
  * `byteOffset` or `constructor`, which throws. A hole in an array differs from an item set to `undefined`.
+ * An object built to pass for another kind, by a forged prototype or `Symbol.toStringTag`, is not
+ * looked for either, and may hash wrongly.
  * Walks the whole value once; allocates the list of keys of each object and array.
  */
 export function hashState(state: unknown): string {

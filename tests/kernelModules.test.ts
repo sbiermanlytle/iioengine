@@ -231,6 +231,29 @@ describe('hex grid', () => {
     for (let dir = 0; dir < 6; dir++) expect(hexDistance(col, row, ...hexNeighbor(col, row, dir)), `direction ${dir}`).toBe(1)
   })
 
+  it('is exact wherever a number can hold the distance', () => {
+    // The same steps counted in BigInt, which never rounds.
+    const size = (n: bigint): bigint => (n < 0n ? -n : n)
+    const half = (col: number): bigint => (BigInt(col) - (BigInt(col) & 1n)) / 2n
+    const exact = (colA: number, rowA: number, colB: number, rowB: number): bigint => {
+      const dq = BigInt(colB) - BigInt(colA)
+      const dr = BigInt(rowB) - BigInt(rowA) - (half(colB) - half(colA))
+      return (size(dq) + size(dr) + size(dq + dr)) / 2n
+    }
+    const rng = makeRng(3)
+    for (const reach of [2 ** 8, 2 ** 31, 2 ** 51 - 1]) {
+      const pick = (): number => Math.floor((rng() * 2 - 1) * reach)
+      const wrong: number[][] = []
+      for (let i = 0; i < 5000; i++) {
+        const tiles = [pick(), pick(), pick(), pick()] as const
+        if (BigInt(hexDistance(...tiles)) !== exact(...tiles)) wrong.push([...tiles])
+      }
+      expect(wrong, `within ${reach}`).toEqual([])
+    }
+    expect(hexDistance(0, 0, 0, 2 ** 53 - 1)).toBe(2 ** 53 - 1)
+    expect(hexDistance(-(2 ** 52), 0, 2 ** 52 - 1, 0)).toBe(2 ** 53 - 1)
+  })
+
   it('refuses a radius that is not a scale', () => {
     for (const radius of [0, -1, NaN, Infinity]) {
       for (const use of [() => hexAt(10, 10, radius), () => hexCorners(radius), () => hexHalfHeight(radius), () => hexCenterX(1, radius), () => hexCenterY(1, 1, radius)]) {
