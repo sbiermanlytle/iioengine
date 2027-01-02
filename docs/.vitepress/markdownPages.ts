@@ -1,7 +1,7 @@
 // The site publishes each page as Markdown too, for agents (vitepress-plugin-llms), and writes a
 // folder's index page beside the folder: architecture/index.md comes out as /architecture.md. A
-// relative link is resolved from where the page is served, so from there `tops.md` would be
-// /tops.md, and a link to `index.md` from a page in the folder would find nothing. These
+// relative link is resolved from where the page is served, so from there `game-state-model.md` would be
+// /game-state-model.md, and a link to `index.md` from a page in the folder would find nothing. These
 // functions put that right after the build: the page is also written at <folder>/index.md, as
 // its source is, and the copy beside the folder has its relative links pointed into the folder.
 // /llms-full.txt joins every page into one file, where a relative link has nothing to be relative

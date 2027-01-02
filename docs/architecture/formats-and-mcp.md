@@ -22,7 +22,7 @@ From `iioengine/formats` (to come), each published as JSON Schema with a parser.
   and what it is for. A part every game shares, and a part a template defines for its own
   settings.
 - **Scene description.** A scene's view, its grid and the things placed in it, as plain data. A
-  template loads it; a game with its own top reads it into its own state.
+  template loads it; a game with a custom game state model reads it into its own state.
 - **A version in every file.** iio ships the migration from each old version, with a fixture per
   version in its tests.
 - **Parsed, never cast.** A parser returns a typed value or a list of errors.

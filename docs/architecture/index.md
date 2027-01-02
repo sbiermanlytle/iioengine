@@ -10,8 +10,7 @@ the game should own, and how the pieces fit.
 
 ## What iio is for
 
-iio is the base a game's own engine is built on. It is not meant to be the whole engine of every
-game.
+iio is the base a game is built on. It is not meant to be the whole of every game.
 
 An agent does not need an engine for shorthand: typing costs it nothing, and a shorter way to
 write something easy is one more name to know. What it cannot produce for free is knowledge that
@@ -33,7 +32,7 @@ That gives a game three parts:
 
 ## Principles
 
-New parts of iio are judged by these. The entity top keeps its short, declarative feel; the kernel
+New parts of iio are judged by these. The iio game state model keeps its short, declarative feel; the kernel
 does not aim for it.
 
 1. **Verified over convenient.** A module is in iio because it holds something hard to get right,
@@ -53,7 +52,7 @@ does not aim for it.
    lives in drawing code, in the page or on a browser timer. Then you can step it headless, hash
    its state, replay inputs and time it. What a frame looks like is checked separately, by
    rendering one to an image. A person reads the report, not the code.
-8. **Promoted on second use.** Code moves into iio when a second top needs it, never before.
+8. **Promoted on second use.** Code moves into iio when a second user needs it (iio's own game state model and a game, or two games), never before.
 
 ## Three kinds of rule
 
@@ -73,13 +72,13 @@ a rule as a default.
 ## The layers
 
 ```
-the game's top        state, commands, tick rules, render loop and passes, panels
+the game              state, commands, tick rules, render loop and passes, panels
                       written per game, in the game's repository
   ↑ may use
 private layers        features built on iio that their owner keeps private
 (optional)
   ↑
-iio tops              iioengine              the entity engine
+iio game state model  iioengine              Game, Scene, Entity
 (optional)            iioengine/templates/*  whole games driven by a manifest   (to come)
   ↑
 iio kernel            iioengine/kernel       runs anywhere
@@ -91,15 +90,14 @@ iio harness           iioengine/harness      headless runs, replay, timing      
 iio formats           iioengine/formats      manifest and scene schemas         (to come)
 ```
 
-A layer uses only what is below it. Nothing in iio imports a game, a private layer, or a top from
-the kernel.
+A layer uses only what is below it. Nothing in iio imports a game or a private layer, and the kernel imports nothing from `Game`, `Scene` or `Entity`.
 
 ## The pages
 
 | Page | What it covers | Read it when you |
 |---|---|---|
-| [Choosing a top](tops.md) | The entity top, templates, a top of the game's own, and how to pick | start a game |
-| [A game with its own engine](bespoke-top.md) | Layers and the import rule, state, commands, the fixed tick, events, saves | build or change a game that has its own top |
+| [Choosing a game state model](game-state-model.md) | iio's game state model, templates, a custom one, and how to pick | start a game |
+| [A custom game state model](custom-game-state-model.md) | Layers and the import rule, state, commands, the fixed tick, events, saves | build or change a game that has one |
 | [Drawing](drawing.md) | The frame, passes, caches, hot-path rules, budgets | draw anything every frame in such a game |
 | [The kernel](kernel.md) | What the shared modules are, their rules, what stays in a game | need something a game should not write again |
 | [Checks and specs](checks.md) | The checks, their config and limits, and the docs a game keeps for its agents | set up a game, or a check fails |
@@ -107,7 +105,7 @@ the kernel.
 | [Formats and MCP](formats-and-mcp.md) | The asset manifest, the scene description, and Varia MCP, which serves iio's guide, docs and formats to an agent with no shell | read or write a manifest, or build with no installed package |
 | [Private layers](private-layers.md) | Building on iio without publishing the result | keep part of a game private |
 
-The entity top itself is documented in the rest of this site: [Concepts](../guide/concepts.md),
+The iio game state model itself is documented in the rest of this site: [Concepts](../guide/concepts.md),
 the pages for each view, and the [API reference](/api/). The guide that ships in the package is at
 <https://docs.iioengine.com/GUIDE.md>.
 
@@ -115,7 +113,7 @@ the pages for each view, and the [API reference](/api/). The guide that ships in
 
 True today:
 
-- The entity top, `iioengine`, with its five views, collisions, input, assets and camera.
+- The iio game state model, `iioengine`, with its five views, collisions, input, assets and camera.
 - Optional Box2D physics, `iioengine/box2d`.
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
 - `iioengine/kernel` and `iioengine/browser`, with the modules [The kernel](kernel.md) lists under
