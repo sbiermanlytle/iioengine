@@ -10,7 +10,7 @@ rewriting the game.
 
 | Top | What owns the game | Use it for |
 |---|---|---|
-| **The entity top** (`iioengine`) | iio. A `Scene` holds `Entity` objects; behaviours and collision handlers change them; `Game` projects, sorts and draws every entity each frame | a small game, a demo, a tutorial, a preview: as many things as it draws within the frame budget, which a game measures and does not guess, rules that fit behaviours and handlers |
+| **The entity top** (`iioengine`) | iio. A `Scene` holds `Entity` objects; behaviours and collision handlers change them; `Game` projects, sorts and draws every entity each frame | a small game, a demo, a tutorial, a preview: rules that fit behaviours and handlers, and as many things as it draws within the frame budget (measured, not guessed) |
 | **A template** (`iioengine/templates/*`, to come) | iio. A whole game is started from a manifest of images and settings | showing art in a playable scene with no game code |
 | **A top of the game's own** | the game. Its state, tick and render loop are written for it, on the kernel | a game whose rules need a state of their own: a simulation that must replay exactly, a map of thousands of tiles, drawing the entity renderer cannot organize |
 
@@ -46,7 +46,9 @@ One mix is sound, for a small game that needs the first two reasons and not the 
 own pure state and tick, with the entity top as the picture.** The rules live in the game's
 state and are changed only by commands; entities are made from that state to show it, and
 `Game` supplies input, the camera and drawing. The rule that keeps it sound: no game rule ever
-reads an entity. The cost is the copying, which is why it stops at a small game.
+reads an entity. The game's tick runs inside the scene's update, once per fixed step, and moves
+the entities there, so drawing shows them between ticks as it does for any entity. The cost is the
+copying, which is why it stops at a small game.
 
 ## What each top gives up
 
