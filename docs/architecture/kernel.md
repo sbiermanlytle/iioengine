@@ -64,30 +64,26 @@ Code moves from a game into the kernel only when all of these hold:
 
 ## Status
 
-To come: both entries, and the modules for seeded random numbers, hex grids, commands and events,
-caches, perf and platform.
+True today: the modules below are exported from `iioengine`. Those marked kernel are in a layer of
+their own in iio Engine's source, `src/kernel/`, which iio Engine's own linter holds to importing
+nothing above it and to type-checking with no browser; the others need a page.
 
-Today the modules that exist are exported from `iioengine`. Some work on their own; some only work
-inside the iio game state model, because `Game` drives them each step.
-
-**Work on their own today**, with no `Game`:
-
-| Module | Import today from `iioengine` |
-|---|---|
-| Clock | `Loop` |
-| Projections | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, with a `CameraView` the game fills in itself |
-| Collision tests | `overlap`; `SpatialHash`, which builds a string key per cell and returns a new `Set` per query, so it is for setup and occasional queries, not for code that runs per thing per frame |
-| Assets | `Assets`. The game calls `assets.unlockAudio()` itself on the player's first key or pointer press; `Game` does that for the iio game state model |
-| Drawing | `CanvasRenderer`, the `Renderer` type |
-
-**Need the iio game state model today.** Do not build a custom game state model on these yet:
-
-| Export | Why | What a game with a custom game state model does until the kernel has it |
+| Module | Import today from `iioengine` | Layer |
 |---|---|---|
-| `Input` | `Game` calls two internal methods on it every step. Without them a press handler never fires and `wasPressed()` stays true from one tick to the next | Writes its own adapters: listeners on its canvas that turn device events into the game's actions, queued and handed to the tick ([A custom game state model](custom-game-state-model.md#input)). They are short, and they are the game's to test |
-| `Camera` | Setting `pos` and `zoom` and reading `view(1)` works. Drawing between ticks (`view(alpha)`) and `follow()` rely on two internal methods `Game` calls every step, and `follow()` on an `Entity` | Keeps its own view position and fills a `CameraView` for the projection |
-| `CollisionSystem` | It works on `Entity` objects and their tags | Uses `overlap` and `SpatialHash` on its own shapes |
+| Clock | `Clock` | kernel |
+| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` | kernel |
+| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `SpatialHash` | kernel |
+| Frame loop | `Loop`, which schedules frames and runs a `Clock` | browser |
+| Input | `Input` | browser |
+| Assets | `Assets` | browser |
+| Drawing | `CanvasRenderer`, the `Renderer` type | browser |
+
+They work without `Game`, with one limit: `Input` and `Camera` are stepped through methods still
+marked internal, so a game that uses either on its own relies on something that may change.
+
+To come: the two entries, and the modules for seeded random numbers, hex grids, commands and
+events, caches, perf and platform.
 
 `iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
-`iioengine/kernel` exists, a game that runs the purity check keeps these imports out of its pure
+`iioengine/kernel` exists, a game with pure layers keeps these imports out of its pure
 layers.

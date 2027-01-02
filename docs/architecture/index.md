@@ -91,6 +91,7 @@ Available today:
 - Optional Box2D physics, `iioengine/box2d`.
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
 - `npx iioengine lint`, which holds a game's layers to their rules ([The linter](linter.md)).
+  iio Engine's own source is held by it: the kernel is a layer that type-checks with no browser.
 
 To come:
 

@@ -1,0 +1,46 @@
+{
+  "root": "src",
+  "layers": {
+    "kernel": {
+      "pure": true
+    },
+    "browser": {
+      "imports": [
+        "kernel"
+      ]
+    },
+    "entity": {
+      "imports": [
+        "kernel",
+        "browser"
+      ]
+    },
+    "box2d": {
+      "imports": [
+        "kernel",
+        "browser",
+        "entity"
+      ]
+    }
+  },
+  "sizes": {
+    "warn": 800,
+    "max": 1000,
+    "allow": [
+      "src/box2d/physics.ts"
+    ]
+  },
+  "kinds": [
+    "ts"
+  ],
+  "allow": {
+    "pure/chance": [
+      "src/kernel/math/colorMath.ts"
+    ],
+    "assertions/non-null": [
+      "src/box2d/debugDraw.ts",
+      "src/box2d/physics.ts",
+      "src/box2d/solids.ts"
+    ]
+  }
+}

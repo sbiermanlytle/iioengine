@@ -3,8 +3,9 @@
 Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
-`src/projection/projection.ts` (`topDown`, `threeQuarter`, `sideScroller`, `isometric`) and
-`src/projection/road.ts` (`road`, `roadSurface`); the camera is `src/core/camera.ts`.
+`src/kernel/projection/projection.ts` (`topDown`, `threeQuarter`, `sideScroller`, `isometric`) and
+`src/kernel/projection/road.ts` (`road`), with `roadSurface` in `src/entity/roadSurface.ts`; the
+camera is `src/kernel/camera.ts`.
 
 ## World units, never pixels
 
@@ -34,7 +35,7 @@ so hot paths can reuse a vector. `toWorld` gives the ground point (z = 0); picki
 is wrong under `road`'s perspective). `visible` is how `road` culls what is behind the eye or past
 `drawDistance`; leave it out and everything is drawn.
 
-Adding a view means a constructor in `src/projection/`, an export in `src/index.ts`, tests in
+Adding a view means a constructor in `src/kernel/projection/`, an export in `src/index.ts`, tests in
 `tests/projection.test.ts` (round trips `toWorld(toScreen(p))`, depth order, `pixelsPerUnit`), and a
 row in the table of views in `GUIDE.md`.
 
@@ -69,7 +70,7 @@ const screenRotation = yUp ? -rotation : rotation
 ## Validate every scale with `checkScale`
 
 A projection's `unit` or tile size, the camera's and a view's `zoom`, and any length the code
-divides by go through `checkScale(what, value)` (`src/math/scaleRange.ts`). It keeps each within
+divides by go through `checkScale(what, value)` (`src/kernel/math/scaleRange.ts`). It keeps each within
 `MIN_SCALE`–`MAX_SCALE` (1e-6–1e6), so a product of two stays finite either way, and throws a
 `RangeError` for 0, negatives, NaN and Infinity. Before it, a zero zoom made NaN positions that
 silently matched no collision cells (#49, #50).

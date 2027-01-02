@@ -3,10 +3,10 @@
  * entities, static ground from tiles, and every Box2D value's lifetime.
  */
 import type { b2BodyId, b2BodyType, b2QueryFilter, b2ShapeDef, b2ShapeId, b2Rot, b2Vec2, b2WorldId, Box2DModule } from 'box2d3-wasm'
-import { boundsOf, containsPoint, overlap, resolveCollider, type Collider, type Shape2D } from '../collision/collider.js'
-import type { Behavior, Entity } from '../core/entity.js'
-import type { Game } from '../core/game.js'
-import { Vec2, Vec3, type XY } from '../math/vec.js'
+import { boundsOf, containsPoint, overlap, resolveCollider, type Collider, type Shape2D } from '../kernel/collision/collider.js'
+import type { Behavior, Entity } from '../entity/entity.js'
+import type { Game } from '../entity/game.js'
+import { Vec2, Vec3, type XY } from '../kernel/math/vec.js'
 import { DebugDrawer, type DebugDrawOptions } from './debugDraw.js'
 import {
   axisAngle,

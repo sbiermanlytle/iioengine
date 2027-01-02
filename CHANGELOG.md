@@ -31,6 +31,25 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - `demos/catalog.json` lists the demos with their names, summaries, controls and whether they need
   Box2D; `demos/index.html` is built from it.
 
+- `Clock`: the fixed-step accounting on its own. Give it the time of each frame and it says how
+  many ticks are owed, with a cap on catching up, and how far the time is into the next tick. It
+  reads no clock and needs no page; `Loop` is now built on it.
+- `CameraTarget`, the type of what `camera.follow()` takes: anything with a `worldPos(out)` and a
+  `removed` flag. An `Entity` is one, as before.
+
+### Changed
+
+- The source is in three layers, `src/kernel/` (maths, `Clock`, projections, `Camera`, collision
+  tests), `src/browser/` (sprites, the renderer, input, assets, `Loop`) and `src/entity/` (`Game`,
+  `Scene`, `Entity`, behaviours), each importing only the ones before it. iio's own
+  `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
+  exported from `iioengine` moved or changed.
+- `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.
+- `Loop` reads `step` once, when it is created. Changing it on the options object afterwards, which
+  was never documented, has no effect.
+- `Loop` counts a frame time earlier than the last one as no time passed. It used to draw with an
+  alpha below 0 and run its next updates late.
+
 ### Docs
 
 - **Tutorials** on the docs site: Quick start, Tic-tac-toe, Snake, Platformer and Isometric

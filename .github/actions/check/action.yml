@@ -3,13 +3,17 @@
 # out and Node set up; leaves the built package in dist/, the coverage report in coverage/ and the
 # docs site in docs/.vitepress/dist/.
 name: Check
-description: Install, typecheck, test with coverage, build, test and lint the packed package, and build the docs.
+description: Install, typecheck, lint the layers, test with coverage, build, test and lint the packed package, and build the docs.
 runs:
   using: composite
   steps:
     - run: npm ci
       shell: bash
     - run: npm run typecheck
+      shell: bash
+    # iio Engine's own `iioengine lint` on src/: the layers in iio.config.json, and that the kernel
+    # type-checks with no browser.
+    - run: npm run lint
       shell: bash
     - run: npm run coverage
       shell: bash

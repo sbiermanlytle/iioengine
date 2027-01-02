@@ -1,6 +1,8 @@
+import { Clock } from '../kernel/clock.js'
+
 /** Options for `new Loop()`. Defaults suit the browser; tests pass their own clock and scheduler. */
 export interface LoopOptions {
-  /** Seconds per update. */
+  /** Seconds per update. Read once, when the loop is created. */
   readonly step: number
   /** Most updates to run for one frame, so a long pause does not freeze the page catching up. Defaults to 8. */
   readonly maxSteps?: number
@@ -17,11 +19,9 @@ export interface LoopOptions {
  * the time is between the last update and the next one (0–1), for interpolating positions.
  */
 export class Loop {
-  private accumulator = 0
-  private last: number | null = null
+  private readonly clock: Clock
   private id: number | null = null
   private active = false
-  private readonly maxSteps: number
   private readonly now: () => number
   private readonly request: (cb: (time: number) => void) => number
   private readonly cancel: (id: number) => void
@@ -33,10 +33,9 @@ export class Loop {
   constructor(
     private readonly update: (dt: number) => void,
     private readonly render: (alpha: number) => void,
-    private readonly options: LoopOptions,
+    options: LoopOptions,
   ) {
-    if (options.step <= 0) throw new Error('iio: step must be positive')
-    this.maxSteps = options.maxSteps ?? 8
+    this.clock = new Clock({ step: options.step, ...(options.maxSteps === undefined ? {} : { maxSteps: options.maxSteps }) })
     this.now = options.now ?? (() => performance.now())
     this.request = options.request ?? ((cb) => requestAnimationFrame(cb))
     this.cancel = options.cancel ?? ((id) => cancelAnimationFrame(id))
@@ -54,8 +53,7 @@ export class Loop {
   start(): void {
     if (this.active) return
     this.active = true
-    this.last = null
-    this.accumulator = 0
+    this.clock.reset()
     this.id = this.request(this.frame)
   }
 
@@ -68,27 +66,19 @@ export class Loop {
 
   /** Advances to `nowMs`, running as many fixed updates as fit, then renders. */
   tick(nowMs: number): void {
-    const step = this.options.step
     // A scheduled frame stops catching up once an update stops the loop; a manual tick on a
     // stopped loop runs all its updates.
     const wasActive = this.active
-    if (this.last === null) {
-      this.last = nowMs
+    if (!this.clock.frame(nowMs)) {
       this.render(1)
       return
     }
-    this.accumulator += Math.min((nowMs - this.last) / 1000, 0.25)
-    this.last = nowMs
-    let steps = 0
-    while (this.accumulator >= step && steps < this.maxSteps) {
+    while (this.clock.owed()) {
       if (wasActive && !this.active) break
-      this.update(step)
-      this.accumulator -= step
-      steps++
+      this.update(this.clock.step)
+      this.clock.take()
     }
-    if (steps === this.maxSteps) this.accumulator = Math.min(this.accumulator, step)
-    // Capped at 1 for when an update stopped the loop with steps left over.
-    this.render(Math.min(this.accumulator / step, 1))
+    this.render(this.clock.alpha())
   }
 
   private readonly frame = (): void => {

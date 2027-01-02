@@ -1,15 +1,15 @@
-import { Assets } from '../assets/assets.js'
-import type { CollideHandler, CollideOptions } from '../collision/collisionSystem.js'
-import { Input } from '../input/input.js'
-import type { ColorLike } from '../math/colorMath.js'
-import { Vec2, Vec3, type XY } from '../math/vec.js'
-import type { Projection } from '../projection/projection.js'
-import { CanvasRenderer } from '../render/canvasRenderer.js'
-import type { ClipRegion, DrawParams, Renderer } from '../render/renderer.js'
-import { frameAt, isGradient, type Gradient, type ImageStyle, type Paint, type Shape, type ShapeStyle } from '../sprite.js'
-import { Camera, type CameraView } from './camera.js'
+import { Assets } from '../browser/assets/assets.js'
+import type { CollideHandler, CollideOptions } from './collisionSystem.js'
+import { Input } from '../browser/input/input.js'
+import type { ColorLike } from '../kernel/math/colorMath.js'
+import { Vec2, Vec3, type XY } from '../kernel/math/vec.js'
+import type { Projection } from '../kernel/projection/projection.js'
+import { CanvasRenderer } from '../browser/render/canvasRenderer.js'
+import type { ClipRegion, DrawParams, Renderer } from '../browser/render/renderer.js'
+import { frameAt, isGradient, type Gradient, type ImageStyle, type Paint, type Shape, type ShapeStyle } from '../browser/sprite.js'
+import { Camera, type CameraView } from '../kernel/camera.js'
 import type { Entity, EntityOptions } from './entity.js'
-import { Loop } from './loop.js'
+import { Loop } from '../browser/loop.js'
 import { Scene, type Timer } from './scene.js'
 
 /** Options for `start()` and `new Game()`. Only `projection` is required. */
@@ -109,7 +109,8 @@ function flipY(shape: Shape): Shape {
         : shape.kind === 'line'
           ? { ...shape, from: [shape.from[0], -shape.from[1]], to: [shape.to[0], -shape.to[1]] }
           : { ...shape }
-    if (hasGradient(shape.color)) out = { ...out, color: mirrorPaint(shape.color!) } as Shape
+    const color = shape.color
+    if (color !== undefined && isGradient(color)) out = { ...out, color: mirrorPaint(color) } as Shape
     if (outline !== undefined && hasGradient(outline)) out = { ...out, outline: mirrorPaint(outline) } as Shape
     flipped.set(shape, out)
   }

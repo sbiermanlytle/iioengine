@@ -4,8 +4,8 @@
  * either body.
  */
 import type { b2BodyId, b2JointDef, b2JointId, Box2DModule } from 'box2d3-wasm'
-import type { Entity } from '../core/entity.js'
-import type { XY } from '../math/vec.js'
+import type { Entity } from '../entity/entity.js'
+import type { XY } from '../kernel/math/vec.js'
 
 /** A 2D point or vector in world units, as an `{ x, y }` object or an `[x, y]` tuple. */
 export type VecInput = XY | readonly [number, number]

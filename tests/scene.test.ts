@@ -190,6 +190,16 @@ describe('Loop', () => {
     loop.tick(10_000)
     expect(updates).toBe(5)
   })
+
+  it('reads its step once, when it is created', () => {
+    const updates: number[] = []
+    const options = { step: 0.0625, request: () => 0, cancel: () => {} }
+    const loop = new Loop((d) => updates.push(d), () => {}, options)
+    loop.tick(0)
+    options.step = 0.125
+    loop.tick(125)
+    expect(updates).toEqual([0.0625, 0.0625])
+  })
 })
 
 describe('Camera', () => {

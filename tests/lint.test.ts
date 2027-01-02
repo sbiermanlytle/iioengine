@@ -462,6 +462,7 @@ describe('the config', () => {
     expect(errors({ layers: { a: {} }, sizes: { warn: 10, max: 5 } })).toHaveLength(1)
     expect(errors({ layers: { a: {} }, kinds: [] })).toHaveLength(1)
     expect(errors({ layers: { a: 'core' } })).toHaveLength(1)
+    expect(errors({ layers: { a: {} }, allow: { 'sizes/max': 'src/a.ts' } })).toHaveLength(1)
   })
 })
 
@@ -569,6 +570,13 @@ describe('the command', () => {
     const { code, out } = run(['lint'])
     expect(code).toBe(0)
     expect(out).toContain('warning  src/main.ts: 2 lines, over 1; the limit is 50 [sizes/warn]')
+  })
+
+  it('lets through a rule in a file the config allows, and no other', () => {
+    write('src/sim/a.ts', 'export const a = maybe!\n')
+    write('src/sim/b.ts', 'export const b = maybe!\n')
+    write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, allow: { 'assertions/non-null': ['src/sim/a.ts'] } }))
+    expect(lint(project).findings.map((found) => found.file)).toEqual(['src/sim/b.ts'])
   })
 
   it('says where the config is described, at an address a game can reach', () => {

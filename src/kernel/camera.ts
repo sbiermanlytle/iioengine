@@ -1,6 +1,5 @@
-import { clamp, lerp, Vec2, Vec3, type Vec2Like } from '../math/vec.js'
-import { checkScale } from '../math/scaleRange.js'
-import type { Entity } from './entity.js'
+import { clamp, lerp, Vec2, Vec3, type Vec2Like } from './math/vec.js'
+import { checkScale } from './math/scaleRange.js'
 
 /** Everything a projection needs from the camera to place things on screen. */
 export interface CameraView {
@@ -14,6 +13,14 @@ export interface CameraView {
   readonly width: number
   /** See `width`. */
   readonly height: number
+}
+
+/** What a camera can follow: anything with a world position that can be removed. An `Entity` is one. */
+export interface CameraTarget {
+  /** Whether it is gone; the camera stops following it. */
+  readonly removed: boolean
+  /** Writes its world position into `out` and returns it. */
+  worldPos(out: Vec3): Vec3
 }
 
 /** Options for `Camera.follow`. */
@@ -44,7 +51,7 @@ export class Camera {
   height = 0
   private readonly prev = new Vec2()
   private prevZoom = 1
-  private target: Entity | null = null
+  private target: CameraTarget | null = null
   private followLerp = 1
   private deadzone: readonly [number, number] = [0, 0]
   private readonly scratch = new Vec3()
@@ -63,11 +70,11 @@ export class Camera {
   }
 
   /**
-   * Moves the camera towards the entity's world position after every update, until `unfollow()` or
-   * the entity is removed. Defaults: `lerp` 1 (snaps), no deadzone.
+   * Moves the camera towards the target's world position after every update, until `unfollow()` or
+   * the target is removed. Defaults: `lerp` 1 (snaps), no deadzone.
    */
-  follow(entity: Entity, options: FollowOptions = {}): this {
-    this.target = entity
+  follow(target: CameraTarget, options: FollowOptions = {}): this {
+    this.target = target
     this.followLerp = options.lerp ?? 1
     this.deadzone = options.deadzone ?? [0, 0]
     return this

@@ -3,7 +3,7 @@
 Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
-Core collisions: `src/collision/collider.ts` (shapes and `overlap`), `spatialHash.ts`,
+Core collisions: `src/kernel/collision/collider.ts` (shapes and `overlap`), `spatialHash.ts` beside it,
 `collisionSystem.ts` (rules and responses). Box2D: `src/box2d/`.
 
 ## Colliders are world-space shapes, separate from sprites

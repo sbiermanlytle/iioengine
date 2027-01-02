@@ -3,7 +3,7 @@
  * without touching Box2D); `createShape` builds it on a body and deletes every Box2D value it made.
  */
 import type { b2BodyId, b2ShapeDef, b2ShapeId, Box2DModule } from 'box2d3-wasm'
-import { resolveCollider, type Collider } from '../collision/collider.js'
+import { resolveCollider, type Collider } from '../kernel/collision/collider.js'
 
 type Point = readonly [number, number]
 

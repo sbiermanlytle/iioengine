@@ -1,7 +1,7 @@
-import type { Entity } from '../core/entity.js'
-import { Vec2, Vec3, type Vec2Like } from '../math/vec.js'
-import { boundsOf, overlap, resolveCollider, samePlace, type Shape2D } from './collider.js'
-import { SpatialHash } from './spatialHash.js'
+import type { Entity } from './entity.js'
+import { Vec2, Vec3, type Vec2Like } from '../kernel/math/vec.js'
+import { boundsOf, overlap, resolveCollider, samePlace, type Shape2D } from '../kernel/collision/collider.js'
+import { SpatialHash } from '../kernel/collision/spatialHash.js'
 
 /**
  * `none` only calls the handler. `block` also pushes the first entity out of the second and stops
@@ -98,7 +98,7 @@ export class CollisionSystem {
     return () => {
       if (done) return
       done = true
-      const n = this.ignored.get(entity)! - 1
+      const n = (this.ignored.get(entity) ?? 0) - 1
       if (n > 0) this.ignored.set(entity, n)
       else this.ignored.delete(entity)
     }

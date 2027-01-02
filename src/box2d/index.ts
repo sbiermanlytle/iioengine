@@ -6,8 +6,8 @@
  * this entry point costs nothing until physics starts, and the core `iioengine` entry never loads it.
  */
 import type { Box2DModule, b2BodyId, b2WorldId } from 'box2d3-wasm'
-import type { Behavior, Entity } from '../core/entity.js'
-import type { XY } from '../math/vec.js'
+import type { Behavior, Entity } from '../entity/entity.js'
+import type { XY } from '../kernel/math/vec.js'
 import type { DebugDrawOptions } from './debugDraw.js'
 import type { JointMaker } from './joints.js'
 import {

@@ -3,9 +3,9 @@
 Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
-`Game.render` and its helpers in `src/core/game.ts`, the `Renderer` interface in
-`src/render/renderer.ts`, `CanvasRenderer` in `src/render/canvasRenderer.ts`, sprites and shapes in
-`src/sprite.ts`.
+`Game.render` and its helpers in `src/entity/game.ts`, the `Renderer` interface in
+`src/browser/render/renderer.ts`, `CanvasRenderer` in `src/browser/render/canvasRenderer.ts`,
+sprites and shapes in `src/browser/sprite.ts`.
 
 ## `Game` projects and sorts; the renderer only sees screen pixels
 

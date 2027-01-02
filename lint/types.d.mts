@@ -26,6 +26,8 @@ export interface Config {
   kinds: string[]
   /** The language library the pure layers are type-checked against. */
   pureLib: string
+  /** For a rule id, the files whose findings of that rule are let through. */
+  allow: Record<string, string[]>
 }
 
 /** One thing a rule found. */
