@@ -103,7 +103,8 @@ export function axialToOffset(q: number, r: number, out: HexPair = [0, 0]): HexP
 /** How many steps between neighbours it takes to get from one tile to another. */
 export function hexDistance(colA: number, rowA: number, colB: number, rowB: number): number {
   const dq = colB - colA
-  const dr = rowB - (colB - (colB & 1)) / 2 - (rowA - (colA - (colA & 1)) / 2)
+  // Rows from rows and columns from columns first, so far tiles lose nothing to rounding.
+  const dr = rowB - rowA - (colB - (colB & 1) - (colA - (colA & 1))) / 2
   return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2
 }
 

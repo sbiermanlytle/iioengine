@@ -38,10 +38,23 @@ function isPlain(value: object): boolean {
   return proto === null || (depth(value) === 1 && Object.prototype.hasOwnProperty.call(proto, 'isPrototypeOf'))
 }
 
-/** The last of an array's own keys, when it names a field and not an item; items always come first. */
+/** The last name an array owns, unless that is `length`: items are listed before it, added fields after. */
 function fieldOf(list: readonly unknown[]): string | undefined {
-  const last = Object.keys(list).at(-1)
-  return last === undefined || (String(Number(last) >>> 0) === last && Number(last) < list.length) ? undefined : last
+  const last = Object.getOwnPropertyNames(list).at(-1)
+  return last === 'length' ? undefined : last
+}
+
+/**
+ * Whether `value` owns a field called `key`, looked up without running a getter. Throws when the
+ * field is a getter or setter, whose value is not state, or is hidden from `Object.keys`.
+ * `iio.config.json` lets this file read descriptors: no other lookup tells a getter from a value.
+ */
+function owns(value: object, key: string | number, path: string): boolean {
+  const field = Object.getOwnPropertyDescriptor(value, key)
+  if (field === undefined) return false
+  if (field.get !== undefined || field.set !== undefined) throw new TypeError(`iio: cannot hash a getter or setter at ${path}; state is plain data`)
+  if (field.enumerable !== true) throw new TypeError(`iio: cannot hash a non-enumerable field at ${path}; state is plain data`)
+  return true
 }
 
 function feed(h: Hasher, value: unknown, path: string): void {
@@ -77,11 +90,16 @@ function feed(h: Hasher, value: unknown, path: string): void {
   if (builtIn ? depth(value) !== (bytesOf && tag !== '[object DataView]' ? 3 : 2) : !isPlain(value)) {
     throw new TypeError(`iio: cannot hash an instance of a class at ${where}; state is plain data`)
   }
-  const field = list ? fieldOf(list) : isMap || isSet ? Object.keys(value)[0] : undefined
+  const field = list ? fieldOf(list) : isMap || isSet ? Object.getOwnPropertyNames(value)[0] : undefined
   if (field !== undefined) throw new TypeError(`iio: cannot hash the field "${field}" of ${list ? 'an array' : isMap ? 'a Map' : 'a Set'} at ${where}; state is plain data`)
   if (list) {
     h.text(`[${list.length}`)
-    for (let i = 0; i < list.length; i++) feed(h, list[i], `${path}[${i}]`)
+    for (let i = 0; i < list.length; i++) {
+      const at = `${path}[${i}]`
+      // A hole is not an item set to undefined: `forEach` passes over it.
+      if (owns(list, i, at)) feed(h, list[i], at)
+      else h.text('hole')
+    }
     return
   }
   if (bytesOf) {
@@ -111,13 +129,14 @@ function feed(h: Hasher, value: unknown, path: string): void {
   const record = value as Record<string, unknown>
   // Keys in a fixed order, so two objects built in different orders hash alike. A property set to
   // undefined counts as missing, as it does once saved as JSON.
-  const keys = Object.keys(record)
-    .filter((key) => record[key] !== undefined)
+  const at = (key: string): string => (path ? `${path}.${key}` : key)
+  const keys = Object.getOwnPropertyNames(record)
+    .filter((key) => owns(record, key, at(key)) && record[key] !== undefined)
     .sort()
   h.text(`{${keys.length}`)
   for (const key of keys) {
     h.text(key)
-    feed(h, record[key], path ? `${path}.${key}` : key)
+    feed(h, record[key], at(key))
   }
 }
 
@@ -128,8 +147,9 @@ function feed(h: Hasher, value: unknown, path: string): void {
  * State is plain data: numbers, strings, booleans, `null`, bigints, arrays, typed arrays, plain
  * objects, and `Map`s and `Set`s (whose order counts, as it does when they are walked). Object
  * keys are read in sorted order. Anything else throws a `TypeError` naming where it is: a function,
- * a symbol, an instance of a class (one that extends `Map` or an array too), a symbol key, and a
- * field added to an array, a `Map` or a `Set`. Fields added to a typed array are not looked for.
+ * a symbol, an instance of a class (one that extends `Map` or an array too), a symbol key, a getter
+ * or setter, a non-enumerable field, and a field added to an array, a `Map` or a `Set`. Fields added
+ * to a typed array are not looked for. A hole in an array differs from an item set to `undefined`.
  * Walks the whole value once; allocates the list of keys of each object and array.
  */
 export function hashState(state: unknown): string {
