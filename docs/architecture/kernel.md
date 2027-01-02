@@ -2,9 +2,9 @@
 
 Part of [Architecture](index.md).
 
-The kernel is the part of iio every top stands on: small modules that are tested, measured and
-usable one at a time. The entity top is built on it, and a game with
-[a top of its own](bespoke-top.md) imports it directly.
+The kernel is the part of iio everything else stands on: small modules that are tested, measured and
+usable one at a time. The iio game state model is built on it, and a game with
+[a custom game state model](custom-game-state-model.md) imports it directly.
 
 ## Two entries
 
@@ -20,13 +20,13 @@ with no browser types.
 
 - **It holds something hard to get right.** An algorithm, a fact about browsers, a piece of maths
   with edge cases: something a game would otherwise write, and get subtly wrong, and test. A
-  shorter spelling of something easy does not belong here; a top may add one for itself.
-- **It imports nothing from a top.** `Game`, `Scene` and `Entity` are built on the kernel, never
+  shorter spelling of something easy does not belong here; a game, or iio's game state model, may add one for itself.
+- **It imports nothing from what is built on it.** `Game`, `Scene` and `Entity` are built on the kernel, never
   the other way round.
 - **It can be used alone**, through its documented methods and nothing else. Taking the clock does
   not bring a scene with it, and no module needs a caller to reach for something marked internal.
 - **It takes the strict form.** Explicit options, `out` arguments in place of new objects, no
-  module-level state. Where a top wants a default or a shorter call, the top wraps the kernel.
+  module-level state. Where a game or iio's game state model wants a default or a shorter call, it wraps the kernel.
 - **It states its cost**: what it allocates, and when.
 - **It is exported and documented.** Every export has a doc comment with the unit of each number.
 - **No runtime dependencies.**
@@ -51,11 +51,11 @@ with no browser types.
 ## What stays in a game
 
 Its state layout, its rules, its draw passes, its pathfinding, its panels. These fit one game, and
-writing them for that game is the point of a top of its own.
+writing them for that game is the point of a custom game state model.
 
 Code moves from a game into the kernel only when all of these hold:
 
-- Two tops use it: the entity top and a game, or two games.
+- Two users need it: iio's game state model and a game, or two games.
 - The game that gives it up ends with fewer lines, and its own checks still pass.
 - A measurement on the same machine shows no slowdown beyond the noise.
 - It arrives with its tests, its doc comments and its cost stated.
@@ -68,7 +68,7 @@ To come: both entries, and the modules for seeded random numbers, hex grids, com
 caches, perf and platform.
 
 Today the modules that exist are exported from `iioengine`. Some work on their own; some only work
-inside the entity top, because `Game` drives them each step.
+inside the iio game state model, because `Game` drives them each step.
 
 **Work on their own today**, with no `Game`:
 
@@ -77,14 +77,14 @@ inside the entity top, because `Game` drives them each step.
 | Clock | `Loop` |
 | Projections | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, with a `CameraView` the game fills in itself |
 | Collision tests | `overlap`; `SpatialHash`, which builds a string key per cell and returns a new `Set` per query, so it is for setup and occasional queries, not for code that runs per thing per frame |
-| Assets | `Assets`. The game calls `assets.unlockAudio()` itself on the player's first key or pointer press; `Game` does that for the entity top |
+| Assets | `Assets`. The game calls `assets.unlockAudio()` itself on the player's first key or pointer press; `Game` does that for the iio game state model |
 | Drawing | `CanvasRenderer`, the `Renderer` type |
 
-**Need the entity top today.** Do not build a top of your own on these yet:
+**Need the iio game state model today.** Do not build a custom game state model on these yet:
 
-| Export | Why | What a game with its own top does until the kernel has it |
+| Export | Why | What a game with a custom game state model does until the kernel has it |
 |---|---|---|
-| `Input` | `Game` calls two internal methods on it every step. Without them a press handler never fires and `wasPressed()` stays true from one tick to the next | Writes its own adapters: listeners on its canvas that turn device events into the game's actions, queued and handed to the tick ([A game with its own engine](bespoke-top.md#input)). They are short, and they are the game's to test |
+| `Input` | `Game` calls two internal methods on it every step. Without them a press handler never fires and `wasPressed()` stays true from one tick to the next | Writes its own adapters: listeners on its canvas that turn device events into the game's actions, queued and handed to the tick ([A game with its own engine](custom-game-state-model.md#input)). They are short, and they are the game's to test |
 | `Camera` | Setting `pos` and `zoom` and reading `view(1)` works. Drawing between ticks (`view(alpha)`) and `follow()` rely on two internal methods `Game` calls every step, and `follow()` on an `Entity` | Keeps its own view position and fills a `CameraView` for the projection |
 | `CollisionSystem` | It works on `Entity` objects and their tags | Uses `overlap` and `SpatialHash` on its own shapes |
 
