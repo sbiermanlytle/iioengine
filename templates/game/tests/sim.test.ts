@@ -1,4 +1,4 @@
-// The rules, run with no browser. `npm run check` runs these after the layer checks.
+// The rules, run with no browser. `npm run check` runs these after the linter.
 import { checkDeterminism, hashState, replay, runHeadless, type Recording } from 'iioengine/testkit'
 import { describe, expect, it } from 'vitest'
 import { issue, type Command } from '../src/sim/commands'

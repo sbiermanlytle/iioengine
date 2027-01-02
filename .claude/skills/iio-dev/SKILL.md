@@ -12,7 +12,7 @@ This skill holds no rules of its own. The rules are in `AGENTS.md` (loaded every
 2. Read `docs/dev-guides.md`, then each `docs/dev-guides/` file its table names for what you
    are changing (always `testing.md` and `code-style.md` for code).
 3. Before opening a PR, check the diff against each numbered rule in `AGENTS.md` and each rule in
-   the files you read, and run `npm run typecheck`, `npm run check`, `npm run coverage` and `npm run build` (plus
+   the files you read, and run `npm run typecheck`, `npm run lint`, `npm run coverage` and `npm run build` (plus
    `npm run test:package` and `npm run lint:package` when packaging or an entry point changed, and
    `npm run docs:build` when `docs/` or the doc comments of exports changed).
    Report each rule the change breaks, or that is unclear, with the file and line.

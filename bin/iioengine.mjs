@@ -3,12 +3,12 @@
 //
 //   npx iioengine agents            point the game project's coding agents at GUIDE.md
 //   npx iioengine agents --dry-run  print what it would change, change nothing
-//   npx iioengine check             check the game's source against iio.config.json
-//   npx iioengine check --json      the same, as JSON
+//   npx iioengine lint             check the game's source against iio.config.json
+//   npx iioengine lint --json      the same, as JSON
 //
-// `check` changes nothing in the project (its one temporary file is under node_modules/.cache,
+// `lint` changes nothing in the project (its one temporary file is under node_modules/.cache,
 // beside the TypeScript it runs);
-// the checks are in ../checks/.
+// the linter is in ../lint/.
 //
 // `agents` works in the current directory, which must be the game project (it has a package.json).
 // It only ever writes AGENTS.md, CLAUDE.md and .claude/skills/iioengine/SKILL.md there:
@@ -26,7 +26,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { runCheckCommand } from '../checks/index.mjs'
+import { runLintCommand } from '../lint/index.mjs'
 
 const START = '<!-- iioengine:start -->'
 const END = '<!-- iioengine:end -->'
@@ -55,18 +55,18 @@ the installed version of iioengine. Exact options and their units are in
 ${END}`
 
 const USAGE = `Usage: npx iioengine agents [--dry-run]
-       npx iioengine check [--json]
+       npx iioengine lint [--json]
 
 agents  Points the coding agents in this game project at iioengine's guide (${GUIDE}):
         adds a marked section to AGENTS.md (creating it, and CLAUDE.md with @AGENTS.md, if missing)
         and a .claude/skills/iioengine/SKILL.md. Never changes text outside its own section; safe
         to run again.
-check   Checks the game's source against iio.config.json: which folder imports which, the kinds
+lint    Checks the game's source against iio.config.json: which folder imports which, the kinds
         of file, file sizes, that the pure layers need no browser, clock or chance, and that \`!\`
         is used only as list[i]!. Exits 1 when a rule is broken.
 
   --dry-run   agents: print what would change without writing anything
-  --json      check: print the result as JSON, each finding with its rule, reason and fix
+  --json      lint: print the result as JSON, each finding with its rule, reason and fix
   --help      show this message
   --version   print the installed iioengine version`
 
@@ -217,7 +217,7 @@ const flags = new Set(args.filter((a) => a.startsWith('-')))
 const commands = args.filter((a) => !a.startsWith('-'))
 const command = commands.length === 1 ? commands[0] : undefined
 /** The options each command takes, besides --help and --version. */
-const OPTIONS = { agents: ['--dry-run'], check: ['--json'] }
+const OPTIONS = { agents: ['--dry-run'], lint: ['--json'] }
 const allowed = ['--help', '-h', '--version', '-v', ...(OPTIONS[command] ?? [])]
 const unknown = [...flags].filter((f) => !allowed.includes(f))
 
@@ -228,8 +228,8 @@ if (flags.has('--version') || flags.has('-v')) {
 } else if (!(command in OPTIONS) || unknown.length) {
   console.error(`iioengine: unknown ${unknown.length ? `option ${unknown[0]}` : `command ${commands.join(' ')}`}\n\n${USAGE}`)
   process.exitCode = 1
-} else if (command === 'check') {
-  process.exitCode = runCheckCommand([...flags], process.cwd())
+} else if (command === 'lint') {
+  process.exitCode = runLintCommand([...flags], process.cwd())
 } else {
   process.exitCode = agents(process.cwd(), flags.has('--dry-run'))
 }

@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { check } from '../checks/index.mjs'
+import { lint } from '../lint/index.mjs'
 
 const repo = resolve(__dirname, '..')
 let game: string
@@ -21,11 +21,11 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(game, { recursive: true, force: true }))
 
-const rules = () => check(game).findings.map((item) => `${item.rule} ${item.file}`)
+const rules = () => lint(game).findings.map((item) => `${item.rule} ${item.file}`)
 
 describe('templates/game', () => {
   it('passes every check, its pure layer type-checked with no browser', () => {
-    expect(check(game)).toEqual({ ok: true, findings: [], files: 8 })
+    expect(lint(game)).toEqual({ ok: true, findings: [], files: 8 })
   })
 
   it('fails when the simulation imports drawing', () => {

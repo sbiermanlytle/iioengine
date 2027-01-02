@@ -2,8 +2,8 @@
 
 Part of [Architecture](index.md).
 
-The shape iio Engine recommends for a game with a custom [game state model](game-state-model.md). Such a game has no `Scene`: it keeps its world as its own state, with its own rules and drawing, and takes the clock, input, assets, canvas set-up, checks and test kit from iio. It is a recipe, not a
-library: the game writes this code, and [the checks](checks.md) hold it in place.
+The shape iio Engine recommends for a game with a custom [game state model](game-state-model.md). Such a game has no `Scene`: it keeps its world as its own state, with its own rules and drawing, and takes the clock, input, assets, canvas set-up, linter and test kit from iio. It is a recipe, not a
+library: the game writes this code, and [the linter](linter.md) holds it in place.
 
 Rule strength ([the three kinds](index.md#rule-categories)): the layer table, the per-cell
 storage and the tests' exact form are defaults. **State, Commands, The tick and Determinism are
@@ -166,12 +166,12 @@ that a recording made on an older version replays to the same state.
 
 **What holds each rule.** A rule with no check is kept by review, and says so here. Which of
 these checks iio ships, and which a game still writes for itself, is in the Status of
-[Checks and specs](checks.md#status) and [The test kit](test-kit.md#status).
+[The linter](linter.md#status) and [The test kit](test-kit.md#status).
 
 | Rule | Held by |
 |---|---|
-| No browser in the pure layers | [the purity check](checks.md), which type-checks them with no browser types |
-| No clock, no unseeded chance, no formatting by the machine's language in the pure layers | [the lint rules](checks.md), by name: the type-check cannot see them, since they are part of the language |
+| No browser in the pure layers | [the linter's purity rule](linter.md), which type-checks them with no browser types |
+| No clock, no unseeded chance, no formatting by the machine's language in the pure layers | [the linter's name rules](linter.md), by name: the type-check cannot see them, since they are part of the language |
 | The same seed and commands reach the same state, at every tick | the determinism tests below |
 | Frame timing cannot reach the rules | the frame-rate test |
 | A save holds everything a later tick reads | the save-halfway test |
@@ -245,6 +245,6 @@ layers (`sim`, `render`, `game`), commands and events, a seeded tide, its own dr
 that run it headless and replay a recording. Read it whole before starting a game of this kind.
 
 `iioengine/kernel` supplies the clock, the seeded generator, noise, hex grid maths, the state
-hash, projections, camera and collision tests today, and `npx iioengine check` holds the layers.
+hash, projections, camera and collision tests today, and `npx iioengine lint` holds the layers.
 To come: `npx iioengine init`, which lays this out for a new game, and modules for a command
 queue, saves and input actions ([The kernel](kernel.md)); until then a game writes those itself.
