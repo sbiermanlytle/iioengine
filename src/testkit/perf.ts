@@ -13,7 +13,9 @@ export interface PerfSnapshot<S extends string = string> {
   /** Frames the figures cover. */
   readonly frames: number
   readonly mean: number
+  /** The middle frame; of an even number of frames, the mean of the middle two. */
   readonly median: number
+  /** The shortest recorded time that at least 95 of every 100 frames took no longer than. */
   readonly p95: number
   readonly worst: number
   /** Mean time in each span. */
@@ -99,7 +101,8 @@ export class Perf<S extends string = string> {
   snapshot(): PerfSnapshot<S> {
     const frames = this.count
     const sorted = Array.from(this.totals.subarray(0, frames)).sort((a, b) => a - b)
-    const at = (share: number): number => sorted[Math.min(frames - 1, Math.floor(share * frames))] ?? 0
+    const middle = Math.floor(frames / 2)
+    const upper = sorted[middle] ?? 0
     const width = this.spans.length
     const means = this.spans.map((name, span): [S, number] => {
       let sum = 0
@@ -109,8 +112,8 @@ export class Perf<S extends string = string> {
     return {
       frames,
       mean: frames ? sorted.reduce((sum, value) => sum + value, 0) / frames : 0,
-      median: at(0.5),
-      p95: at(0.95),
+      median: frames % 2 === 1 ? upper : (upper + (sorted[middle - 1] ?? 0)) / 2,
+      p95: sorted[Math.ceil((95 * frames) / 100) - 1] ?? 0,
       worst: sorted[frames - 1] ?? 0,
       // Every span name is a key: `means` has one entry for each.
       spans: Object.fromEntries(means) as Record<S, number>,
