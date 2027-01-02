@@ -1,5 +1,5 @@
 // One tick of the simulation.
-import { randomInt } from 'iioengine/kernel'
+import { hexNeighbor, randomInt } from 'iioengine/kernel'
 import { applyCommand } from './commands'
 import type { GameEvent } from './events'
 import type { GameState } from './state'
@@ -12,7 +12,7 @@ export const TIDE_TICKS = 20
  *
  * 1. apply the commands queued since the last tick, in the order issued;
  * 2. every `TIDE_TICKS` ticks, the tide takes one level off a tile chosen by chance, if it is
- *    low land beside the sea.
+ *    low land with sea on any of its six sides.
  */
 export function step(state: GameState): readonly GameEvent[] {
   const events: GameEvent[] = []
@@ -31,9 +31,18 @@ export function step(state: GameState): readonly GameEvent[] {
 function tide(state: GameState, events: GameEvent[]): void {
   const tile = randomInt(state.random, 0, state.level.length)
   if (state.level[tile] !== 1) return
-  const col = tile % state.cols
-  const beside = [tile - state.cols, tile + state.cols, col > 0 ? tile - 1 : -1, col < state.cols - 1 ? tile + 1 : -1]
-  if (!beside.some((other) => state.level[other] === 0)) return
+  if (!besideSea(state, tile)) return
   state.level[tile] = 0
   events.push({ kind: 'levelChanged', tile, level: 0 })
+}
+
+/** Whether any of a tile's six neighbours is sea. Past the edge of the map is not sea. */
+function besideSea(state: GameState, tile: number): boolean {
+  const col = tile % state.cols
+  const row = Math.floor(tile / state.cols)
+  for (let dir = 0; dir < 6; dir++) {
+    const [c, r] = hexNeighbor(col, row, dir)
+    if (c >= 0 && c < state.cols && r >= 0 && r < state.rows && state.level[r * state.cols + c] === 0) return true
+  }
+  return false
 }
