@@ -225,7 +225,7 @@ This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing
 A game with layers of its own can hold them to their rules with `npx iioengine lint`, which reads
 the layer table and size limits from an `iio.config.json` in the game's root and exits 1 when a
 folder imports one it may not. [The linter](https://docs.iioengine.com/architecture/linter)
-describes the file and what each check holds.
+describes the file and what each rule holds.
 
 ## Developing
 
@@ -285,7 +285,7 @@ each file with its uncovered lines highlighted. For a per-file table in the term
 
 `test:package` and `lint:package` build first; pass `-- --no-build` to reuse the current `dist/`.
 
-On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `check`, `coverage`, the build,
+On GitHub, the [CI workflow](.github/workflows/ci.yml) runs the type check, `lint`, `coverage`, the build,
 `test:package`, `lint:package`, the docs build (`docs:build`, which fails on a dead link or a TypeDoc
 warning) and a dry run of the npm publish on Node 22 and 24 for every pull
 request and push to `main`; pull requests need it green to merge.

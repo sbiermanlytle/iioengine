@@ -64,22 +64,26 @@ Code moves from a game into the kernel only when all of these hold:
 
 ## Status
 
-True today: the kernel modules below exist in iio Engine's source as a layer of their own, `src/kernel/`,
-which iio's own check holds to importing nothing above it and to type-checking with no browser.
-They are exported from `iioengine` and can be used without `Game`:
+True today: the modules below are exported from `iioengine`. Those marked kernel are in a layer of
+their own in iio Engine's source, `src/kernel/`, which iio Engine's own linter holds to importing
+nothing above it and to type-checking with no browser; the others need a page.
 
-| Module | Import today from `iioengine` |
-|---|---|
-| Clock | `Clock`; `Loop` is the frame scheduler built on it, for a page |
-| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
-| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `SpatialHash` |
-| Input | `Input` |
-| Assets | `Assets` |
-| Drawing | `CanvasRenderer`, the `Renderer` type |
+| Module | Import today from `iioengine` | Layer |
+|---|---|---|
+| Clock | `Clock` | kernel |
+| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` | kernel |
+| Collision tests | `overlap`, `boundsOf`, `containsPoint`, `SpatialHash` | kernel |
+| Frame loop | `Loop`, which schedules frames and runs a `Clock` | browser |
+| Input | `Input` | browser |
+| Assets | `Assets` | browser |
+| Drawing | `CanvasRenderer`, the `Renderer` type | browser |
+
+They work without `Game`, with one limit: `Input` and `Camera` are stepped through methods still
+marked internal, so a game that uses either on its own relies on something that may change.
 
 To come: the two entries, and the modules for seeded random numbers, hex grids, commands and
 events, caches, perf and platform.
 
 `iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
-`iioengine/kernel` exists, a game that runs the purity check keeps these imports out of its pure
+`iioengine/kernel` exists, a game with pure layers keeps these imports out of its pure
 layers.

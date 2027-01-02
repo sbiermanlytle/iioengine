@@ -156,25 +156,25 @@ void main()
   writeFileSync(join(app, 'iio.config.json'), JSON.stringify({ layers: { sim: { pure: true }, render: { imports: ['sim'] } } }))
   writeFileSync(join(app, 'src', 'sim', 'state.ts'), 'export const state = { tick: 0 }\n')
   writeFileSync(join(app, 'src', 'render', 'draw.ts'), "import { state } from '../sim/state'\nexport const shown = state.tick\n")
-  let checkOut = ''
+  let lintOut = ''
   try {
-    checkOut = execFileSync(npx, ['--no-install', 'iioengine', 'lint'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    lintOut = execFileSync(npx, ['--no-install', 'iioengine', 'lint'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   } catch (e) {
-    checkOut = String(e.stdout)
+    lintOut = String(e.stdout)
   }
-  // The project has no compiler of its own, so the pure layer cannot be type-checked: the check says so.
-  check(checkOut.includes('[pure/compiler]') && checkOut.includes('1 error(s)'), 'npx iioengine lint reads the layout and asks for a compiler to check the pure layer')
+  // The project has no compiler of its own, so the pure layer cannot be type-checked: the linter says so.
+  check(lintOut.includes('[pure/compiler]') && lintOut.includes('1 error(s)'), 'npx iioengine lint reads the layout and asks for a compiler to check the pure layer')
   writeFileSync(join(app, 'iio.config.json'), JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } } }))
-  checkOut = execFileSync(npx, ['--no-install', 'iioengine', 'lint'], { cwd: app, encoding: 'utf8' })
-  check(checkOut.includes('0 error(s)'), 'npx iioengine lint passes a sound layout')
+  lintOut = execFileSync(npx, ['--no-install', 'iioengine', 'lint'], { cwd: app, encoding: 'utf8' })
+  check(lintOut.includes('0 error(s)'), 'npx iioengine lint passes a sound layout')
   writeFileSync(join(app, 'src', 'sim', 'bad.ts'), "import { shown } from '../render/draw'\nexport const copy = shown\n")
-  let checkCode = 0
+  let lintCode = 0
   try {
     execFileSync(npx, ['--no-install', 'iioengine', 'lint', '--json'], { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   } catch (e) {
-    checkCode = e.status
+    lintCode = e.status
   }
-  check(checkCode === 1, 'npx iioengine lint exits 1 when a layer imports one it may not')
+  check(lintCode === 1, 'npx iioengine lint exits 1 when a layer imports one it may not')
 } finally {
   rmSync(work, { recursive: true, force: true })
 }
