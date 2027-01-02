@@ -43,7 +43,7 @@ describe('npx iioengine init', () => {
     const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as { name: string; dependencies: Record<string, string>; scripts: Record<string, string> }
     expect(pkg.name).toBe('my-game')
     expect(pkg.dependencies['iioengine']).toBe(`^${version}`)
-    expect(pkg.scripts['check']).toContain('iioengine check')
+    expect(pkg.scripts['check']).toContain('iioengine lint')
     expect(out).toContain('cd My Game && npm install')
     expect(out).toContain('Read AGENTS.md first')
   })

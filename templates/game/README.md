@@ -7,7 +7,7 @@ the sea.
 ```bash
 npm install
 npm run dev     # the game, in a browser
-npm run check   # type check, layer checks, tests and build
+npm run check   # type check, lint, tests and build
 ```
 
 It is a starting point: replace the islands with your game and keep the layout. `AGENTS.md` and

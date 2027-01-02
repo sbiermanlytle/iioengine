@@ -1,8 +1,8 @@
-// The layer, file-kind and size rules of `npx iioengine check`. Each function takes a file's path
+// The layer, file-kind and size rules of `npx iioengine lint`. Each function takes a file's path
 // (with forward slashes, from the project's root) and its text, and returns findings.
 //
 // The checks read the plain ways of importing and refuse the rest. What they leave unread on
-// purpose is listed in docs/architecture/checks.md.
+// purpose is listed in docs/architecture/linter.md.
 import { posix } from 'node:path'
 import { cssImportsOf, importsOf } from './scan.mjs'
 

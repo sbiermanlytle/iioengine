@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "check": "tsc --noEmit && iioengine check && vitest run && vite build"
+    "check": "tsc --noEmit && iioengine lint && vitest run && vite build"
   },
   "dependencies": {
     "iioengine": "^2.0.0"

@@ -89,5 +89,5 @@ without a browser (`scene.step(dt)`), so a game that uses it can run headless in
 
 To come: the input script, which waits on the input actions module; render to image, which needs
 a canvas outside a browser and will be an optional development dependency, never a runtime one;
-and running the determinism check from `npx iioengine check`. Until then a game calls
+and running the determinism check from `npx iioengine lint`. Until then a game calls
 `checkDeterminism` from a test, which its one check command already runs.

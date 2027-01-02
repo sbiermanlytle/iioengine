@@ -60,7 +60,7 @@ controls.
 
 Those are all built on the iio game state model. [`templates/game/`](templates/game/) is the other kind: a
 small game with a custom game state model (its own state, commands, tick and draw loop, on
-`iioengine/kernel`), in layers that `npx iioengine check` holds, with tests that run it headless.
+`iioengine/kernel`), in layers that `npx iioengine lint` holds, with tests that run it headless.
 `npm run dev` serves it at `/templates/game/`.
 
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
@@ -234,9 +234,9 @@ in checked layers, with rules for agents):
 npx iioengine init my-game
 ```
 
-A game with layers of its own can hold them to their rules with `npx iioengine check`, which reads
+A game with layers of its own can hold them to their rules with `npx iioengine lint`, which reads
 the layer table and size limits from an `iio.config.json` in the game's root and exits 1 when a
-folder imports one it may not. [Checks and specs](https://docs.iioengine.com/architecture/checks)
+folder imports one it may not. [The linter](https://docs.iioengine.com/architecture/linter)
 describes the file and what each check holds.
 
 ## Developing
@@ -272,7 +272,7 @@ are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's
 | `npm test` | Runs every test in `tests/` once with Vitest. |
 | `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
 | `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
-| `npm run check` | Runs iio's own `npx iioengine check` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
+| `npm run lint` | Runs iio's own `npx iioengine lint` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
 | `npm run test:package` | Builds, packs the tarball and installs it in an empty project, as a game would: checks every entry loads, that `iioengine/kernel` type-checks with no browser types, and that Box2D stays optional. |
 | `npm run lint:package` | Builds, then checks the package with [publint](https://publint.dev) and [Are the types wrong?](https://arethetypeswrong.github.io) (types resolve for ES module, CommonJS, bundler and node10 users, for `iioengine` and `iioengine/box2d`). |
 

@@ -84,7 +84,7 @@ export function init(target, dryRun, out = console) {
   const there = root === resolve('.') ? '' : `cd ${target} && `
   out.log(`\nA game with a custom game state model is in ${root}. Next:`)
   out.log(`  ${there}npm install`)
-  out.log('  npm run check   # type check, layer checks, tests and build')
+  out.log('  npm run check   # type check, lint, tests and build')
   out.log('  npm run dev     # the game, in a browser')
   out.log('Read AGENTS.md first: it says how the code is laid out.')
   return 0
