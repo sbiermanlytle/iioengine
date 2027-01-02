@@ -22,7 +22,8 @@ export interface PerfRunOptions<S extends string> {
  *
  * Whether the frames draw or one throws, `perf` is left as it was found (enabled or not) with its
  * records cleared. Throws a `RangeError`, drawing nothing, for a `frames` or `warmup` it cannot run,
- * and an `Error` if `draw` timed no frame on `perf`: its 0 ms would pass any budget.
+ * and an `Error` if `draw` did not time exactly one frame on `perf` each time it was called: the
+ * figures would leave frames out.
  */
 export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnapshot<S> {
   const { perf, draw } = options
@@ -36,12 +37,16 @@ export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnaps
     for (let i = 0; i < warmup + frames; i++) {
       if (i === warmup) {
         perf.enabled = true
-        perf.reset(frames)
+        // Room for one more than asked for, so that too many frames show as well as too few.
+        perf.reset(frames + 1)
       }
       draw(i)
     }
     const result = perf.snapshot()
-    if (result.frames === 0) throw new Error('iio: perfRun timed no frames; `draw` must call begin() and end() on the `perf` it was given')
+    if (result.frames !== frames) {
+      const timed = result.frames > frames ? `more than ${frames}` : `${result.frames}`
+      throw new Error(`iio: perfRun drew ${frames} frame(s) and ${timed} were timed; \`draw\` must call begin() and end() once each time, on the \`perf\` it was given`)
+    }
     return result
   } finally {
     perf.enabled = wasEnabled

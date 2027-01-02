@@ -1,4 +1,5 @@
 import { hashState } from '../kernel/hash.js'
+import { checkCommand, copyCommand } from './copyCommand.js'
 
 /** One command of a script: issued just before tick number `tick` runs, counting from 0. */
 export interface ScriptedCommand<C> {
@@ -16,7 +17,8 @@ export interface HeadlessOptions<S, C = never> {
   readonly ticks: number
   /**
    * Commands to issue on the way, in any order; those for the same tick keep their order here. They
-   * are plain data: the game is handed a copy of each, so nothing it does to one changes the script.
+   * are plain data, as `hashState` reads it: the game is handed a copy of each, so nothing it does to
+   * one changes the script.
    */
   readonly script?: readonly ScriptedCommand<C>[]
   /** Hands a command to the game, as the page would; required when there is a `script`. */
@@ -42,10 +44,11 @@ export interface HeadlessResult {
  * before its tick, and returns a hash of where it ended. Two runs from the same state and script
  * give the same hash exactly when the game's rules are deterministic and unchanged.
  *
- * Throws a `RangeError` for a script entry whose tick is not a whole number from 0 up to `ticks`
- * (it would never be issued) and for a `hashEvery` that is not a whole number from 1, and an
- * `Error` for a script with no `issue`, or a `step` or `issue` that returns a promise: what it does
- * after its first `await` would come too late to be hashed.
+ * Throws, before the first tick, a `RangeError` for a script entry whose tick is not a whole number
+ * from 0 up to `ticks` (it would never be issued) and for a `hashEvery` that is not a whole number
+ * from 1, a `TypeError` for a command that is not plain data, and an `Error` for a script with no
+ * `issue`. Throws an `Error` for a `step` or `issue` that returns a promise: what it does after its
+ * first `await` would come too late to be hashed.
  */
 export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): HeadlessResult {
   const { state, step, ticks } = options
@@ -60,6 +63,7 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
     if (!Number.isInteger(entry.tick) || entry.tick < 0 || entry.tick >= ticks) {
       throw new RangeError(`iio: a scripted command is for tick ${entry.tick}, outside the run of ${ticks} tick(s)`)
     }
+    checkCommand(entry.command, entry.tick)
     const list = byTick.get(entry.tick)
     if (list) list.push(entry.command)
     else byTick.set(entry.tick, [entry.command])
@@ -68,7 +72,7 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
   const checkpoints: [number, string][] = []
   for (let tick = 0; tick < ticks; tick++) {
     const due = byTick.get(tick)
-    if (due && issue) for (const command of due) refusePromise(issue(state, structuredClone(command)), 'issue')
+    if (due && issue) for (const command of due) refusePromise(issue(state, copyCommand(command)), 'issue')
     refusePromise(step(state), 'step')
     if (every !== undefined && (tick + 1) % every === 0) checkpoints.push([tick + 1, hashState(select(state))])
   }
@@ -78,6 +82,8 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
 /** Throws if `result` is a promise, which TypeScript lets a function typed to return `void` give back. */
 function refusePromise(result: unknown, name: string): void {
   if (typeof result === 'object' && result !== null && 'then' in result && typeof result.then === 'function') {
+    // Nobody will wait for it: if it fails later, that must not end the process that caught the error below.
+    void Promise.resolve(result).catch(() => undefined)
     throw new Error(`iio: \`${name}\` returned a promise; the rules of a game run to the end of each tick at once`)
   }
 }
