@@ -1,6 +1,6 @@
-# Coming from iio 1
+# Coming from iio Engine 1
 
-iio 2 is a rewrite, not an upgrade: iio 1 code doesn't run on it. What changed:
+iio Engine 2 is a rewrite, not an upgrade: iio 1 code doesn't run on it. What changed:
 
 - **TypeScript and ES modules**, from npm, instead of a global `iio` script.
 - **World units and projections** instead of canvas pixels, so one game can be drawn top-down,
@@ -9,13 +9,13 @@ iio 2 is a rewrite, not an upgrade: iio 1 code doesn't run on it. What changed:
   (`new iio.Quad(...)`) with their own velocities. Sprites and colliders are separate.
 - **Input with action names**, assets loaded with `await`, a fixed-step loop, and games that can be
   paused and destroyed.
-- **Box2D v3 through `iioengine/box2d`**, in place of iio 1's Box2D demo built on Box2DWeb.
+- **Box2D v3 through `iioengine/box2d`**, in place of iio Engine 1's Box2D demo built on Box2DWeb.
 - Collisions are still declared once per pair, now between tags rather than objects or arrays:
-  `game.collide('laser', 'meteor', fn)` for iio 1's `app.collision(lasers, meteors, fn)`.
+  `game.collide('laser', 'meteor', fn)` for iio Engine 1's `app.collision(lasers, meteors, fn)`.
 
-## iio 1 names in iio 2
+## iio Engine 1 names in iio Engine 2
 
-| iio 1 | iio 2 |
+| iio Engine 1 | iio 2 |
 |---|---|
 | `pos` in canvas pixels | `pos` in world units |
 | `vel`, `acc` | `vel`, or the `iio.velocity()` and `iio.acceleration()` behaviours |
@@ -28,14 +28,14 @@ iio 2 is a rewrite, not an upgrade: iio 1 code doesn't run on it. What changed:
 | negative `fps` | `speed: -1` |
 | `app.collision(a, b, fn)` | `game.collide('a', 'b', fn)` |
 
-## Where iio 1 is
+## Where iio Engine 1 is
 
-iio 1 stays on npm, and installs with:
+iio Engine 1 stays on npm, and installs with:
 
 ```bash
 npm install iioengine@1
 ```
 
-Its docs, tutorials and demos are on the archived iio 1.4 site,
+Its docs, tutorials and demos are on the archived iio Engine 1.4 site,
 [v14.iioengine.com](https://v14.iioengine.com). Its code is in the repository's
 [`archived-v1/`](https://github.com/sbiermanlytle/iioengine/tree/main/archived-v1) folder.

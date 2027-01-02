@@ -1,8 +1,7 @@
 # Input and assets
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. The design as first written is in
-[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#input), which is not kept current.
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
+instead of picking one.
 
 `src/input/input.ts`, clicking in `Game` (`onClick`, `entitiesAt`), `src/assets/assets.ts`.
 
@@ -67,6 +66,6 @@ URL. The exception is the README's own image, `.github/assets/views.gif`: it liv
 so the README doesn't depend on a private CDN, is linked by its `raw.githubusercontent.com` URL so
 it shows on npm too, and is kept out of the npm package by `files`. Keep anything added there small.
 Demos may reuse files already in `archived-v1/`, as Scroll Shooter does on the repo's demo page
-(elsewhere it loads iio 1's copies from `cdn.iioinc.com`, where iioengine.com may fetch them), and can
+(elsewhere it loads iio Engine 1's copies from `cdn.iioinc.com`, where iioengine.com may fetch them), and can
 draw what they need with shapes or a canvas they paint (`demos/drawing/demo.ts`). Only use media
 the project may publish: #56 removed iio 1's Mario demo for using another company's sprites.

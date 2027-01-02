@@ -1,6 +1,6 @@
 // docs.iioengine.com: the guide pages in docs/ and the API reference TypeDoc writes into docs/api/
 // (`npm run docs:build` runs TypeDoc first). The contributor docs beside them (dated records
-// and architecture rules) stay out of the site.
+// and the dev guides) stay out of the site.
 import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type DefaultTheme } from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
 import { externalizeScripts, inlineCode } from './externalScripts'
+import { deadMarkdownLinks, fixIndexPages } from './markdownPages'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const { version, description } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')) as {
@@ -19,6 +20,8 @@ const apiSidebar = JSON.parse(
 ) as DefaultTheme.SidebarItem[]
 
 const REPO = 'https://github.com/sbiermanlytle/iioengine'
+/** Where the site is served. */
+const DOMAIN = 'https://docs.iioengine.com'
 const KIT = 'https://cdn.iioinc.com/iio-sites'
 
 const guide: DefaultTheme.SidebarItem[] = [
@@ -63,10 +66,24 @@ const guide: DefaultTheme.SidebarItem[] = [
     ],
   },
   {
+    text: 'Architecture',
+    items: [
+      { text: 'Overview', link: '/architecture/' },
+      { text: 'iio game state model', link: '/architecture/iio-game-state-model' },
+      { text: 'A custom game state model', link: '/architecture/custom-game-state-model' },
+      { text: 'Drawing', link: '/architecture/drawing' },
+      { text: 'The kernel', link: '/architecture/kernel' },
+      { text: 'The linter and agent docs', link: '/architecture/linter' },
+      { text: 'iio Engine Test Kit', link: '/architecture/test-kit' },
+      { text: 'Formats and MCP', link: '/architecture/formats-and-mcp' },
+      { text: 'Private layers', link: '/architecture/private-layers' },
+    ],
+  },
+  {
     text: 'More',
     items: [
       { text: 'Coding agents', link: '/guide/coding-agents' },
-      { text: 'Coming from iio 1', link: '/guide/iio1' },
+      { text: 'Coming from iio Engine 1', link: '/guide/iio1' },
       { text: 'Changelog', link: '/changelog' },
       { text: 'API reference', link: '/api/' },
     ],
@@ -91,8 +108,8 @@ export default defineConfig({
   metaChunk: true,
   appearance: 'dark',
   lastUpdated: false,
-  srcExclude: ['dev-logs/**', '*-plan.md', 'architecture.md', 'architecture/**', 'package.json'],
-  sitemap: { hostname: 'https://docs.iioengine.com' },
+  srcExclude: ['dev-logs/**', '*-plan.md', 'dev-guides.md', 'dev-guides/**', 'package.json'],
+  sitemap: { hostname: DOMAIN },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${KIT}/favicon.svg` }],
     [
@@ -104,7 +121,7 @@ export default defineConfig({
   ],
   themeConfig: {
     nav: [
-      { text: 'Guide', link: '/', activeMatch: '^/($|guide/|changelog)' },
+      { text: 'Guide', link: '/', activeMatch: '^/($|guide/|architecture/|changelog)' },
       { text: 'Tutorials', link: '/tutorials/', activeMatch: '^/tutorials/' },
       { text: 'API', link: '/api/', activeMatch: '^/api/' },
       {
@@ -112,7 +129,7 @@ export default defineConfig({
         items: [
           { text: 'Changelog', link: '/changelog' },
           { text: 'npm', link: 'https://www.npmjs.com/package/iioengine' },
-          { text: 'iio 1 docs', link: 'https://v14.iioengine.com' },
+          { text: 'iio Engine 1 docs', link: 'https://v14.iioengine.com' },
         ],
       },
       { text: 'iioengine.com', link: 'https://iioengine.com' },
@@ -135,7 +152,7 @@ export default defineConfig({
     build: { chunkSizeWarningLimit: 1000 },
     plugins: [
       llmstxt({
-        domain: 'https://docs.iioengine.com',
+        domain: DOMAIN,
         // index.md is Getting started, not an empty home page.
         excludeIndexPage: false,
         description: 'A 2D game engine for browser games, in TypeScript.',
@@ -171,6 +188,12 @@ export default defineConfig({
   async buildEnd(site) {
     // The agents' guide that ships in the package, served at /GUIDE.md from the one copy at the root.
     await copyFile(join(root, 'GUIDE.md'), join(site.outDir, 'GUIDE.md'))
+
+    // The Markdown copy of a folder's index page is written beside the folder; make its links,
+    // the links to it, and the links in the combined llms-full.txt work (markdownPages.ts).
+    await fixIndexPages(site.outDir, DOMAIN)
+    const dead = await deadMarkdownLinks(site.outDir, DOMAIN)
+    if (dead.length) throw new Error(`iio docs: links in the published Markdown that lead nowhere:\n${dead.join('\n')}`)
 
     // No page may be left with inline code: the CSP would block it.
     const pages = (await readdir(site.outDir, { recursive: true })).filter((f) => f.endsWith('.html'))

@@ -1,8 +1,7 @@
 # Entities and behaviours
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. The design as first written is in
-[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#entity), which is not kept current.
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
+instead of picking one.
 
 `src/core/entity.ts` (`Entity`, `EntityOptions`, `Behavior`) and `src/behaviors.ts`.
 
@@ -34,7 +33,7 @@ behaviour, so it has `stop()` for a restarted race (#55).
 ## `dt` is seconds; rates are per second
 
 `update(entity, dt)` gets the fixed step in seconds. Speeds are world units per second, spins
-radians per second, so motion is the same at any frame rate. Never count frames (iio 1 did; the
+radians per second, so motion is the same at any frame rate. Never count frames (iio Engine 1 did; the
 demos that port it convert, as `demos/scrollshooter/demo.ts` says).
 
 ```ts

@@ -1,15 +1,16 @@
 # Docs and demos
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
 instead of picking one.
 
 ## The docs say what the code does now
 
 | File | What it is | Change it when |
 |---|---|---|
-| `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
+| `README.md` | What iio Engine is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
-| `docs/architecture/` | These rules, and the current word on how the engine is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
+| `docs/architecture/` | The spec for agents building games on iio Engine: the layers, the game state models, the kernel, the linter, the test kit, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
+| `docs/dev-guides/` | These rules, and the current word on how the engine's own code is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
 | `docs/dev-logs/` | Dated records: the design as first written, plans | never, once written |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |
 
@@ -28,6 +29,14 @@ present tense.
 Write the docs in plain words, present tense, about the code as it is; development history goes in
 commits and PR descriptions, not in docs or comments.
 
+## The name is iio Engine
+
+The engine is "iio Engine". Every paragraph, list item, table row and heading that mentions it says
+"iio Engine" the first time; after that, "iio" is fine as shorthand within the same one. Nothing
+opens with "iio" alone: on its own it can be read as something other than the engine. The one set
+phrase is "the iio game state model", which the overview defines. Code stays as it is: the package
+is `iioengine`, and a game's import is `iio`.
+
 ## The docs site
 
 `docs/` is a VitePress site and an npm workspace of its own (`docs/package.json`), so TypeDoc can
@@ -42,15 +51,27 @@ comment, or an exported type that uses one the API doesn't export fails the PR.
   `import * as iio from 'iioengine'` is a whole program: keep it one that typechecks.
 - The changelog page includes `CHANGELOG.md`, and the build copies `GUIDE.md` to `/GUIDE.md`: don't
   copy either into `docs/`.
+- Every page is also published as Markdown, for agents (`/llms.txt` lists them). The plugin
+  writes a folder's index page beside the folder (`architecture/index.md` at `/architecture.md`),
+  so the build also writes it at `<folder>/index.md` and points the first copy's relative links
+  into the folder (`docs/.vitepress/markdownPages.ts`). Link between pages with relative `.md`
+  paths, as the source is laid out. `/llms-full.txt` joins every page into one file, so the
+  build makes its links whole addresses on the site. The build fails on a link in the published
+  Markdown, `llms.txt` or `llms-full.txt` that leads nowhere.
+- `docs/architecture/` is the spec, and it is timeless: it says how a game is built on iio Engine, with
+  no dates, no history and no plans. What it describes that is not built yet is marked "to come"
+  and listed in the page's Status section. It is on the site, so its pages follow the site's
+  rules.
 - `docs/dev-logs/` holds records named for the day they were written, `YYYY-MM-DD-name.md`: the
-  design as first written
-  ([`2026-11-29-iio2-design.md`](../dev-logs/2026-11-29-iio2-design.md)) and plans for upcoming
-  work. A date in the name means the file is history: don't update it to follow the code, and
-  don't cite it as what the code does now. Once planned work lands, what lasts goes into these
-  rules, the README, the docs site or the changelog, and the plan stays as it was.
-- `docs/architecture/` and `docs/dev-logs/` are for engine contributors. The site
-  leaves them out (`srcExclude` in `docs/.vitepress/config.ts`), so a page links to them on
-  GitHub.
+  design as first written, and plans for upcoming work. A date in the name means the file is
+  history: don't update it to follow the code, and don't cite it as what the code does now. Once
+  planned work lands, what lasts goes into the spec, these rules, the README or the changelog,
+  and the plan stays as it was.
+- Nothing links into `docs/dev-logs/`: not the README, `GUIDE.md`, the site, the spec or these
+  rules. The site leaves the folder out, so a link there would be dead, and what a reader needs
+  is in the current files.
+- `docs/dev-guides/` and `docs/dev-logs/` are for engine contributors. The site leaves them out
+  (`srcExclude` in `docs/.vitepress/config.ts`).
 - The pages carry no inline scripts, since docs.iioengine.com's CSP allows only the site's own
   files and no hashes. The build moves VitePress's inline scripts into content-named files
   (`docs/.vitepress/externalScripts.ts`) and fails if a page still has inline code, such as an

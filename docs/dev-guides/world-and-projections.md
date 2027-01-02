@@ -1,8 +1,7 @@
 # World and projections
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. The views as first designed are described in
-[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#projection), which is not kept current.
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
+instead of picking one.
 
 `src/projection/projection.ts` (`topDown`, `threeQuarter`, `sideScroller`, `isometric`) and
 `src/projection/road.ts` (`road`, `roadSurface`); the camera is `src/core/camera.ts`.

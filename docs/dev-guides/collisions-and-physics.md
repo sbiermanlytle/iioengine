@@ -1,8 +1,7 @@
 # Collisions and physics
 
-Part of [Architecture rules](../architecture.md). If a rule here and the code disagree, say so
-instead of picking one. The design as first written is in
-[the 2026-11-29 design record](../dev-logs/2026-11-29-iio2-design.md#collisions), which is not kept current.
+Part of [Dev guides](../dev-guides.md). If a rule here and the code disagree, say so
+instead of picking one.
 
 Core collisions: `src/collision/collider.ts` (shapes and `overlap`), `spatialHash.ts`,
 `collisionSystem.ts` (rules and responses). Box2D: `src/box2d/`.
@@ -70,7 +69,7 @@ const factory = options.factory ?? (await import('box2d3-wasm/compat')).default
 
 ## Box2D's two worlds don't overlap
 
-A body's entity is on the collision system's ignore list, so iio's rules skip it; physics warns once
+A body's entity is on the collision system's ignore list, so iio Engine's rules skip it; physics warns once
 if a rule names a body's tag. Use `physics.onContact` for bodies. The ignore list belongs to physics
 (`ignore()` returns an undo function, counting callers), not to a flag games can set (#63).
 
@@ -80,5 +79,5 @@ Box2D fails quietly, so read its source or test against the real `box2d3-wasm` b
 anything. Review caught: an invalid world id returned instead of thrown (#65, now
 `b2World_IsValid`); a distance joint ignoring its length limits unless its spring is on, a moved
 body not waking, and a contact manifold having at most two points (#69); a freed handle still
-changing its entity (#66). Every Box2D value iio creates is deleted straight after use or reused
+changing its entity (#66). Every Box2D value iio Engine creates is deleted straight after use or reused
 from the per-world scratch values; `tests/box2d*.test.ts` check the wasm heap does not grow.
