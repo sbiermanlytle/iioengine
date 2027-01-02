@@ -729,6 +729,28 @@ describe('names a pure layer may not use', () => {
     expect(rules('interface A {\n  a: string\n  Date: number\n  readonly Intl: string\n}\nclass B { static Date: number; private readonly Date: number }')).toEqual([])
   })
 
+  it('lets a member have the name of something refused', () => {
+    for (const source of [
+      'interface Day { Date?: number }',
+      'interface Day {\n  a: string[]\n  Date: number\n  b: Map<string, number>\n  Date?: number\n  c: { d: 1 }\n  Intl: string\n}',
+      'interface Day { Date(): number; get Intl(): string }',
+      'const a = { Date() { return 1 }, async eval(x) { return x }, *Function() {} }',
+      'class A { get Date() { return 1 } static Date(n: number): number { return n } #Date = 1; b() { return this.#Date } }',
+    ]) {
+      expect(rules(source)).toEqual([])
+    }
+    for (const source of ['f(a, Date())', 'const a = on ? 2 * Date() : 0', 'const a = on ? Date() : 0', 'const a = on ? 2 * Date : 0', 'const a = { Date }', 'const a = [b, Date ? 1 : 2]', 'if (a) { Date() }', 'a = b\nDate()']) {
+      expect(rules(source)).toEqual(['pure/clock'])
+    }
+  })
+
+  it('refuses a constructor that is taken apart', () => {
+    for (const source of ['const { constructor } = a', 'const { b, constructor } = a', 'const { constructor = b, c } = a', 'const { constructor: b } = a', 'const f = ({ constructor }) => constructor.name']) {
+      expect(rules(source)).toContain('pure/reach')
+    }
+    expect(rules('class A { constructor(a: number) {} }\nclass B { private constructor() {} }\nconst make = (a, constructor, b) => build(constructor, a)')).toEqual([])
+  })
+
   it('refuses a comment that hides the errors of the compiler', () => {
     const lines = (source: string) => uncheckedFindings('src/sim/a.ts', source).map((item) => item.line)
     expect(lines('// @ts-nocheck\nexport {}\n/* @ts-ignore */\n/**\n * @ts-expect-error: later\n */\n//@ts-ignore')).toEqual([1, 3, 5, 7])
