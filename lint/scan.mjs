@@ -17,7 +17,7 @@ const TYPE_PARAMETERS = /^<(const\s+)?[^\s<>,=]+\s*(,|=|extends\s)/
 
 /** Words that are followed by an expression: after one, a `/` starts a regular expression and a `!` is "not". */
 export const EXPRESSION_AFTER_WORD = new Set([
-  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'default',
+  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'default', 'break', 'continue',
 ])
 /** Of those, the words a `{` after which opens a block and not an object. */
 const BLOCK_AFTER_WORD = new Set(['do', 'else'])
@@ -369,8 +369,8 @@ export function importsOf(source, jsx = false) {
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
     if (token.kind !== 'word' || (token.text !== 'import' && token.text !== 'export')) continue
-    // `x.import` and `{ import: 1 }` are names, not the keyword.
-    if (is(list[i - 1], 'punct', '.')) continue
+    // `x.import`, `#import` and `{ import: 1 }` are names, not the keyword.
+    if (is(list[i - 1], 'punct', '.') || is(list[i - 1], 'punct', '#')) continue
     const next = list[i + 1]
     if (token.text === 'import') {
       if (is(next, 'punct', '.')) {
