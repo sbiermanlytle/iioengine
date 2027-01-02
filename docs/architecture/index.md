@@ -1,6 +1,6 @@
 # Architecture
 
-How a game is built on iio. These pages are written for a coding agent building a game; "you"
+How a game is built on iio Engine. These pages are written for a coding agent building a game; "you"
 below is that agent. They say what iio is for, which part of a game it should own and which part
 the game should own, and how the pieces fit.
 
@@ -8,9 +8,9 @@ the game should own, and how the pieces fit.
 > come", and [Status](#status) below lists what exists today. Do not import an entry or run a
 > command that Status says is to come.
 
-## What iio is for
+## What iio Engine is for
 
-iio is the base a game is built on. It is not meant to be the whole of every game.
+iio Engine is the base a game is built on. It is not meant to be the whole of every game.
 
 An agent does not need an engine for shorthand: typing costs it nothing, and a shorter way to
 write something easy is one more name to know. What it cannot produce for free is knowledge that
@@ -72,22 +72,22 @@ a rule as a default.
 ## The layers
 
 ```
-the game              state, commands, tick rules, render loop and passes, panels
-                      written per game, in the game's repository
+the game                    state, commands, tick rules, render loop and passes, panels
+                            written per game, in the game's repository
   ↑ may use
-private layers        features built on iio that their owner keeps private
+private layers              features built on iio that their owner keeps private
 (optional)
   ↑
-iio game state model  iioengine              Game, Scene, Entity
-(optional)            iioengine/templates/*  whole games driven by a manifest   (to come)
+iio Engine game state model iioengine              Game, Scene, Entity
+(optional)                  iioengine/templates/*  whole games driven by a manifest   (to come)
   ↑
-iio kernel            iioengine/kernel       runs anywhere
-                      iioengine/browser      needs a page
+iio Engine kernel           iioengine/kernel       runs anywhere
+                            iioengine/browser      needs a page
 
   beside all of it
-iio checks            npx iioengine check    layer imports, purity, sizes
-iio harness           iioengine/harness      headless runs, replay, timing      (to come)
-iio formats           iioengine/formats      manifest and scene schemas         (to come)
+iio Engine checks           npx iioengine check    layer imports, purity, sizes
+iio Engine harness          iioengine/harness      headless runs, replay, timing      (to come)
+iio Engine formats          iioengine/formats      manifest and scene schemas         (to come)
 ```
 
 A layer uses only what is below it. Nothing in iio imports a game or a private layer, and the kernel imports nothing from `Game`, `Scene` or `Entity`.

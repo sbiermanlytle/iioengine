@@ -83,7 +83,7 @@ entity its own `physics.body()`.
 | `bullet` | continuous collision for fast, small bodies |
 | `sensor` | detects overlaps without colliding (pockets, goals, triggers) |
 
-## How it fits with iio
+## How it fits with iio Engine
 
 - The world steps once per update, after the entities' own updates and before collision rules, and
   writes `pos`, `rotation`, `vel` and `spin` back to each entity.
