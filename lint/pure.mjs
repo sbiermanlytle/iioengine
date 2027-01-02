@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { mayHoldJsx, readsImports } from './layers.mjs'
-import { tokens } from './scan.mjs'
+import { importsOf, tokens } from './scan.mjs'
 
 /** What each rule is for and the plain way to satisfy it, by rule id. */
 export const RULES = {
@@ -25,6 +25,10 @@ export const RULES = {
   'pure/library': {
     why: 'A library beyond the language\'s own makes names of the browser or of Node exist in the pure layers.',
     fix: 'Remove the `/// <reference>`, or the import of the package that asks for it or declares them.',
+  },
+  'pure/declare': {
+    why: '`declare` tells the compiler that a value exists and adds none, so a name the pure layers may not use passes the check and fails when the code runs.',
+    fix: 'Remove the `declare` and take the value as a parameter from a layer that is not pure.',
   },
   'pure/reference': {
     why: 'A `/// <reference>` brings in names the pure layers may not use, whatever the compiler options say.',
@@ -131,6 +135,51 @@ export function referenceFindings(path, source) {
   tokens(source, (text, line) => {
     if (/^\/\/\/\s*<reference\b/.test(text)) out.push(finding('pure/reference', path, 'a /// <reference> directive', line))
   }, mayHoldJsx(path))
+  return out
+}
+
+/**
+ * Findings for stylesheets a pure file imports. The compiler takes one that has its types beside it
+ * (`a.css.d.ts`), and only a browser's build can load it.
+ */
+export function stylesheetFindings(path, source) {
+  return importsOf(source, mayHoldJsx(path))
+    .filter((item) => item.kind === 'exact' && /\.css(\?.*)?$/.test(item.specifier))
+    .map((item) => finding('pure/browser', path, `imports "${item.specifier}", a stylesheet`, item.line))
+}
+
+/**
+ * Findings for values a pure file says exist: `declare const document`, or a value in `declare
+ * global` or `declare namespace`. Types alone pass, and so does a `unique symbol`, which is a type's
+ * mark and never read.
+ */
+export function declareFindings(path, source) {
+  const list = tokens(source, undefined, mayHoldJsx(path))
+  const starts = (i) => {
+    const prev = list[i - 1]
+    return !prev || prev.line < list[i].line || ';{}'.includes(prev.text) || ['declare', 'export', 'abstract'].includes(prev.text)
+  }
+  /** Whether a declaration of a value starts at `i`: `const a`, and not a member named `const`. */
+  const declaresValue = (i) => list[i]?.kind === 'word' && VALUE_DECLARATION.has(list[i].text) && list[i + 1]?.kind === 'word' && starts(i) && !(is(list[i + 2], 'punct', ':') && is(list[i + 3], 'word', 'unique') && is(list[i + 4], 'word', 'symbol'))
+  const out = []
+  for (let i = 0; i < list.length; i++) {
+    if (!is(list[i], 'word', 'declare') || !starts(i)) continue
+    const at = is(list[i + 1], 'word', 'abstract') ? i + 2 : i + 1
+    let found = declaresValue(at) ? at : -1
+    const block = is(list[at], 'word', 'global') || (['namespace', 'module'].includes(list[at]?.text) && list[at + 1]?.kind === 'word')
+    if (block) {
+      let depth = 0
+      for (let k = at + 1; k < list.length && found < 0; k++) {
+        if (is(list[k], 'punct', '{')) depth++
+        else if (is(list[k], 'punct', '}')) {
+          if (--depth === 0) break
+        } else if (depth > 0 && declaresValue(k)) found = k
+      }
+    }
+    // `const enum A` is named after both words.
+    const name = list[is(list[found + 1], 'word', 'enum') ? found + 2 : found + 1]?.text
+    if (found >= 0) out.push(finding('pure/declare', path, `\`${name}\` is declared, and nothing here gives it a value`, list[found].line))
+  }
   return out
 }
 

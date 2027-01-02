@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
 import { assertionFindings, hasAssertions } from './assertions.mjs'
 import { importFindings, kindFinding, layerFinding, layerOf, readsImports, sizeFinding } from './layers.mjs'
-import { browserFindings, isPureSource, nameFindings, referenceFindings } from './pure.mjs'
+import { browserFindings, declareFindings, isPureSource, nameFindings, referenceFindings, stylesheetFindings } from './pure.mjs'
 
 /** Folders under the source root that are never source. */
 const SKIPPED = new Set(['node_modules', '.git'])
@@ -65,10 +65,12 @@ export function lint(dir) {
     if (hasAssertions(path)) findings.push(...assertionFindings(path, source))
     if (config.layers[layerOf(path, config) ?? '']?.pure && isPureSource(path)) {
       pure.push(path)
-      findings.push(...nameFindings(path, source), ...referenceFindings(path, source))
+      findings.push(...nameFindings(path, source), ...referenceFindings(path, source), ...stylesheetFindings(path, source), ...declareFindings(path, source))
     }
   }
-  findings.push(...browserFindings(dir, pure, config))
+  // The compiler may refuse the same import of a stylesheet: one finding says it.
+  const said = new Set(findings.filter((item) => item.rule === 'pure/browser').map((item) => `${item.file}:${item.line}`))
+  findings.push(...browserFindings(dir, pure, config).filter((item) => !said.has(`${item.file}:${item.line}`)))
   // An exception is written in the config, where a review sees it; it lets through one rule in one file.
   const kept = findings.filter((item) => !(config.allow[item.rule] ?? []).includes(item.file))
   return { ok: !kept.some((item) => item.severity === 'error'), findings: kept, files: files.length }
