@@ -26,7 +26,7 @@ promises neither may relax them, and says so.
 | the entry file | starts the game and wires the layers together | every layer |
 
 A folder imports from itself and from the layers its row names, and from nothing else. The table
-is the rule; there is no "above" or "below" to read it from. Any layer may import iio's kernel,
+is the rule; there is no "above" or "below" to read it from. Any layer may import iio Engine's kernel,
 and only the layers that are not pure may import `iioengine/browser`.
 
 **The entry file is where dependencies are wired.** It is the one file that may import every
@@ -159,13 +159,13 @@ and anything that can be rebuilt from the state are outside it, and no rule read
 | Runs on one machine | yes | |
 | Frame rates and slow frames | yes | rules never read the frame's length or how far into a tick the frame is |
 | Browsers and machines | yes | rules use only arithmetic every engine computes exactly alike: `+`, `-`, `*`, `/`, `%`, the bit operators, and `Math.sqrt`, `floor`, `ceil`, `round`, `trunc`, `abs`, `sign`, `min`, `max`, `imul`, `fround`, `clz32`. That list is all of it. Everything else on `Math` (`sin`, `cos`, `tan`, `atan`, `atan2`, `asin`, `pow`, `exp`, `expm1`, `log`, `log2`, `log10`, `sinh`, `hypot`, `cbrt` and the rest) and the `**` operator may differ in the last digit between engines, so a rule that needs one reads a table or a function the game owns |
-| Versions of the game or of iio | no | a recording and a save name the versions they were made with; a change to the rules says so, and says that hashes change |
+| Versions of the game or of iio Engine | no | a recording and a save name the versions they were made with; a change to the rules says so, and says that hashes change |
 
 A save made by an older version is still loaded, through its migration. What is not promised is
 that a recording made on an older version replays to the same state.
 
 **What holds each rule.** A rule with no check is kept by review, and says so here. Which of
-these checks iio ships, and which a game still writes for itself, is in the Status of
+these checks iio Engine ships, and which a game still writes for itself, is in the Status of
 [The linter](linter.md#status) and [The test kit](test-kit.md#status).
 
 | Rule | Held by |
@@ -238,7 +238,7 @@ What a frame looks like is not unit tested: it is looked at, compared as an imag
 
 ## Status
 
-This page is a recipe a game follows; none of it needs anything from iio that does not exist.
+This page is a recipe a game follows; none of it needs anything from iio Engine that does not exist.
 A small game built this way is in iio's repository, in
 [`templates/game/`](https://github.com/sbiermanlytle/iioengine/tree/main/templates/game): three
 layers (`sim`, `render`, `game`), commands and events, a seeded tide, its own draw loop, and tests
