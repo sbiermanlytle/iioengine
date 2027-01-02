@@ -27,7 +27,8 @@ export interface PerfRunOptions<S extends string> {
  * Whether the frames draw or one throws, `perf` is left as it was found (enabled or not) with its
  * records cleared. Throws a `RangeError`, drawing nothing, for a `frames` or `warmup` it cannot run,
  * and an `Error` if `draw` did not time exactly one frame on `perf` each time it was called, or
- * returned a promise: the figures would leave work out.
+ * returned a promise: the figures would leave work out. Work that `draw` does before `begin()` or
+ * after `end()` is not timed, and nothing says so.
  */
 export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnapshot<S> {
   const { perf, draw } = options
@@ -47,8 +48,9 @@ export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnaps
       refusePromise(draw(i), '`draw`', TIMED)
       // Checked after each: a frame timed twice would make up for one not timed at all.
       const timed = perf.frames - (i - warmup)
-      if (i >= warmup && timed !== 1) {
-        throw new Error(`iio: perfRun's frame ${i} was ${timed < 1 ? 'not timed' : 'timed more than once'}; \`draw\` must call begin() and end() once each time, on the \`perf\` it was given`)
+      if (i >= warmup && (timed !== 1 || perf.unpaired > 0)) {
+        const how = timed < 1 ? 'not timed' : timed > 1 ? 'timed more than once' : 'timed only in part'
+        throw new Error(`iio: perfRun's frame ${i} was ${how}; \`draw\` must call begin() and end() once each time, on the \`perf\` it was given`)
       }
     }
     return perf.snapshot()
