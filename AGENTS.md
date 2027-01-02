@@ -21,6 +21,7 @@ iio (which game state model to use, the kernel, the linter, the test kit, format
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
+| `templates/game/` | The reference game with a custom game state model: `src/sim/` (pure), `src/render/`, `src/game/`, its `iio.config.json` and its tests, which run with iio Engine's. It imports iio by package name only, so a copy runs unchanged against the package |
 | `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), including the spec for agents building games in `docs/architecture/`; plus the rules for changing the engine in `docs/dev-guides/` and the dated records in `docs/dev-logs/` (the design as first written, plans), which the site leaves out and nothing links to |
 | `bin/`, `lint/` | The `iioengine` command a game runs (`agents`, `lint`) and the linter behind `lint`: plain Node `.mjs` with `.d.mts` types beside them, shipped in the package |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
@@ -34,7 +35,7 @@ Node `^22.12.0 || ^24.0.0 || >=26.0.0`. `npm ci` first.
 |---|---|
 | `npm test` | Every test once (`npx vitest run tests/scene.test.ts -t "timers"` for one) |
 | `npm run coverage` | The tests with coverage; fails under the floor in `vite.config.ts` |
-| `npm run typecheck` | `tsc` over `src`, `tests`, `demos` and `docs/tutorials` |
+| `npm run typecheck` | `tsc` over `src`, `tests`, `demos`, `templates` and `docs/tutorials` |
 | `npm run lint` | iio Engine's own `iioengine lint` on `src`: the layers, that `kernel/` needs no browser, clock or chance, file sizes, and `!` |
 | `npm run build` | `dist/`: ES build of the five entries, UMD build of the core, declarations |
 | `npm run test:package` | Packs and installs the package in an empty project, as a game would |

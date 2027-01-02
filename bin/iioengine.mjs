@@ -6,7 +6,8 @@
 //   npx iioengine lint             check the game's source against iio.config.json
 //   npx iioengine lint --json      the same, as JSON
 //
-// `lint` changes nothing in the project (its one temporary file is under node_modules/.cache);
+// `lint` changes nothing in the project (its one temporary file is under node_modules/.cache,
+// beside the TypeScript it runs);
 // the linter is in ../lint/.
 //
 // `agents` works in the current directory, which must be the game project (it has a package.json).

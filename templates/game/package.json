@@ -1,0 +1,20 @@
+{
+  "name": "my-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "check": "tsc --noEmit && iioengine lint && vitest run && vite build"
+  },
+  "dependencies": {
+    "iioengine": "^2.0.0"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.0",
+    "typescript": "^5.6.0 || ^6.0.0 || ^7.0.0",
+    "vite": "^8.0.0",
+    "vitest": "^5.0.0"
+  }
+}

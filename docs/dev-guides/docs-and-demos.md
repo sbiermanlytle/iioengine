@@ -44,7 +44,8 @@ run on TypeScript 6 while the engine builds with TypeScript 7. `npm run docs:dev
 `npm run docs:build` builds it; CI runs the build, so a dead link, a broken `{@link}` in a doc
 comment, or an exported type that uses one the API doesn't export fails the PR.
 
-- The API reference (`docs/api/`) is generated from `src/index.ts` and `src/box2d/index.ts` and is
+- The API reference (`docs/api/`) is generated from the entry files (`src/index.ts`, and
+  `index.ts` in `src/box2d/`, `src/kernel/`, `src/browser/` and `src/testkit/`) and is
   not committed. Document an export by its doc comment, not on a guide page.
 - The guide pages adapt the README and `GUIDE.md` for people. When one of those
   changes, change the page that says the same thing. Code on a page that starts with
@@ -123,6 +124,21 @@ A new demo gets an entry in `demos/catalog.json` (folder, the site's slug, name,
 `demos/index.html` and iioengine.com both read, and, if it shows a feature, a mention in the
 README. `tests/demos.test.ts` keeps the catalog and the folders in step. Demos are type checked
 (`npm run typecheck` includes `demos/`), so a demo broken by an API change fails the build.
+
+## The reference game
+
+`templates/game/` is not a demo of the iio game state model: it is a whole small game with a custom game state model,
+laid out as `docs/architecture/custom-game-state-model.md` describes, and it is what that page points a reader
+at. Keep it small enough to read whole.
+
+- It imports iio Engine by package name only (`iioengine/kernel`, `iioengine/browser`,
+  `iioengine/testkit`), never by a path into `src/`, so a copy runs unchanged against the package.
+- Its own tests (`templates/game/tests/`) run with iio Engine's, and `tests/templateGame.test.ts` runs
+  the iio Engine linter on it: it passes as written, and fails when a layer rule is broken.
+- A change to its rules changes the hash recorded in its replay test. Record it again, and say so
+  in the PR.
+- When the spec in `docs/architecture/` changes how a game is laid out, this game changes in the
+  same PR.
 
 ## Demos start, preview and stop cleanly
 

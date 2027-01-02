@@ -1,0 +1,8 @@
+{
+  "root": "src",
+  "layers": {
+    "sim": { "pure": true },
+    "render": { "imports": ["sim"] },
+    "game": { "imports": ["sim"] }
+  }
+}

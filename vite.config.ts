@@ -30,7 +30,7 @@ export default defineConfig({
     sourcemap: true,
   },
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'templates/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'lint/**/*.mjs'],

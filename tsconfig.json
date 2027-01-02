@@ -20,5 +20,5 @@
       "iioengine/testkit": ["./src/testkit/index.ts"]
     }
   },
-  "include": ["src", "tests", "demos", "docs/tutorials", "vite.config.ts", "vite.umd.config.ts"]
+  "include": ["src", "tests", "demos", "templates", "docs/tutorials", "vite.config.ts", "vite.umd.config.ts"]
 }

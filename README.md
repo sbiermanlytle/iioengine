@@ -59,6 +59,11 @@ controls.
 | [`shapes`](demos/shapes/demo.ts), [`drawing`](demos/drawing/demo.ts), [`motion`](demos/motion/demo.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
 | [`box2d`](demos/box2d/demo.ts), [`billiards`](demos/billiards/demo.ts) | Box2D physics in the side-scroller and top-down views |
 
+Those are all built on the iio game state model. [`templates/game/`](templates/game/) is the other kind: a
+small game with a custom game state model (its own state, commands, tick and draw loop, on
+`iioengine/kernel`), in layers that `npx iioengine lint` holds, with tests that run it headless.
+`npm run dev` serves it at `/templates/game/`.
+
 Plus iio Engine 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe.
 
@@ -237,7 +242,7 @@ Node 22.12 or later (22, 24 or 26+, the versions Vitest 5 supports).
 ```bash
 npm install
 npm run dev         # demos at http://localhost:5173/demos/
-npm run typecheck   # tsc over src, tests, demos and the tutorials' steps
+npm run typecheck   # tsc over src, tests, demos, templates and the tutorials' steps
 npm run build       # dist/: ES build, UMD build and type declarations
 npm run docs:dev    # the docs site, with its API reference generated from the code
 ```
@@ -258,7 +263,7 @@ are hosted on `cdn.iioinc.com`, not committed; the one exception is the README's
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs every test in `tests/` once with Vitest. |
+| `npm test` | Runs every test in `tests/` and `templates/` once with Vitest. |
 | `npm run test:watch` | Vitest in watch mode: reruns the tests a change affects. |
 | `npm run coverage` | Runs the tests once with V8 coverage; fails if coverage drops under the floor in `vite.config.ts`. |
 | `npm run lint` | Runs iio Engine's own `npx iioengine lint` on `src/`, against `iio.config.json`: each layer imports only the layers below it, `src/kernel/` type-checks with no browser and names no clock or unseeded chance, and files stay under the size limit. |
