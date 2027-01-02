@@ -57,6 +57,7 @@
     "CHANGELOG.md",
     "bin",
     "lint",
+    "templates",
     "GUIDE.md"
   ],
   "sideEffects": false,

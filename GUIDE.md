@@ -8,6 +8,7 @@ Read the mental model first, then the recipe closest to the game you are making,
 mistakes. Every code block here typechecks against the package.
 
 - [Setup](#setup)
+- [Which game state model](#which-game-state-model)
 - [The mental model](#the-mental-model)
 - [Recipes](#recipes): [top-down](#top-down), [three-quarter](#three-quarter),
   [platformer](#platformer-side-scroller), [isometric](#isometric), [racer](#racer),
@@ -41,6 +42,33 @@ game.add({ pos: [0, 0], sprite: iio.rect(1, 'tomato'), behaviors: [iio.spin(1)] 
 
 `iio.start` takes a CSS selector, a container (iio Engine adds a canvas that fills it) or a `<canvas>`. The
 camera starts at world `[0, 0]`, which is the middle of the screen.
+
+## Which game state model
+
+This guide is for the **iio game state model**: `Game`, `Scene`, `Entity`, behaviours and a projection. Use
+it unless the game needs something in the list below.
+
+Build **a custom game state model** instead when at least one of these holds:
+
+- The game needs one state object of plain data, changed only by commands.
+- It must replay a session exactly, or play on from a save exactly as if it had never been saved.
+- You measured a representative scene, and an entity for each object is over the frame budget.
+- It needs drawing the entity renderer cannot do, such as a map walked in grid order or layers
+  cached as images.
+
+The size of the game, how long it will take and having computer opponents are not reasons by
+themselves. With a custom model the
+game owns its state, tick and draw loop, in layers that the linter holds, and uses iio Engine's kernel
+(`iioengine/kernel`: clock, seeded chance, noise, hex maths, projections, collision tests) under
+them:
+
+```bash
+npx iioengine init my-game
+```
+
+That lays out a small working game of this kind, with an `AGENTS.md` and topic files saying how
+its code is laid out; follow those, not this guide. How to choose, in full:
+<https://docs.iioengine.com/architecture/iio-game-state-model>.
 
 ## The mental model
 

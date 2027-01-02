@@ -131,6 +131,10 @@ README. `tests/demos.test.ts` keeps the catalog and the folders in step. Demos a
 laid out as `docs/architecture/custom-game-state-model.md` describes, and it is what that page points a reader
 at. Keep it small enough to read whole.
 
+- It ships in the package, and `npx iioengine init` copies every file of it as a new game, so
+  nothing in it may name iio Engine's repository or depend on a file outside it. Its `AGENTS.md` and
+  `docs/architecture/` are the new game's rules, not iio's. `gitignore` has no dot because npm
+  leaves a `.gitignore` out of a package; `init` writes it as `.gitignore`.
 - It imports iio Engine by package name only (`iioengine/kernel`, `iioengine/browser`,
   `iioengine/testkit`), never by a path into `src/`, so a copy runs unchanged against the package.
 - Its own tests (`templates/game/tests/`) run with iio Engine's, and `tests/templateGame.test.ts` runs

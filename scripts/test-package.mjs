@@ -309,6 +309,27 @@ console.log(dependency.Color === Color && dependency.Color.parse(new Color(1, 2,
     lintCode = e.status
   }
   check(lintCode === 1, 'npx iioengine lint exits 1 when a layer imports one it may not')
+
+  // `npx iioengine init` lays out a game from the installed package. Installed the way its README
+  // says, with this tarball as its iioengine, the game passes its own `npm run check`: its type
+  // check, the linter, its tests and its build. That needs every package it uses in its package.json.
+  execFileSync(npx, ['--no-install', 'iioengine', 'init', 'islands'], { cwd: app, encoding: 'utf8' })
+  const islands = join(app, 'islands')
+  check(existsSync(join(islands, 'AGENTS.md')) && existsSync(join(islands, '.gitignore')) && existsSync(join(islands, 'src', 'sim', 'step.ts')), 'npx iioengine init lays out a game')
+  const islandsPackage = JSON.parse(readFileSync(join(islands, 'package.json'), 'utf8'))
+  islandsPackage.dependencies.iioengine = `file:${tarball}`
+  writeFileSync(join(islands, 'package.json'), JSON.stringify(islandsPackage, null, 2))
+  let initCheck = ''
+  let initPassed = true
+  try {
+    run(['install', '--no-audit', '--no-fund'], islands)
+    initCheck = execFileSync(npm, ['run', 'check'], { cwd: islands, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  } catch (e) {
+    initPassed = false
+    initCheck = String(e.stdout) + String(e.stderr)
+    console.error(initCheck)
+  }
+  check(initPassed && initCheck.includes('10 file(s), 0 error(s), 0 warning(s)'), 'the game init lays out installs and passes its own npm run check')
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

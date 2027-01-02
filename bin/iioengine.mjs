@@ -5,6 +5,7 @@
 //   npx iioengine agents --dry-run  print what it would change, change nothing
 //   npx iioengine lint             check the game's source against iio.config.json
 //   npx iioengine lint --json      the same, as JSON
+//   npx iioengine init [folder]     lay out a new game with a custom game state model (./init.mjs)
 //
 // `lint` changes nothing in the project (its one temporary file is under node_modules/.cache,
 // beside the TypeScript it runs);
@@ -27,6 +28,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFile
 import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runLintCommand } from '../lint/index.mjs'
+import { init } from './init.mjs'
 
 const START = '<!-- iioengine:start -->'
 const END = '<!-- iioengine:end -->'
@@ -56,6 +58,7 @@ ${END}`
 
 const USAGE = `Usage: npx iioengine agents [--dry-run]
        npx iioengine lint [--json]
+       npx iioengine init [folder] [--dry-run]
 
 agents  Points the coding agents in this game project at iioengine's guide (${GUIDE}):
         adds a marked section to AGENTS.md (creating it, and CLAUDE.md with @AGENTS.md, if missing)
@@ -65,7 +68,11 @@ lint    Checks the game's source against iio.config.json: which folder imports w
         of file, file sizes, that the pure layers need no browser, clock or chance, and that \`!\`
         is used only as list[i]!. Exits 1 when a rule is broken.
 
-  --dry-run   agents: print what would change without writing anything
+init    Lays out a new game with a custom game state model in the folder (this one when none is given):
+        layers with an iio.config.json, a small game that runs, its tests, AGENTS.md and
+        docs/architecture/. Only creates files; if one is in the way it writes nothing.
+
+  --dry-run   agents, init: print what would change without writing anything
   --json      lint: print the result as JSON, each finding with its rule, reason and fix
   --help      show this message
   --version   print the installed iioengine version`
@@ -215,9 +222,10 @@ function version() {
 const args = process.argv.slice(2)
 const flags = new Set(args.filter((a) => a.startsWith('-')))
 const commands = args.filter((a) => !a.startsWith('-'))
-const command = commands.length === 1 ? commands[0] : undefined
+// `init` takes the folder to write to as a second word; no other command takes one.
+const command = commands.length === 1 || (commands.length === 2 && commands[0] === 'init') ? commands[0] : undefined
 /** The options each command takes, besides --help and --version. */
-const OPTIONS = { agents: ['--dry-run'], lint: ['--json'] }
+const OPTIONS = { agents: ['--dry-run'], lint: ['--json'], init: ['--dry-run'] }
 const allowed = ['--help', '-h', '--version', '-v', ...(OPTIONS[command] ?? [])]
 const unknown = [...flags].filter((f) => !allowed.includes(f))
 
@@ -230,6 +238,8 @@ if (flags.has('--version') || flags.has('-v')) {
   process.exitCode = 1
 } else if (command === 'lint') {
   process.exitCode = runLintCommand([...flags], process.cwd())
+} else if (command === 'init') {
+  process.exitCode = init(commands[1] ?? '.', flags.has('--dry-run'))
 } else {
   process.exitCode = agents(process.cwd(), flags.has('--dry-run'))
 }

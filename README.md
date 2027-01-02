@@ -228,6 +228,13 @@ this line to your `AGENTS.md` (or `CLAUDE.md`) by hand:
 This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing game code.
 ```
 
+To start a game with a custom game state model (its own state, tick and draw loop on `iioengine/kernel`,
+in checked layers, with rules for agents):
+
+```bash
+npx iioengine init my-game
+```
+
 A game with layers of its own can hold them to their rules with `npx iioengine lint`, which reads
 the layer table and size limits from an `iio.config.json` in the game's root and exits 1 when a
 folder imports one it may not. [The linter](https://docs.iioengine.com/architecture/linter)

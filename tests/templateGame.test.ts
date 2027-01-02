@@ -25,7 +25,7 @@ const rules = () => lint(game).findings.map((item) => `${item.rule} ${item.file}
 
 describe('templates/game', () => {
   it('passes the linter, its pure layer type-checked with no browser', () => {
-    expect(lint(game)).toEqual({ ok: true, findings: [], files: 9 })
+    expect(lint(game)).toEqual({ ok: true, findings: [], files: 10 })
   })
 
   it('fails when the simulation imports drawing', () => {

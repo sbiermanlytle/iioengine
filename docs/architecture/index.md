@@ -96,9 +96,10 @@ Available today:
   ([The test kit](test-kit.md)).
 - `npx iioengine lint`, which holds a game's layers to their rules ([The linter](linter.md)).
   iio Engine's own source is held by it: the kernel is a layer that type-checks with no browser.
+- `npx iioengine init`, which lays out a new game with a custom game state model
+  ([A custom game state model](custom-game-state-model.md)).
 
 To come:
 
 - `iioengine/formats` and `iioengine/templates/*`.
-- `npx iioengine init`.
 - Varia MCP, described in [Formats and MCP](formats-and-mcp.md).

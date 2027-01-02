@@ -41,6 +41,15 @@ installed version.
 [Architecture](../architecture/index.md) is the spec for a game built on iio Engine: when the iio game state model
 is the right base and when a game should have a custom game state model, and the layers, the linter and the test kit for the second kind. Parts of it describe iio as designed; each page says what exists today.
 
+To start a game with a custom game state model, lay out a small working one:
+
+```bash
+npx iioengine init my-game
+```
+
+It creates the game in `my-game/`, with its tests, an `AGENTS.md`, topic files saying how its code
+is laid out, and one `npm run check` that runs everything. It writes nothing if a file is in the way.
+
 A game with layers of its own holds them to their rules with one command:
 
 ```bash

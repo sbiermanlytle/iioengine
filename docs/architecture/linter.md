@@ -169,8 +169,12 @@ A game with [a custom game state model](custom-game-state-model.md) keeps its ru
 - **A short note per source folder** for the invariants that break silently there, loaded only
   when working in that folder.
 
-`npx iioengine init` (to come) lays this out for a new game, with the config, the linter wired into
-one `npm run check`, and a minimal game that runs.
+`npx iioengine init [folder]` lays this out for a new game: `AGENTS.md` as an index, topic files
+in `docs/architecture/` (overview, conventions, simulation, rendering, testing), a note in
+`src/sim/`, `iio.config.json`, the linter wired into one `npm run check`, and a small game that
+runs, with its tests. It only creates files: if one it would write is already there it writes
+nothing and lists what is in the way, except a `package.json`, which it leaves alone and says what
+to add to. `--dry-run` prints what it would create.
 
 ## One command before a commit
 
@@ -185,6 +189,4 @@ failed check still commits.
 
 To come: the determinism check run by `npx iioengine lint` itself, and the rule that the docs' layer table matches the config. A game that wants those now writes them as scripts in its own repository.
 
-**The agent docs.** True today: `npx iioengine agents`, which points a game's agents at the guide for the iio game state model.
-
-To come: `npx iioengine init`. Until then a game lays these files out by hand.
+**The agent docs.** True today: `npx iioengine init`, which lays these files out for a new game, and `npx iioengine agents`, which points a game's agents at the guide for the iio game state model.
