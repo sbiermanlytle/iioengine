@@ -1,4 +1,4 @@
-// `npx iioengine init [folder]`: lays out a new game with a top of its own, from templates/game in
+// `npx iioengine init [folder]`: lays out a new game with a custom game state model, from templates/game in
 // the package. Plain Node, no dependencies. It only ever creates files: one that exists is never
 // changed, and if any file it would write is already there it writes nothing.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -82,7 +82,7 @@ export function init(target, dryRun, out = console) {
     return 0
   }
   const there = root === resolve('.') ? '' : `cd ${target} && `
-  out.log(`\nA game with a top of its own is in ${root}. Next:`)
+  out.log(`\nA game with a custom game state model is in ${root}. Next:`)
   out.log(`  ${there}npm install`)
   out.log('  npm run check   # type check, layer checks, tests and build')
   out.log('  npm run dev     # the game, in a browser')

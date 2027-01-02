@@ -2,9 +2,9 @@
 
 Part of [Architecture](index.md).
 
-The kernel is the part of iio every top stands on: small modules that are tested, measured and
-usable one at a time. The entity top is built on it, and a game with
-[a top of its own](bespoke-top.md) imports it directly.
+The kernel is the part of iio everything else stands on: small modules that are tested, measured and
+usable one at a time. The iio game state model is built on it, and a game with
+[a custom game state model](custom-game-state-model.md) imports it directly.
 
 ## Two entries
 
@@ -20,13 +20,13 @@ with no browser types.
 
 - **It holds something hard to get right.** An algorithm, a fact about browsers, a piece of maths
   with edge cases: something a game would otherwise write, and get subtly wrong, and test. A
-  shorter spelling of something easy does not belong here; a top may add one for itself.
-- **It imports nothing from a top.** `Game`, `Scene` and `Entity` are built on the kernel, never
+  shorter spelling of something easy does not belong here; a game, or iio's game state model, may add one for itself.
+- **It imports nothing from what is built on it.** `Game`, `Scene` and `Entity` are built on the kernel, never
   the other way round.
 - **It can be used alone**, through its documented methods and nothing else. Taking the clock does
   not bring a scene with it, and no module needs a caller to reach for something marked internal.
 - **It takes the strict form.** Explicit options, `out` arguments in place of new objects, no
-  module-level state. Where a top wants a default or a shorter call, the top wraps the kernel.
+  module-level state. Where a game or iio's game state model wants a default or a shorter call, it wraps the kernel.
 - **It states its cost**: what it allocates, and when.
 - **It is exported and documented.** Every export has a doc comment with the unit of each number.
 - **No runtime dependencies.**
@@ -51,11 +51,11 @@ with no browser types.
 ## What stays in a game
 
 Its state layout, its rules, its draw passes, its pathfinding, its panels. These fit one game, and
-writing them for that game is the point of a top of its own.
+writing them for that game is the point of a custom game state model.
 
 Code moves from a game into the kernel only when all of these hold:
 
-- Two tops use it: the entity top and a game, or two games.
+- Two users need it: iio's game state model and a game, or two games.
 - The game that gives it up ends with fewer lines, and its own checks still pass.
 - A measurement on the same machine shows no slowdown beyond the noise.
 - It arrives with its tests, its doc comments and its cost stated.
@@ -65,7 +65,7 @@ Code moves from a game into the kernel only when all of these hold:
 ## Status
 
 True today: both entries. `iioengine` exports everything in them too, as the same objects, so a
-game on the entity top never needs them.
+game that uses the iio game state model never needs them.
 
 | Module | `iioengine/kernel` |
 |---|---|
@@ -79,7 +79,7 @@ game on the entity top never needs them.
 
 | Module | `iioengine/browser` |
 |---|---|
-| Input | `Input`. Its owner steps it: `update()` at the start of each tick, `endStep()` at the end, `destroy()` when done. `Game` does this for the entity top; a game with a loop of its own does it itself |
+| Input | `Input`. Its owner steps it: `update()` at the start of each tick, `endStep()` at the end, `destroy()` when done. `Game` does this for the iio game state model; a game with a loop of its own does it itself |
 | Assets | `Assets`, `Sound`. A game with no `Game` calls `assets.unlockAudio()` itself on the player's first key or pointer press (`input.onFirstGesture`) |
 | Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
 | Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |

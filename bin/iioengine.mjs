@@ -5,7 +5,7 @@
 //   npx iioengine agents --dry-run  print what it would change, change nothing
 //   npx iioengine check             check the game's source against iio.config.json
 //   npx iioengine check --json      the same, as JSON
-//   npx iioengine init [folder]     lay out a new game with a top of its own (./init.mjs)
+//   npx iioengine init [folder]     lay out a new game with a custom game state model (./init.mjs)
 //
 // `check` changes nothing in the project (its one temporary file is under node_modules/.cache,
 // beside the TypeScript it runs);
@@ -68,7 +68,7 @@ check   Checks the game's source against iio.config.json: which folder imports w
         of file, file sizes, that the pure layers need no browser, clock or chance, and that \`!\`
         is used only as list[i]!. Exits 1 when a rule is broken.
 
-init    Lays out a new game with a top of its own in the folder (this one when none is given):
+init    Lays out a new game with a custom game state model in the folder (this one when none is given):
         layers with an iio.config.json, a small game that runs, its tests, AGENTS.md and
         docs/architecture/. Only creates files; if one is in the way it writes nothing.
 

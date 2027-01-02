@@ -60,14 +60,14 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - `CameraTarget`, the type of what `camera.follow()` takes: anything with a `worldPos(out)` and a
   `removed` flag. An `Entity` is one, as before.
 
-- **`npx iioengine init [folder]`** lays out a new game with a top of its own: the reference game
+- **`npx iioengine init [folder]`** lays out a new game with a custom game state model: the reference game
   below, with an `AGENTS.md` index, topic files in `docs/architecture/`, `iio.config.json` and one
   `npm run check`. It only creates files, and writes nothing if one is in the way. `--dry-run`
   prints what it would create.
 - `Input` and `Camera` work with no `Game`: `Input.update()` and `endStep()`, and
   `Camera.savePrev()` and `update()`, are documented public methods, for a game with a loop of
   its own to call at the start and end of each tick.
-- **A reference game with a top of its own**, in `templates/game/` of the repository: islands on
+- **A reference game with a custom game state model**, in `templates/game/` of the repository: islands on
   a hex grid, with its own state, commands, tick and draw loop on `iioengine/kernel`, layers that
   `npx iioengine check` holds, and tests that run it headless with `iioengine/harness`.
 - `npx iioengine check` finds the game's TypeScript in a folder above the game too, so a game
@@ -89,7 +89,7 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   Each game's last step is its demo's `demo.ts`. The view guides link to their tutorials.
 - The Tic-Tac-Toe demo takes clicks with `game.onClick` on its nine squares, as its tutorial
   teaches, instead of finding the square under the pointer itself.
-- **An architecture spec** on the docs site, for agents building games: which top to build on (the
+- **An architecture spec** on the docs site, for agents building games: which game state model to build on (the
   entity API, a template, or an engine of the game's own), the kernel, checks, the harness,
   formats and MCP, and private layers. It describes iio as designed; each page's Status section
   says what exists today and what is to come.

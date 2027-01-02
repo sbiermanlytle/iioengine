@@ -8,7 +8,7 @@ Read the mental model first, then the recipe closest to the game you are making,
 mistakes. Every code block here typechecks against the package.
 
 - [Setup](#setup)
-- [Which top](#which-top)
+- [Which game state model](#which-game-state-model)
 - [The mental model](#the-mental-model)
 - [Recipes](#recipes): [top-down](#top-down), [three-quarter](#three-quarter),
   [platformer](#platformer-side-scroller), [isometric](#isometric), [racer](#racer),
@@ -43,13 +43,13 @@ game.add({ pos: [0, 0], sprite: iio.rect(1, 'tomato'), behaviors: [iio.spin(1)] 
 `iio.start` takes a CSS selector, a container (iio adds a canvas that fills it) or a `<canvas>`. The
 camera starts at world `[0, 0]`, which is the middle of the screen.
 
-## Which top
+## Which game state model
 
-This guide is for the **entity top**: `Game`, `Scene`, `Entity`, behaviours and a projection. Use
+This guide is for the **iio game state model**: `Game`, `Scene`, `Entity`, behaviours and a projection. Use
 it for a small or medium game (an arcade game, a board game, a platformer, a racer), where iio's
 update order and draw loop suit the game.
 
-Build **a top of your own** instead when the game is a simulation that must replay exactly (a
+Build **a custom game state model** instead when the game is a simulation that must replay exactly (a
 strategy game, a city builder, anything with saves that must still load), draws thousands of
 tiles a frame with its own caches, or will grow past what one agent can hold in mind. Then the
 game owns its state, tick and draw loop, in layers that a check holds, and uses iio's kernel
@@ -62,7 +62,7 @@ npx iioengine init my-game
 
 That lays out a small working game of this kind, with an `AGENTS.md` and topic files saying how
 its code is laid out; follow those, not this guide. How to choose, in full:
-<https://docs.iioengine.com/architecture/tops>.
+<https://docs.iioengine.com/architecture/game-state-model>.
 
 ## The mental model
 
@@ -789,7 +789,7 @@ export function mountGame(el: HTMLElement): () => void {
   <https://github.com/sbiermanlytle/iioengine/tree/main/demos>. `explore` (top-down and isometric),
   `garden` (three-quarter), `platformer`, `racer`, `minesweeper`, `tictactoe`, `snake`, `life`,
   `scrollshooter`, `box2d` and `billiards` (physics), `shapes`, `drawing`, `motion`.
-- **The architecture spec** (which top to build on, the kernel, checks, the harness, formats):
+- **The architecture spec** (which game state model to build on, the kernel, checks, the harness, formats):
   <https://docs.iioengine.com/architecture/>. It marks what is not built yet.
 - **Issues**: <https://github.com/sbiermanlytle/iioengine/issues>.
 

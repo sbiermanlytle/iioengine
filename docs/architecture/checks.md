@@ -110,7 +110,7 @@ wrongly refuses, code written the plain way.
 
 ## The specs a game keeps
 
-A game with [a top of its own](bespoke-top.md) keeps its rules where every session reads them.
+A game with [a custom game state model](custom-game-state-model.md) keeps its rules where every session reads them.
 
 - **`AGENTS.md` is an index only.** It is the one file loaded in every session, so it holds a table
   of topic files and when to read each, not the rules themselves. `CLAUDE.md` imports it.
@@ -141,6 +141,6 @@ failed check still commits.
 
 True today: `npx iioengine check` with the layers, kinds, purity, sizes and assertions checks,
 `--json`, and `iio.config.json`; `npx iioengine init`; `npx iioengine agents`, which points a game's agents at the guide
-for the entity top.
+for the iio game state model.
 
-To come: the determinism check run by `npx iioengine check` itself; the check that the docs' layer table matches the config; and a rule that refuses, in pure layers, the `Math` functions and the `**` operator that JavaScript engines do not all compute alike ([the determinism contract](bespoke-top.md#determinism) lists the ones that are exact). A game that wants those now writes them as scripts in its own repository.
+To come: the determinism check run by `npx iioengine check` itself; the check that the docs' layer table matches the config; and a rule that refuses, in pure layers, the `Math` functions and the `**` operator that JavaScript engines do not all compute alike ([the determinism contract](custom-game-state-model.md#determinism) lists the ones that are exact). A game that wants those now writes them as scripts in its own repository.
