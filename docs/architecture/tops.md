@@ -10,7 +10,7 @@ rewriting the game.
 
 | Top | What owns the game | Use it for |
 |---|---|---|
-| **The entity top** (`iioengine`) | iio. A `Scene` holds `Entity` objects; behaviours and collision handlers change them; `Game` projects, sorts and draws every entity each frame | a small game, a demo, a tutorial, a preview: tens to hundreds of things on screen, rules that fit behaviours and handlers |
+| **The entity top** (`iioengine`) | iio. A `Scene` holds `Entity` objects; behaviours and collision handlers change them; `Game` projects, sorts and draws every entity each frame | a small game, a demo, a tutorial, a preview: as many things as it draws within the frame budget, which a game measures and does not guess, rules that fit behaviours and handlers |
 | **A template** (`iioengine/templates/*`, to come) | iio. A whole game is started from a manifest of images and settings | showing art in a playable scene with no game code |
 | **A top of the game's own** | the game. Its state, tick and render loop are written for it, on the kernel | a game whose rules need a state of their own: a simulation that must replay exactly, a map of thousands of tiles, drawing the entity renderer cannot organize |
 
@@ -38,8 +38,15 @@ A game's size, its length of development or its having opponents is not a reason
 none of the four holds, the entity top is the right choice, and a game that outgrows it will know
 which of the four it hit.
 
-Do not mix them. A game with its own top does not also keep a `Scene` of entities mirroring its
-state: every thing would be stored twice and copied each tick. It uses kernel modules directly.
+Do not keep the state twice. A large game with its own top does not also keep a `Scene` of
+entities mirroring its state: every thing would be stored twice and copied each tick. It uses
+kernel modules directly.
+
+One mix is sound, for a small game that needs the first two reasons and not the last two: **its
+own pure state and tick, with the entity top as the picture.** The rules live in the game's
+state and are changed only by commands; entities are made from that state to show it, and
+`Game` supplies input, the camera and drawing. The rule that keeps it sound: no game rule ever
+reads an entity. The cost is the copying, which is why it stops at a small game.
 
 ## What each top gives up
 
