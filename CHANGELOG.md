@@ -75,6 +75,10 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
   exported from `iioengine` moved or changed.
 - `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.
+- `Loop` reads `step` once, when it is created. Changing it on the options object afterwards, which
+  was never documented, has no effect.
+- `Loop` counts a frame time earlier than the last one as no time passed. It used to draw with an
+  alpha below 0 and run its next updates late.
 
 ### Docs
 
