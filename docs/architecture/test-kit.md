@@ -2,7 +2,7 @@
 
 Part of [Architecture](index.md).
 
-The test kit is how you show a change works without a person looking: it steps a game with no browser, hashes its state, replays a session and times it. A claim that a game still plays, still gives the same result, or is no slower comes with a test kit result.
+The test kit is how you show a change works without a person looking: it steps a game with no browser, hashes its state, replays a session and times it. A claim that a game still plays, still gives the same result, or is no slower comes with a test kit result. [The linter](linter.md) is the other tool: it reads the code without running it.
 
 ## The tools
 
