@@ -110,8 +110,10 @@ tests and bug reports all rest on it, so it is written as a contract and not lef
 - Commands queued for the same tick are applied in the order they were issued. Where there are
   several sources, the order between sources is fixed and written down (players by their number,
   lowest first), never the order in which they happened to arrive.
-- A recording is everything needed to build tick zero, then a list of `(tick, command)`: the tick
-  at which each was applied. Tick zero is the seed **and** whatever else the first state is made
+- A recording is everything needed to build tick zero, a list of `(tick, command)`, giving the
+  tick at which each was checked, and **the tick it ends at**. A session goes on after its last
+  command, and a replay runs to the end tick, whether that is one tick after the last command,
+  five hundred, or a recording with no commands at all. Tick zero is the seed **and** whatever else the first state is made
   from: the map or scenario, the difficulty, the rules' settings, each named with its version, or
   else the first state itself. The same seed on a different map is a different game.
 - A recording holds every command issued, refused or not. Whether one is refused follows from
@@ -145,8 +147,10 @@ and anything that can be rebuilt from the state are outside it, and no rule read
   commands, never from the frame, a timer or the order a network or a worker answered in.
 - `NaN` and infinities are never stored.
 - `-0` is an ordinary result of a multiply, and replays the same everywhere. What loses it is a
-  save written as JSON, which writes `-0` as `0`. So the save's reader and writer keep it, or the
-  game's hash counts the two as one; either way the save-halfway test is what shows it.
+  save written as JSON, which writes `-0` as `0`, and a rule can tell the two apart (`1 / x`,
+  `Object.is`, `Math.sign`). So **the save's writer and reader keep `-0`**, or the game turns it
+  into `0` at the point a number is stored in the state. Making the hash count the two as one is
+  not enough: two states would hash alike and then play differently.
 
 **How far it holds.**
 
@@ -154,31 +158,48 @@ and anything that can be rebuilt from the state are outside it, and no rule read
 |---|---|---|
 | Runs on one machine | yes | |
 | Frame rates and slow frames | yes | rules never read the frame's length or how far into a tick the frame is |
-| Browsers and machines | yes | rules use only arithmetic every engine computes exactly alike: `+`, `-`, `*`, `/`, `%`, the bit operators, and `Math.sqrt`, `floor`, `ceil`, `round`, `trunc`, `abs`, `sign`, `min`, `max`, `imul`, `fround`, `clz32`. `Math.sin`, `cos`, `tan`, `atan2`, `pow`, `exp`, `log`, `hypot`, `cbrt` and the `**` operator may differ in the last digit between engines, so a rule that needs one reads a table or a function the game owns |
+| Browsers and machines | yes | rules use only arithmetic every engine computes exactly alike: `+`, `-`, `*`, `/`, `%`, the bit operators, and `Math.sqrt`, `floor`, `ceil`, `round`, `trunc`, `abs`, `sign`, `min`, `max`, `imul`, `fround`, `clz32`. That list is all of it. Everything else on `Math` (`sin`, `cos`, `tan`, `atan`, `atan2`, `asin`, `pow`, `exp`, `expm1`, `log`, `log2`, `log10`, `sinh`, `hypot`, `cbrt` and the rest) and the `**` operator may differ in the last digit between engines, so a rule that needs one reads a table or a function the game owns |
 | Versions of the game or of iio | no | a recording and a save name the versions they were made with; a change to the rules says so, and says that hashes change |
 
 A save made by an older version is still loaded, through its migration. What is not promised is
 that a recording made on an older version replays to the same state.
 
-**What holds each rule.** A rule with no check is kept by review, and says so here.
+**What holds each rule.** A rule with no check is kept by review, and says so here. Which of
+these checks iio ships, and which a game still writes for itself, is in the Status of
+[Checks and specs](checks.md#status) and [The harness](harness.md#status).
 
 | Rule | Held by |
 |---|---|
-| No clock, no unseeded chance, no browser in the pure layers | [the purity check](checks.md) |
+| No browser in the pure layers | [the purity check](checks.md), which type-checks them with no browser types |
+| No clock, no unseeded chance, no formatting by the machine's language in the pure layers | [the lint rules](checks.md), by name: the type-check cannot see them, since they are part of the language |
 | The same seed and commands reach the same state, at every tick | the determinism tests below |
 | Frame timing cannot reach the rules | the frame-rate test |
-| A save holds everything a later tick reads; `-0` survives it | the save-halfway test |
+| A save holds everything a later tick reads | the save-halfway test |
+| `-0` survives a save | the save-halfway test, only if the state holds a `-0` at the point it is saved: put one in the fixture |
 | No class instances or functions in the state | the state hash, which refuses them |
 | A rule changed by accident | the kept hash |
-| Only exact arithmetic in the rules | not checked today; a test on one machine cannot see it. A check that refuses the other `Math` functions and `**` in pure layers is to come |
+| Only exact arithmetic in the rules | not checked; a test on one machine cannot see it. A lint rule that refuses the other `Math` functions and `**` in pure layers is to come |
 | No shared objects; primitive keys in maps and sets | not checked; the save-halfway test catches most cases |
 | No `NaN` or infinity stored; no rule depending on key order; no module-level state | not checked |
 
 **What a game's simulation exposes.** Its tests, a headless run and a replay all drive the game
-through the same few functions, exported by the pure layers and needing no page: make the first
-state, queue a command, advance one tick, and save and load. They are imported directly by the
-tests and by [the harness](harness.md); the entry file in the layer table is the page's, and a
-headless run does not go through it.
+through the same few functions, exported by the pure layers and needing no page. The names are
+the game's; the shape is this:
+
+```ts
+/** Everything tick zero is built from: the seed, and the map, difficulty and settings. */
+declare function createState(setup: Setup): State
+/** Queues a command for the next tick. Changes nothing else. */
+declare function issue(state: State, command: Command): void
+/** Applies the queued commands, then runs the rules, once. Takes no time. */
+declare function step(state: State): void
+declare function save(state: State): string
+/** A state, or why the text is not one. Never a cast. */
+declare function load(text: string): State | { errors: string[] }
+```
+
+They are imported directly by the tests and by [the harness](harness.md); the entry file in the
+layer table is the page's, and a headless run does not go through it.
 
 ## Saves
 
