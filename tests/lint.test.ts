@@ -645,6 +645,10 @@ describe('type-checking the pure layers with no browser', () => {
     expect(rules()).toEqual(['pure/browser src/sim/later.ts:2', 'pure/browser src/sim/title.ts:1'])
   })
 
+  it('refuses a name that is spread', () => {
+    expect(nameFindings('src/sim/a.ts', 'const keys = [...Reflect.ownKeys(o)]').map((found) => found.rule)).toEqual(['pure/reach'])
+  })
+
   it('reads the code of an element in a pure layer, and not its text', () => {
     const source = "export const a = <p>Today's Date {Date.now()}</p>\nexport const b = Date.now()\n"
     expect(nameFindings('src/sim/a.tsx', source).map((found) => found.line)).toEqual([1, 2])
