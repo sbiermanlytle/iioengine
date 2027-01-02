@@ -95,9 +95,9 @@ line. Give it another name, such as `load`.
 
 It runs the game's own `tsc` over the pure layers' TypeScript and JavaScript files and whatever they import, with the
 game's `tsconfig.json` but only the language's library and no ambient types, so the game needs
-TypeScript installed. Test files (`*.test.ts`, and the like for the other endings) are left out: they may use the test runner.
-When `tsconfig.json` only points at other projects with `references`, as Vite lays one out, it uses
-the one of those that holds the pure layers. Options of the game's that turn checking off or write
+TypeScript installed, there or in a folder above it. Test files (`*.test.ts`, and the like for the other endings) are left out: they may use the test runner.
+When `tsconfig.json` only points at other projects with `references`, as Vite lays one out, each file
+is checked with the one of those that holds it. Options of the game's that turn checking off or write
 files (`noCheck`, `declaration` and the like) do not count here.
 
 A package the pure layers import fails the rule when its types declare values for every file, as
@@ -111,6 +111,9 @@ It refuses any import of a stylesheet there, and a `declare` of a value (`declar
 in `declare global`), which makes the compiler take a name that does not exist when the code runs. A
 `declare` of types alone passes, and so does `declare const brand: unique symbol`.
 
+It refuses the comments that hide the compiler's errors there, `@ts-nocheck`, `@ts-ignore` and
+`@ts-expect-error`, since a browser's name would pass behind one.
+
 By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` and `localeCompare`;
 and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
 `globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
@@ -121,7 +124,7 @@ pure layer imports does when it runs, browser types named in a package's own typ
 neither code nor a stylesheet for its effect alone (`import './a.png'`).
 
 It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
-names written as text, `new Date(value)` with a value, an `import type` from a stylesheet or from an
+names written as text, `new Date(value)` with a value, a `@ts-expect-error` over an error that has nothing to do with the browser, an `import type` from a stylesheet or from an
 entry of iio Engine other than the kernel, and a `declare` of
 a constant the build fills in, which does not exist where there is no build.
 
