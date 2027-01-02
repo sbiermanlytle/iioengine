@@ -16,7 +16,7 @@ beforeEach(() => {
   symlinkSync(join(repo, 'node_modules'), join(game, 'node_modules'))
   // In a real game `iioengine` is installed; here its entries are read from this repository's source.
   const tsconfig = JSON.parse(readFileSync(join(game, 'tsconfig.json'), 'utf8')) as { compilerOptions: Record<string, unknown> }
-  tsconfig.compilerOptions['paths'] = Object.fromEntries(['kernel', 'browser', 'harness'].map((entry) => [`iioengine/${entry}`, [join(repo, `src/${entry}/index.ts`)]]))
+  tsconfig.compilerOptions['paths'] = Object.fromEntries(['kernel', 'browser', 'testkit'].map((entry) => [`iioengine/${entry}`, [join(repo, `src/${entry}/index.ts`)]]))
   writeFileSync(join(game, 'tsconfig.json'), JSON.stringify(tsconfig))
 })
 afterEach(() => rmSync(game, { recursive: true, force: true }))

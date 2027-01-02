@@ -9,7 +9,7 @@ instead of picking one.
 |---|---|---|
 | `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
-| `docs/architecture/` | The spec for agents building games on iio: the layers, the tops, the kernel, checks, the harness, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
+| `docs/architecture/` | The spec for agents building games on iio: the layers, the tops, the kernel, checks, the test kit, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
 | `docs/dev-guides/` | These rules, and the current word on how the engine's own code is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
 | `docs/dev-logs/` | Dated records: the design as first written, plans | never, once written |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |
@@ -45,7 +45,7 @@ run on TypeScript 6 while the engine builds with TypeScript 7. `npm run docs:dev
 comment, or an exported type that uses one the API doesn't export fails the PR.
 
 - The API reference (`docs/api/`) is generated from the entry files (`src/index.ts`, and
-  `index.ts` in `src/box2d/`, `src/kernel/`, `src/browser/` and `src/harness/`) and is
+  `index.ts` in `src/box2d/`, `src/kernel/`, `src/browser/` and `src/testkit/`) and is
   not committed. Document an export by its doc comment, not on a guide page.
 - The guide pages adapt the README and `GUIDE.md` for people. When one of those
   changes, change the page that says the same thing. Code on a page that starts with
@@ -132,7 +132,7 @@ laid out as `docs/architecture/custom-game-state-model.md` describes, and it is 
 at. Keep it small enough to read whole.
 
 - It imports iio by package name only (`iioengine/kernel`, `iioengine/browser`,
-  `iioengine/harness`), never by a path into `src/`, so a copy runs unchanged against the package.
+  `iioengine/testkit`), never by a path into `src/`, so a copy runs unchanged against the package.
 - Its own tests (`templates/game/tests/`) run with iio's, and `tests/templateGame.test.ts` runs
   iio's checks on it: they pass as it is written, and fail when a layer rule is broken.
 - A change to its rules changes the hash recorded in its replay test. Record it again, and say so

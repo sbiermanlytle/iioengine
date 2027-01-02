@@ -45,7 +45,7 @@ try {
   for (const file of scripts) {
     check(!readFileSync(join(dist, file), 'utf8').includes('box2d3-wasm'), `dist/${file} does not reference box2d3-wasm`)
   }
-  for (const entry of ['kernel', 'browser', 'harness']) {
+  for (const entry of ['kernel', 'browser', 'testkit']) {
     check(existsSync(join(dist, `${entry}.js`)) && existsSync(join(dist, entry, 'index.d.ts')), `dist/${entry}.js and its declarations are present`)
   }
   check(existsSync(join(dist, 'box2d.js')), 'dist/box2d.js is present')

@@ -1,5 +1,5 @@
 // The rules, run with no browser. `npm run check` runs these after the layer checks.
-import { checkDeterminism, hashState, replay, runHeadless, type Recording } from 'iioengine/harness'
+import { checkDeterminism, hashState, replay, runHeadless, type Recording } from 'iioengine/testkit'
 import { describe, expect, it } from 'vitest'
 import { issue, type Command } from '../src/sim/commands'
 import { createGame, MAX_LEVEL } from '../src/sim/state'
