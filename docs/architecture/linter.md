@@ -88,6 +88,10 @@ It refuses although harmless: any `import()` or `require()` whose path is not on
 with import text in it that starts a line after a type or a `declare` with no semicolon, a labelled
 block or a `break` to a label. The line of a finding does not count the Unicode line separators.
 
+A parameter named `require` with no type is read as the real one, which is how a module's wrapper is handed it
+(`define((require) => …)`), so a call of it is refused even where it is something else. Give the parameter
+another name or, in TypeScript, a type.
+
 A method named `import` may be refused too, wherever it stands: without parsing the whole
 file it can read as a call, as one does after a field with no semicolon or with its `{` on the next
 line. Give it another name, such as `load`.
