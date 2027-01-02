@@ -12,8 +12,8 @@ npm install iioengine
 ```
 
 iio Engine ships as an ES module with TypeScript types, and has no runtime dependencies. There is also a
-UMD build, `dist/iio.umd.cjs`, for `<script>` tags and older tools. `require` works too: in Node it
-loads the ES module.
+UMD build, `dist/iio.umd.cjs`, for `<script>` tags and older tools. `require` works too: in Node and
+in bundlers such as Vite it loads the ES module.
 
 ## A first game
 
