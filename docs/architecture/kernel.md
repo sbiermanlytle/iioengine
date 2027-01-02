@@ -72,9 +72,9 @@ inside the entity top, because `Game` drives them each step.
 | Module | Import today from `iioengine` |
 |---|---|
 | Clock | `Loop` |
-| Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
-| Collision tests | `overlap`, `SpatialHash` |
-| Assets | `Assets` |
+| Projections | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, with a `CameraView` the game fills in itself |
+| Collision tests | `overlap`; `SpatialHash`, which builds a string key per cell and returns a new `Set` per query, so it is for setup and occasional queries, not for code that runs per thing per frame |
+| Assets | `Assets`. The game calls `assets.unlockAudio()` itself on the player's first key or pointer press; `Game` does that for the entity top |
 | Drawing | `CanvasRenderer`, the `Renderer` type |
 
 **Need the entity top today.** Do not build a top of your own on these yet:
@@ -82,6 +82,7 @@ inside the entity top, because `Game` drives them each step.
 | Export | Why | What a game with its own top does until the kernel has it |
 |---|---|---|
 | `Input` | `Game` calls two internal methods on it every step. Without them a press handler never fires and `wasPressed()` stays true from one tick to the next | Writes its own adapters: listeners on its canvas that turn device events into the game's actions, queued and handed to the tick ([A game with its own engine](bespoke-top.md#input)). They are short, and they are the game's to test |
+| `Camera` | Setting `pos` and `zoom` and reading `view(1)` works. Drawing between ticks (`view(alpha)`) and `follow()` rely on two internal methods `Game` calls every step, and `follow()` on an `Entity` | Keeps its own view position and fills a `CameraView` for the projection |
 | `CollisionSystem` | It works on `Entity` objects and their tags | Uses `overlap` and `SpatialHash` on its own shapes |
 
 `iioengine` is one entry, so importing from it in a pure layer brings browser types with it. Until
