@@ -1,7 +1,7 @@
 // `npx iioengine lint` (lint/): the import reader, the layer, kind and size rules, the config
 // parser, and the command run in a temporary project as a game would run it.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -9,7 +9,7 @@ import { assertionFindings } from '../lint/assertions.mjs'
 import { parseConfig } from '../lint/config.mjs'
 import { lint, formatFinding, type Config } from '../lint/index.mjs'
 import { importFindings, kindFinding, layerFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
-import { declareFindings, engineFindings, nameFindings, referenceFindings } from '../lint/pure.mjs'
+import { declareFindings, engineFindings, nameFindings, referenceFindings, uncheckedFindings } from '../lint/pure.mjs'
 import { cssImportsOf, importsOf } from '../lint/scan.mjs'
 
 const RAW = {
@@ -706,6 +706,19 @@ describe('names a pure layer may not use', () => {
     expect(referenceFindings('src/sim/a.ts', 'export const text = `\n/// <reference lib="dom" />\n`\n/*\n/// <reference lib="dom" />\n*/')).toEqual([])
   })
 
+  it('tells a value between `?` and `:` from the name of a property', () => {
+    for (const value of ['new Date', 'typeof Date', 'await Date', 'Date', '\n  new\n  Date']) expect(rules(`const a = on ? ${value} : null`)).toEqual(['pure/clock'])
+    expect(rules('switch (a) { case Date: break }')).toEqual(['pure/clock'])
+    expect(rules('const a = on ? new Function : null')).toEqual(['pure/reach'])
+    expect(rules('interface A {\n  a: string\n  Date: number\n  readonly Intl: string\n}\nclass B { static Date: number; private readonly Date: number }')).toEqual([])
+  })
+
+  it('refuses a comment that hides the errors of the compiler', () => {
+    const lines = (source: string) => uncheckedFindings('src/sim/a.ts', source).map((item) => item.line)
+    expect(lines('// @ts-nocheck\nexport {}\n/* @ts-ignore */\n/**\n * @ts-expect-error: later\n */\n//@ts-ignore')).toEqual([1, 3, 5, 7])
+    expect(lines('// Written without @ts-ignore.\n// @ts-check\nexport const a = "// @ts-nocheck"\nexport const b = `\n// @ts-ignore\n`')).toEqual([])
+  })
+
   it('refuses a /// <reference> directive', () => {
     expect(referenceFindings('src/sim/a.ts', 'export {}\n  /// <reference lib="dom" />\n// <reference>')).toMatchObject([{ rule: 'pure/reference', line: 2 }])
   })
@@ -794,6 +807,31 @@ describe('type-checking the pure layers with no browser', () => {
     expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
   })
 
+  it('checks each pure file with the options of the project that holds it', () => {
+    const project = (name: string) => JSON.stringify({ compilerOptions: { strict: true, composite: true, module: 'esnext', moduleResolution: 'bundler', paths: { [`@${name}/*`]: [`./src/${name}/*`] } }, include: [`src/${name}`] })
+    write('iio.config.json', JSON.stringify({ layers: { sim: { pure: true }, core: { pure: true, imports: ['sim'] }, render: {} } }))
+    write('tsconfig.json', JSON.stringify({ files: [], references: [{ path: './all' }] }))
+    // One that leads to others in its turn.
+    write('all/tsconfig.json', JSON.stringify({ files: [], references: [{ path: '../tsconfig.sim.json' }, { path: '../tsconfig.core.json' }] }))
+    write('tsconfig.sim.json', project('sim'))
+    write('tsconfig.core.json', project('core'))
+    write('src/render/draw.ts', '')
+    write('src/sim/a.ts', 'export { state } from "@sim/state"\n')
+    write('src/core/value.ts', 'export const value = 1\n')
+    write('src/core/b.ts', 'export { value } from "@core/value"\nexport { state } from "../sim/a"\n')
+    expect(rules()).toEqual([])
+    write('src/sim/a.ts', 'export { state } from "@sim/state"\nexport const a = new Image()\n')
+    write('src/core/value.ts', 'export const value = document.title\n')
+    expect(rules().sort()).toEqual(['pure/browser src/core/value.ts:1', 'pure/browser src/sim/a.ts:2'])
+  }, 15_000)
+
+  it('refuses a file the compiler is told to pass over', () => {
+    write('src/sim/uses.ts', '// @ts-nocheck\nexport const a = new Image()\n')
+    expect(rules()).toEqual(['pure/unchecked src/sim/uses.ts:1'])
+    write('src/sim/uses.ts', '/* @ts-ignore */\nexport const a = new Image()\n')
+    expect(rules()).toEqual(['pure/unchecked src/sim/uses.ts:1'])
+  })
+
   it('refuses a stylesheet, whatever the game says of imports for their effect', () => {
     write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', noUncheckedSideEffectImports: false } }))
     write('src/sim/uses.css', 'body {}\n')
@@ -872,6 +910,14 @@ describe('type-checking the pure layers with no browser', () => {
     add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
     write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
     expect(rules()).toEqual([])
+  })
+
+  it('uses the compiler of a folder above the game, and leaves nothing in the game', () => {
+    const game = join(project, 'games/one')
+    for (const file of ['iio.config.json', 'tsconfig.json', 'src']) cpSync(join(project, file), join(game, file), { recursive: true })
+    writeFileSync(join(game, 'src/sim/uses.ts'), 'export const a = new Image()\n')
+    expect(lint(game).findings.map((item) => `${item.rule} ${item.file}`)).toEqual(['pure/browser src/sim/uses.ts'])
+    expect(readdirSync(game).sort()).toEqual(['iio.config.json', 'src', 'tsconfig.json'])
   })
 
   it('says so when the game has no compiler', () => {
