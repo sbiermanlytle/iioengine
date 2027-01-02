@@ -697,6 +697,19 @@ describe('type-checking the pure layers with no browser', () => {
     add('leaky', 'declare global {\n  function uptime(): number\n}\nexport declare const leaky: number\n')
     write('src/sim/uses.ts', "import { leaky } from 'leaky'\nexport const a = leaky + uptime()\n")
     expect(rules()).toEqual(['pure/library tsconfig.json'])
+    for (const types of [
+      'declare global {\n  abstract class Host { static uptime(): number }\n}\nexport declare const leaky: number\n',
+      'declare global {\n  export abstract class Host { static uptime(): number }\n}\nexport declare const leaky: number\n',
+      'declare abstract class Host { static uptime(): number }\n',
+    ]) {
+      add('leaky', types)
+      write('src/sim/uses.ts', "import 'leaky'\nexport const a = Host.uptime()\n")
+      expect(rules()).toEqual(['pure/library tsconfig.json'])
+    }
+    // An abstract class of the package's own is no global.
+    add('leaky', 'export declare abstract class Host { static uptime(): number }\n')
+    write('src/sim/uses.ts', "import { Host } from 'leaky'\nexport const a = Host.uptime()\n")
+    expect(rules()).toEqual([])
   })
 
   it('says so when the game has no compiler', () => {
