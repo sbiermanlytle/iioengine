@@ -85,8 +85,8 @@ empty start. Every measurement is taken on one of them, so two figures can be co
 
 ## Status
 
-True today: everything in the table above not marked "to come". The entity top's `Scene` steps
-without a browser (`scene.step(dt)`), so a game on the entity top can run headless in a test too.
+True today: everything in the table above not marked "to come". The iio game state model's `Scene` steps
+without a browser (`scene.step(dt)`), so a game that uses it can run headless in a test too.
 
 To come: the input script, which waits on the input actions module; render to image, which needs
 a canvas outside a browser and will be an optional development dependency, never a runtime one;
