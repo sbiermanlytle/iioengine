@@ -10,7 +10,7 @@ iio 2 is a 2D game engine for the browser in TypeScript: one entity model drawn 
 projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D road), with
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
 physics is the second entry point, `iioengine/box2d`. How a game is built on
-iio (which game state model to use, the kernel, checks, the harness, formats) is the spec in
+iio (which game state model to use, the kernel, checks, the test kit, formats) is the spec in
 [`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |

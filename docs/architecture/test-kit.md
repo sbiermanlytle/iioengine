@@ -1,13 +1,12 @@
-# The harness
+# The test kit
 
 Part of [Architecture](index.md).
 
-The harness is how you show a change works without a person looking. A claim that a game still
-plays, still gives the same result, or is no slower comes with a harness result.
+The test kit is how you show a change works without a person looking: it steps a game with no browser, hashes its state, replays a session and times it. A claim that a game still plays, still gives the same result, or is no slower comes with a test kit result.
 
 ## The tools
 
-All from `iioengine/harness` (to come).
+All from `iioengine/testkit` (to come).
 
 | Tool | What it answers |
 |---|---|
@@ -47,7 +46,7 @@ empty start. Every measurement is taken on one of them, so two figures can be co
 
 ## Status
 
-To come: all of `iioengine/harness`. Render to image needs a canvas outside a browser, which will
+To come: all of `iioengine/testkit`. Render to image needs a canvas outside a browser, which will
 be an optional development dependency, never a runtime one.
 
 True today: the iio game state model's `Scene` steps without a browser (`scene.step(dt)`), so a game on the iio game state model can already run headless in a test. A game with a custom game state model writes its timing spans and
