@@ -45,13 +45,13 @@ tools for the second kind. Parts of it describe iio as designed; each page says 
 A game with layers of its own holds them to their rules with one command:
 
 ```bash
-npx iioengine check
+npx iioengine lint
 ```
 
 It reads the layer table and size limits from `iio.config.json` in the game's root, and exits 1
 when a folder imports one it may not, a layer marked pure uses the browser, the clock or unseeded
 chance, a file is over the size limit, or `!` is used on anything but `list[i]`. `--json` gives each finding its rule, file, line, reason and fix.
-[Checks and specs](../architecture/checks.md) describes the file.
+[The linter](../architecture/linter.md) describes the file.
 
 ## These docs, for agents
 

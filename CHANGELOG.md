@@ -8,8 +8,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 
 ### Added
 
-- **`npx iioengine check`** checks a game's source against `iio.config.json`: which top-level folder
-  may import which, that the source holds only the kinds of file the checks read, file sizes, that
+- **`npx iioengine lint`** checks a game's source against `iio.config.json`: which top-level folder
+  may import which, that the source holds only the kinds of file the linter reads, file sizes, that
   the layers marked `pure` type-check with no browser and name no clock, unseeded chance or locale,
   and that `!` is used only as `list[i]!`. It exits 1 when a rule is broken, and `--json` gives each
   finding its rule, file, line, reason and fix. It needs nothing installed but iio, and the game's
@@ -48,7 +48,7 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - The source is in three layers, `src/kernel/` (maths, `Clock`, projections, `Camera`, collision
   tests), `src/browser/` (sprites, the renderer, input, assets, `Loop`) and `src/entity/` (`Game`,
   `Scene`, `Entity`, behaviours), each importing only the ones before it. iio's own
-  `npx iioengine check` holds that in CI, and that the kernel type-checks with no browser. Nothing
+  `npx iioengine lint` holds that in CI, and that the kernel type-checks with no browser. Nothing
   exported from `iioengine` moved or changed.
 - `new Loop()` with a `step` of `NaN` now throws, as zero and negative steps do.
 
