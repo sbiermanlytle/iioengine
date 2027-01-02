@@ -100,12 +100,16 @@ export function axialToOffset(q: number, r: number, out: HexPair = [0, 0]): HexP
   return out
 }
 
-/** How many steps between neighbours it takes to get from one tile to another. */
+/**
+ * How many steps between neighbours it takes to get from one tile to another. Exact for any tiles
+ * whose distance is at most 2^53, past which a number cannot hold every whole number.
+ */
 export function hexDistance(colA: number, rowA: number, colB: number, rowB: number): number {
   const dq = colB - colA
-  // Rows from rows and columns from columns first, so far tiles lose nothing to rounding.
+  // Rows from rows and columns from columns first, so the two differences are not rounded.
   const dr = rowB - rowA - (colB - (colB & 1) - (colA - (colA & 1))) / 2
-  return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2
+  // The largest of the three is half their sum, which could be too large to be exact.
+  return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr))
 }
 
 /** Column and row of the tile whose hexagon holds the world point (`x`, `y`). */
