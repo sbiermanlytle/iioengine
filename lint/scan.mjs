@@ -5,6 +5,16 @@
 // templates and regular expressions whole), then recognises the forms an import can take. It reads
 // the plain forms and reports the rest as `unreadable`; it is not a parser.
 
+/** The line endings of Windows and of the old Mac, which are read as `\n`. */
+export const LINE_END = /\r\n?/g
+/** A letter of a JSX name, as a pattern: `Hud`, `ui.Panel`, `svg:rect`, `Café`. */
+const NAME_LETTER = '(?:[\\w$.:-]|(?!\\s)[^\\x00-\\x7f])'
+const JSX_NAME = new RegExp(`^${NAME_LETTER}*`)
+const JSX_OPENS = new RegExp(`^<(?:${NAME_LETTER}|>)`)
+const JSX_CLOSES = new RegExp(`^</\\s*(${NAME_LETTER}*)\\s*>`)
+/** The type parameters of an arrow function, as a `.tsx` file writes them: `<T,>` or `<T extends object>`. */
+const TYPE_PARAMETERS = /^<(const\s+)?[^\s<>,=]+\s*(,|=|extends\s)/
+
 /** Words that are followed by an expression: after one, a `/` starts a regular expression and a `!` is "not". */
 export const EXPRESSION_AFTER_WORD = new Set([
   'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'default',
@@ -25,7 +35,8 @@ const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
  * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each `//` comment.
  * `jsx` says the source may hold JSX, as a `.tsx` or `.jsx` file does; its text is not code.
  */
-export function tokens(source, onComment, jsx = false) {
+export function tokens(text, onComment, jsx = false) {
+  const source = text.replace(LINE_END, '\n')
   const out = []
   let i = 0
   let line = 1
@@ -80,7 +91,7 @@ export function tokens(source, onComment, jsx = false) {
    * with nothing read, when it is not one: `<T>(x: T) => T` is a type, and never closes.
    */
   const element = () => {
-    if (notElements.has(i) || !/^<[\w$>]/.test(source.slice(i, i + 2)) || /^<(const\s+)?[\w$]+\s*(,|=|extends\s)/.test(source.slice(i, i + 200))) return false
+    if (notElements.has(i) || !JSX_OPENS.test(source.slice(i, i + 2)) || TYPE_PARAMETERS.test(source.slice(i, i + 200))) return false
     const start = { i, line, length: out.length }
     if (readElement()) {
       push('tag', '', { line: start.line, endLine: line })
@@ -100,8 +111,7 @@ export function tokens(source, onComment, jsx = false) {
   }
   /** Reads an element from its `<` past its end; returns whether it was one. */
   const readElement = () => {
-    const nameAt = (from) => /^[\w$.:-]*/.exec(source.slice(from, from + 200))[0]
-    const name = nameAt(i + 1)
+    const name = JSX_NAME.exec(source.slice(i + 1, i + 200))[0]
     i += 1 + name.length
     // The type arguments of `<List<Item> …>`.
     if (source[i] === '<') {
@@ -142,7 +152,7 @@ export function tokens(source, onComment, jsx = false) {
     while (i < n) {
       const c = source[i]
       if (source.startsWith('</', i)) {
-        const close = /^<\/\s*([\w$.:-]*)\s*>/.exec(source.slice(i, i + 400))
+        const close = JSX_CLOSES.exec(source.slice(i, i + 400))
         if (!close || close[1] !== name) return false
         i += close[0].length
         return true
@@ -179,7 +189,7 @@ export function tokens(source, onComment, jsx = false) {
         i++
       } else if (c === '/' && source[i + 1] === '/') {
         const start = i
-        while (i < n && source[i] !== '\n') i++
+        while (i < n && !/[\n\u2028\u2029]/.test(source[i])) i++
         onComment?.(source.slice(start, i), line)
       } else if (c === '/' && source[i + 1] === '*') {
         const end = source.indexOf('*/', i + 2)
@@ -375,7 +385,7 @@ export function importsOf(source, jsx = false) {
  * it is `unreadable`.
  */
 export function cssImportsOf(source) {
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
+  const text = source.replace(LINE_END, '\n').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
   return [...text.matchAll(/@import\s*(?:url\(\s*)?(?:"([^"]*)"|'([^']*)'|([^\s"'();]+))?/gi)].map((match) => {
     const [, double, single, bare] = match
     const line = text.slice(0, match.index).split('\n').length
