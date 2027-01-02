@@ -1,7 +1,7 @@
 /**
- * The kernel: the parts of iio that run anywhere (Node, a worker, a page) and that every top
- * stands on. Nothing here names the browser, so a game's pure layers can import it and still
- * type-check with no browser types.
+ * The kernel: the parts of iio Engine that run anywhere (Node, a worker, a page) and that both
+ * game state models stand on. Nothing here names the browser, so a game's pure layers can import
+ * it and still type-check with no browser types.
  *
  *   import { Clock, isometric, SpatialHash } from 'iioengine/kernel'
  */

@@ -87,7 +87,7 @@ Read [`docs/dev-guides.md`](docs/dev-guides.md), then the files for what you are
 
 ## Pull requests and releases
 
-- `main` takes pull requests only. CI (`.github/workflows/ci.yml`) runs typecheck, check, coverage, build,
+- `main` takes pull requests only. CI (`.github/workflows/ci.yml`) runs typecheck, lint, coverage, build,
   `test:package`, `lint:package`, `docs:build` and a publish dry run on Node 22 and 24, through the shared
   `.github/actions/check`; `Test (Node 22)` and `Test (Node 24)` are required checks, and a PR
   needs one approving review.
