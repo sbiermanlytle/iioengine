@@ -2,7 +2,7 @@
 
 Part of [Architecture](index.md).
 
-iio owns two things an agent needs from outside a game's repository: the formats a game's art and
+iio Engine owns two things an agent needs from outside a game's repository: the formats a game's art and
 scenes are handed over in, and the knowledge of how to build on iio. The formats are files. The
 knowledge is also served by an MCP server, Varia MCP, for agents that cannot read the installed
 package.
@@ -53,7 +53,7 @@ What to rely on:
 - **It reads and writes nothing in the game's repository.** What it returns is text and files for
   you to place.
 
-## What iio does not do
+## What iio Engine does not do
 
 - The engine itself runs no server and needs none. The checks and the harness are commands in the
   game's repository, where an agent already has a shell.

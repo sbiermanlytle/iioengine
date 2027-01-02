@@ -29,6 +29,14 @@ present tense.
 Write the docs in plain words, present tense, about the code as it is; development history goes in
 commits and PR descriptions, not in docs or comments.
 
+## The name is iio Engine
+
+The engine is "iio Engine". A title, a heading, a link's text and the first mention on a page say
+"iio Engine", and so does any sentence whose subject is the engine as a whole. After that, "iio" is
+fine as shorthand on the same page. "iio" on its own can also mean the company, which these docs do
+not talk about, so a page never opens with it. Code stays as it is: the package is `iioengine`, and
+a game's import is `iio`.
+
 ## The docs site
 
 `docs/` is a VitePress site and an npm workspace of its own (`docs/package.json`), so TypeDoc can

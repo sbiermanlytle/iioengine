@@ -3,7 +3,7 @@
 The rules this repository's code follows, for any agent (or person) changing it; "you" below is
 that agent. [`AGENTS.md`](../AGENTS.md) lists them one line each; each file here gives every rule
 its reason and a don't/do example from the code. These files are the current word on how the
-engine's own code is built. How a game is built on iio is a different subject, with its own
+engine's own code is built. How a game is built on iio Engine is a different subject, with its own
 files: the spec in [`architecture/`](architecture/index.md). If a rule and the code disagree, say
 so instead of picking one.
 
