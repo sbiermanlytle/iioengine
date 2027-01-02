@@ -85,7 +85,7 @@ const music = theme.play({ loop: true, volume: 0.4 })
 music.stop()
 ```
 
-Browsers keep audio silent until the player presses a key or clicks. iio resumes it on the first
+Browsers keep audio silent until the player presses a key or clicks. iio Engine resumes it on the first
 key or pointer press on the game, and `play()` tries again if it is still suspended, so a Play
 button outside the canvas works too.
 

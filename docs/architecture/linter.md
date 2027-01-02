@@ -7,7 +7,7 @@ The iio Engine linter reads a game's source without running it and holds it to t
 ## The rules
 
 Run by `npx iioengine lint` in the game's root, which exits 1 on a failure. It needs nothing
-installed but iio.
+installed but iio Engine.
 
 | Rule | What it holds |
 |---|---|

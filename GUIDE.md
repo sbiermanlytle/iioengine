@@ -24,7 +24,7 @@ npm install iioengine            # the engine; no runtime dependencies
 npm install box2d3-wasm          # only if the game uses physics (iioengine/box2d)
 ```
 
-iio is an ES module with TypeScript types. Any bundler works; Vite needs no configuration, including
+iio Engine is an ES module with TypeScript types. Any bundler works; Vite needs no configuration, including
 for Box2D's wasm. A page needs only an element to draw in:
 
 ```html
@@ -39,7 +39,7 @@ const game = iio.start('#game', { projection: iio.topDown({ unit: 32 }), backgro
 game.add({ pos: [0, 0], sprite: iio.rect(1, 'tomato'), behaviors: [iio.spin(1)] })
 ```
 
-`iio.start` takes a CSS selector, a container (iio adds a canvas that fills it) or a `<canvas>`. The
+`iio.start` takes a CSS selector, a container (iio Engine adds a canvas that fills it) or a `<canvas>`. The
 camera starts at world `[0, 0]`, which is the middle of the screen.
 
 ## The mental model
@@ -532,7 +532,7 @@ an install message if `box2d3-wasm` is missing.
 A body is a behaviour, `physics.body(options)`, shaped by the entity's collider. While an entity has
 a body, Box2D moves it and writes `pos`, `rotation`, `vel` and `spin` back each update. Setting
 those from game code passes the change on to the body (a teleport, or a new velocity), but don't
-steer it every update with iio movement (`acceleration`, `platformer`, `block` rules): push it with
+steer it every update with iio Engine movement (`acceleration`, `platformer`, `block` rules): push it with
 the body handle's `applyForce` and `applyImpulse`. `game.collide` rules skip bodies; use
 `physics.onContact`. Gravity comes from a side-scroller's `gravity`; other views have
 none (billiards, space).
@@ -637,7 +637,7 @@ game.onUpdate(() => {
 game.input.on('press', 'jump', () => art.jump.play({ volume: 0.5 }))
 ```
 
-Audio starts after the player's first key or click (browsers require a gesture); iio unlocks it for
+Audio starts after the player's first key or click (browsers require a gesture); iio Engine unlocks it for
 you. Images, audio and fonts belong in the game's own assets, not in code.
 
 ### Your own behaviour
@@ -689,7 +689,7 @@ properties; `iio.bezier([[2, -3], [4, 0]], { seconds: 1, face: true })` moves al
 ### Mounting in React or another framework
 
 One `Game` per mount, destroyed on unmount. `destroy()` stops the loop, removes listeners and the
-canvas iio created.
+canvas iio Engine created.
 
 ```ts
 import * as iio from 'iioengine'
@@ -720,7 +720,7 @@ export function mountGame(el: HTMLElement): () => void {
 - **Two things moving one entity.** If something else sets `pos` (physics, a tween you drive by
   hand, a network update), set `integrate: false` so `vel` and `spin` don't also move it. Box2D bodies
   do this for you.
-- **Teleports drawn as slides.** iio draws between the last two updates. After a jump in position
+- **Teleports drawn as slides.** iio Engine draws between the last two updates. After a jump in position
   (respawn, wrap-around, level change) call `entity.savePrev()`, and `camera.moveTo(...)` instead of
   letting a following camera swoop.
 - **Moving by frame instead of by time.** Use `vel` (units per second) or multiply by `dt` (seconds)
@@ -746,7 +746,7 @@ export function mountGame(el: HTMLElement): () => void {
   use layers there.
 - **Rebuilding sprites every update.** Sprites are data; reuse them. Change `hud.sprite` only when
   the text changes, and don't create entities every frame without removing them.
-- **Physics mixed with iio movement.** An entity with `physics.body()` is moved by Box2D: push it
+- **Physics mixed with iio Engine movement.** An entity with `physics.body()` is moved by Box2D: push it
   with `physics.bodyOf(e)!.applyImpulse(...)` or `applyForce`, not `acceleration` or `platformer`;
   detect hits with `physics.onContact`, not `game.collide`; and call `physics.solids('solid')` again
   after changing tiles. Each entity needs its own `physics.body()`. Remember to install `box2d3-wasm` and
@@ -767,7 +767,7 @@ export function mountGame(el: HTMLElement): () => void {
   <https://github.com/sbiermanlytle/iioengine/tree/main/demos>. `explore` (top-down and isometric),
   `garden` (three-quarter), `platformer`, `racer`, `minesweeper`, `tictactoe`, `snake`, `life`,
   `scrollshooter`, `box2d` and `billiards` (physics), `shapes`, `drawing`, `motion`.
-- **The architecture spec** (which game state model to build on, the kernel, checks, the test kit, formats):
+- **The architecture spec** (which game state model to build on, the kernel, the linter, the test kit, formats):
   <https://docs.iioengine.com/architecture/>. It marks what is not built yet.
 - **Issues**: <https://github.com/sbiermanlytle/iioengine/issues>.
 
