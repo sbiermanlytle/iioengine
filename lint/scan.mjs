@@ -32,7 +32,7 @@ const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
  * the template's or element's own token, after a `${` of its own. So do an element's type arguments.
  *
  * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
- * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each `//` comment.
+ * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each comment.
  * `jsx` says the source may hold JSX, as a `.tsx` or `.jsx` file does; its text is not code.
  */
 export function tokens(text, onComment, jsx = false) {
@@ -215,6 +215,7 @@ export function tokens(text, onComment, jsx = false) {
       } else if (c === '/' && source[i + 1] === '*') {
         const end = source.indexOf('*/', i + 2)
         const stop = end < 0 ? n : end + 2
+        onComment?.(source.slice(i, stop), line)
         for (let k = i; k < stop; k++) if (source[k] === '\n') line++
         i = stop
       } else if (c === '"' || c === "'") {
