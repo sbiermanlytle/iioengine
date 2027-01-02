@@ -17,13 +17,15 @@ const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
 /**
  * The tokens of `source`. Each is `{ kind, text, line }`, where `kind` is `word`, `number`,
  * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
- * when it has a `${}`), `regex` or `punct` (one character, or `++`, `--` or `${`). The code inside
- * each `${}` of a template comes before the template's own token, after a `${` of its own.
+ * when it has a `${}`), `regex`, `tag` (a whole JSX element) or `punct` (one character, or `++`,
+ * `--` or `${`). The code inside each `${}` of a template, and each `{}` of an element, comes before
+ * the template's or element's own token, after a `${` of its own.
  *
  * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
  * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each `//` comment.
+ * `jsx` says the source may hold JSX, as a `.tsx` or `.jsx` file does; its text is not code.
  */
-export function tokens(source, onComment) {
+export function tokens(source, onComment, jsx = false) {
   const out = []
   let i = 0
   let line = 1
@@ -70,7 +72,100 @@ export function tokens(source, onComment) {
     i++
   }
 
-  /** Reads code to the end of the source or, `inTemplate`, past the `}` that closes a `${`. */
+  /** Where a `<` was found not to open an element, so it is not tried again. */
+  const notElements = new Set()
+
+  /**
+   * Reads the JSX element that opens at `i`, adding the code in it and then its token. Returns false,
+   * with nothing read, when it is not one: `<T>(x: T) => T` is a type, and never closes.
+   */
+  const element = () => {
+    if (notElements.has(i) || !/^<[\w$>]/.test(source.slice(i, i + 2)) || /^<(const\s+)?[\w$]+\s*(,|=|extends\s)/.test(source.slice(i, i + 200))) return false
+    const start = { i, line, length: out.length }
+    if (readElement()) {
+      push('tag', '', { line: start.line, endLine: line })
+      return true
+    }
+    notElements.add(start.i)
+    i = start.i
+    line = start.line
+    out.length = start.length
+    return false
+  }
+  /** Reads the code of a `{}` in an element; returns whether it closes. */
+  const braces = () => {
+    push('punct', '${')
+    i++
+    return code(true)
+  }
+  /** Reads an element from its `<` past its end; returns whether it was one. */
+  const readElement = () => {
+    const nameAt = (from) => /^[\w$.:-]*/.exec(source.slice(from, from + 200))[0]
+    const name = nameAt(i + 1)
+    i += 1 + name.length
+    // The type arguments of `<List<Item> …>`.
+    if (source[i] === '<') {
+      let depth = 0
+      do {
+        if (source[i] === '<') depth++
+        else if (source[i] === '>' && source[i - 1] !== '=') depth--
+        else if (source[i] === '\n') line++
+        i++
+      } while (i < n && depth > 0)
+    }
+    // Attributes, to the end of the opening tag.
+    while (source[i] !== '>') {
+      const c = source[i]
+      if (i >= n) return false
+      if (c === '/' && source[i + 1] === '>') {
+        i += 2
+        return true
+      }
+      if (c === '{') {
+        if (!braces()) return false
+      } else if (c === '<') {
+        if (!readElement()) return false
+      } else if (c === '"' || c === "'" || source.startsWith('/*', i)) {
+        const closing = c === '/' ? '*/' : c
+        const end = source.indexOf(closing, i + closing.length)
+        if (end < 0) return false
+        for (; i < end + closing.length; i++) if (source[i] === '\n') line++
+      } else if (source.startsWith('//', i)) {
+        while (i < n && source[i] !== '\n') i++
+      } else if (/[\w$:.=-]/.test(c) || /\s/.test(c) || c > '\x7f') {
+        if (c === '\n') line++
+        i++
+      } else return false
+    }
+    i++
+    // Text, code in braces and other elements, to the closing tag.
+    while (i < n) {
+      const c = source[i]
+      if (source.startsWith('</', i)) {
+        const close = /^<\/\s*([\w$.:-]*)\s*>/.exec(source.slice(i, i + 400))
+        if (!close || close[1] !== name) return false
+        i += close[0].length
+        return true
+      }
+      if (c === '{') {
+        if (!braces()) return false
+      } else if (c === '<') {
+        if (!readElement()) return false
+      } else if (c === '>' || c === '}') {
+        // Neither is allowed in the text of an element.
+        return false
+      } else {
+        if (c === '\n') line++
+        i++
+      }
+    }
+    return false
+  }
+
+  /**
+   * Reads code to the end of the source or, `inTemplate`, past the `}` that closes a `${`. Returns
+   * whether it found that `}`.
+   */
   const code = (inTemplate) => {
     /** For each bracket open here, whether its closing one ends a value. */
     const open = []
@@ -79,7 +174,8 @@ export function tokens(source, onComment) {
       if (c === '\n') {
         line++
         i++
-      } else if (c === ' ' || c === '\t' || c === '\r') {
+      } else if (/\s/.test(c)) {
+        // Any space the language allows, among them the mark some editors put at the start of a file.
         i++
       } else if (c === '/' && source[i + 1] === '/') {
         const start = i
@@ -106,6 +202,8 @@ export function tokens(source, onComment) {
       } else if (c === '`') {
         i++
         template()
+      } else if (jsx && c === '<' && !afterValue() && element()) {
+        continue
       } else if (c === '/' && !afterValue() && out[out.length - 1]?.text !== '<') {
         // `</` closes a tag.
         const start = i
@@ -122,7 +220,7 @@ export function tokens(source, onComment) {
         push('regex', source.slice(start, i))
       } else if (/[A-Za-z_$]/.test(c) || c > '\x7f') {
         const start = i
-        while (i < n && (/[\w$]/.test(source[i]) || source[i] > '\x7f')) i++
+        while (i < n && (/[\w$]/.test(source[i]) || (source[i] > '\x7f' && !/\s/.test(source[i])))) i++
         const text = source.slice(start, i)
         // `o.in` is a member's name, not the keyword.
         push('word', text, { value: !EXPRESSION_AFTER_WORD.has(text) || out[out.length - 1]?.text === '.' })
@@ -137,7 +235,7 @@ export function tokens(source, onComment) {
       } else if (c === ')' || c === ']' || c === '}') {
         if (inTemplate && c === '}' && open.length === 0) {
           i++
-          return
+          return true
         }
         push('punct', c, { value: open.pop() ?? c !== '}' })
         i++
@@ -155,6 +253,7 @@ export function tokens(source, onComment) {
         i++
       }
     }
+    return false
   }
   code(false)
   return out
@@ -175,7 +274,8 @@ const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 
 /**
  * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
  * `import(path: string): void`: it stands where a member starts, and its list of parameters is
- * followed by a body or a type. A module's name in a string is never a parameter.
+ * followed by a body or a type. A module's name in a string is never a parameter. A `{` on the next
+ * line may be a block after a call, so there the first parameter must have a type.
  */
 function isMethod(list, i) {
   const prev = list[i - 1]
@@ -184,13 +284,32 @@ function isMethod(list, i) {
   let depth = 0
   for (let k = i + 1; k < list.length; k++) {
     if (is(list[k], 'punct', '(')) depth++
-    else if (is(list[k], 'punct', ')') && --depth === 0) return is(list[k + 1], 'punct', '{') || is(list[k + 1], 'punct', ':')
+    else if (is(list[k], 'punct', ')') && --depth === 0) {
+      const after = list[k + 1]
+      return is(after, 'punct', ':') || (is(after, 'punct', '{') && (after.line === list[k].line || is(list[i + 3], 'punct', ':')))
+    }
   }
   return false
 }
 
-/** Tokens an import or export clause may hold between the keyword and `from`. */
-const inClause = (token) => token.kind === 'word' || (token.kind === 'punct' && '{},*'.includes(token.text))
+/**
+ * The index of the token after the clause that starts at `k`, the part of an import or export between
+ * the keyword and `from`: `a`, `* as b`, `type { c, "d-e" as f }` and the like.
+ */
+function clauseEnd(list, k) {
+  let inBraces = false
+  for (; k < list.length; k++) {
+    const token = list[k]
+    if (inBraces) {
+      if (is(token, 'punct', '}')) return k + 1
+      if (token.kind !== 'word' && token.kind !== 'string' && !is(token, 'punct', ',')) return k
+    } else if (is(token, 'punct', '{')) inBraces = true
+    else if (is(token, 'word', 'from') && literal(list[k + 1]) !== null) return k
+    // `export * as "a-b" from`: a name may be in quotes.
+    else if (token.kind === 'string' ? !is(list[k - 1], 'word', 'as') : token.kind !== 'word' && !is(token, 'punct', ',') && !is(token, 'punct', '*')) return k
+  }
+  return k
+}
 
 /**
  * Everything a TypeScript source imports: static imports, re-exports, `import()` calls,
@@ -200,9 +319,11 @@ const inClause = (token) => token.kind === 'word' || (token.kind === 'punct' && 
  * - `unreadable`: the module is worked out when the code runs, and `specifier` says what was
  *   written. A template with `${}` in it is one of these: what is put in can lead anywhere;
  * - `glob`: an `import.meta.glob`, which imports whatever files match when the game is built.
+ *
+ * `jsx` says the source may hold JSX.
  */
-export function importsOf(source) {
-  const list = tokens(source)
+export function importsOf(source, jsx = false) {
+  const list = tokens(source, undefined, jsx)
   const found = []
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
@@ -236,9 +357,8 @@ export function importsOf(source) {
       continue
     }
     // A clause, then `from "module"` or `= require("module")`.
-    let k = i + 1
-    while (k < list.length && inClause(list[k]) && !(is(list[k], 'word', 'from') && literal(list[k + 1]) !== null)) k++
-    if (is(list[k], 'word', 'from')) {
+    const k = clauseEnd(list, i + 1)
+    if (is(list[k], 'word', 'from') && literal(list[k + 1]) !== null) {
       found.push({ kind: 'exact', specifier: literal(list[k + 1]), line: token.line })
     } else if (token.text === 'import' && is(list[k], 'punct', '=') && is(list[k + 1], 'word', 'require') && is(list[k + 2], 'punct', '(')) {
       const text = literal(list[k + 3])
