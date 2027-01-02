@@ -10,7 +10,13 @@ the game should own, and how the pieces fit.
 
 ## What iio Engine is for
 
-iio Engine is the base a game is built on. It is not meant to be the whole of every game.
+iio Engine is a complete 2D game engine. With its own game state model it is the whole engine of
+a game: the loop, the objects, collisions, input, assets, the camera, five views and the drawing.
+The game supplies what is its own: its levels, its art and its rules.
+
+It is also the base for a game that outgrows that model. Such a game keeps its own state and
+writes its own rules and drawing, on the same kernel, with the same checks and test tools, and
+never writes a clock, input handling or asset loading again.
 
 An agent does not need an engine for shorthand: typing costs it nothing, and a shorter way to
 write something easy is one more name to know. What it cannot produce for free is knowledge that
@@ -25,9 +31,9 @@ fixed for every game at once.
 
 That gives a game three parts:
 
-- **A top written for the game.** Its state, its rules, its tick and its render loop. A large game
-  writes its own; a small one uses the top iio ships.
-- **A shared bottom that is verified.** The kernel: small modules that are tested and measured.
+- **A game state model.** What holds the game's world, changes it each tick and draws it. iio
+  Engine ships one that carries most games; a game that needs its own writes it.
+- **A shared kernel that is verified.** Small modules that are tested and measured, under both.
 - **Shared constraints.** Rules a machine checks, and tools you use to verify your own work.
 
 ## Principles
