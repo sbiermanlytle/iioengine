@@ -11,7 +11,7 @@
 //
 // Test files (`*.test.ts`) are left out of both: they may use the test runner and the clock.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { readsImports } from './layers.mjs'
 import { tokens } from './scan.mjs'
@@ -23,8 +23,8 @@ export const RULES = {
     fix: 'Move the code that needs the page to a layer that is not pure, and pass the pure layer plain values.',
   },
   'pure/library': {
-    why: 'A library beyond the language\'s own makes browser names exist in the pure layers.',
-    fix: 'Remove the `/// <reference>` or the package that asks for it.',
+    why: 'A library beyond the language\'s own makes names of the browser or of Node exist in the pure layers.',
+    fix: 'Remove the `/// <reference>`, or the import of the package that asks for it or declares them.',
   },
   'pure/reference': {
     why: 'A `/// <reference>` brings in names the pure layers may not use, whatever the compiler options say.',
@@ -128,8 +128,8 @@ export function nameFindings(path, source) {
 /** Findings for `/// <reference>` directives in a pure file. */
 export function referenceFindings(path, source) {
   const out = []
-  source.split('\n').forEach((text, index) => {
-    if (/^\s*\/\/\/\s*<reference\b/.test(text)) out.push(finding('pure/reference', path, 'a /// <reference> directive', index + 1))
+  tokens(source, (text, line) => {
+    if (/^\/\/\/\s*<reference\b/.test(text)) out.push(finding('pure/reference', path, 'a /// <reference> directive', line))
   })
   return out
 }
@@ -150,6 +150,112 @@ export function findCompiler(dir) {
   }
 }
 
+/** Words that declare a value, not only a type. */
+const VALUE_DECLARATION = new Set(['var', 'let', 'const', 'function', 'class', 'enum'])
+
+/**
+ * Whether a declaration file gives every file a value to use by name with no import: a `declare
+ * var` in a file that is no module, or one inside `declare global`. Types alone do not count: a
+ * type does nothing when the code runs.
+ */
+export function declaresGlobals(source) {
+  const list = tokens(source)
+  let depth = 0
+  const starts = (i) => {
+    const prev = list[i - 1]
+    return !prev || prev.line < list[i].line || ';{}'.includes(prev.text) || prev.text === 'declare' || prev.text === 'export'
+  }
+  let isModule = false
+  let atTop = false
+  let inGlobal = false
+  /** For each `{` open here, whether what is straight inside it is declared globally, and by what. */
+  const scopes = []
+  for (let i = 0; i < list.length; i++) {
+    const { kind, text } = list[i]
+    if (is(list[i], 'punct', '{')) {
+      const scope = scopes[depth - 1] ?? (depth === 0 ? 'top' : null)
+      const prev = list[i - 1]
+      let inside = null
+      if (is(prev, 'word', 'global') && starts(i - 1)) inside = 'global'
+      else {
+        // `namespace A.B {` is declared where it stands.
+        let word = i - 1
+        while (word > 0 && (is(list[word], 'punct', '.') || is(list[word - 1], 'punct', '.'))) word--
+        if (is(list[word - 1], 'word', 'namespace')) inside = scope
+      }
+      scopes[depth++] = inside
+    } else if (is(list[i], 'punct', '}')) {
+      depth = Math.max(0, depth - 1)
+    } else if (kind === 'word' && starts(i)) {
+      if (depth === 0 && (text === 'export' || (text === 'import' && !is(list[i + 1], 'punct', '(')))) isModule = true
+      if (!VALUE_DECLARATION.has(text)) continue
+      const scope = depth === 0 ? 'top' : scopes[depth - 1]
+      if (scope === 'global') inGlobal = true
+      else if (scope === 'top') atTop = true
+    }
+  }
+  return inGlobal || (atTop && !isModule)
+}
+
+/** What `tsc --showConfig` says of the config at `path`, or null when it cannot be read. */
+function resolvedConfig(tsc, path) {
+  const run = spawnSync(process.execPath, [tsc, '--showConfig', '-p', path], { cwd: dirname(path), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  try {
+    return JSON.parse(run.stdout)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The config whose options the game compiles `files` (full paths) with, or null when it has none:
+ * its tsconfig.json or, when that only points at other projects as Vite lays one out, the one of
+ * those that holds the most of them.
+ */
+function configFor(tsc, root, files) {
+  const base = join(root, 'tsconfig.json')
+  if (!existsSync(base)) return null
+  if (!readFileSync(base, 'utf8').includes('"references"')) return base
+  const wanted = new Set(files)
+  const held = (path, config) => (config?.files ?? []).filter((file) => wanted.has(resolve(dirname(path), file))).length
+  const solution = resolvedConfig(tsc, base)
+  let best = base
+  let most = held(base, solution)
+  for (const reference of solution?.references ?? []) {
+    let path = resolve(root, reference.path)
+    if (existsSync(path) && statSync(path).isDirectory()) path = join(path, 'tsconfig.json')
+    if (!existsSync(path)) continue
+    const count = held(path, resolvedConfig(tsc, path))
+    if (count > most) [best, most] = [path, count]
+  }
+  return best
+}
+
+/** Options of the game's own that stop the check, or cannot stand beside the ones it sets. */
+function overrides(tsc) {
+  let version = ''
+  try {
+    version = JSON.parse(readFileSync(join(dirname(dirname(tsc)), 'package.json'), 'utf8')).version
+  } catch {
+    // A compiler installed half-way: running it says so.
+  }
+  const [major = 0, minor = 0] = String(version).split('.').map(Number)
+  const since = (a, b) => major > a || (major === a && minor >= b)
+  return {
+    noEmit: true,
+    incremental: false,
+    composite: false,
+    tsBuildInfoFile: null,
+    declaration: false,
+    declarationMap: false,
+    declarationDir: null,
+    emitDeclarationOnly: false,
+    // An older compiler refuses an option it does not know.
+    ...(since(5, 5) ? { isolatedDeclarations: false } : {}),
+    ...(since(5, 6) ? { noCheck: false } : {}),
+  }
+}
+
 /**
  * Type errors in `files` (paths from `dir`, in pure layers), and in what they import, when there
  * is no browser: the game's compiler options, but only the language's library and no ambient
@@ -163,17 +269,18 @@ export function browserFindings(dir, files, config) {
   // Beside the compiler that will read it, so a game with no node_modules of its own gets none.
   const work = join(dirname(dirname(dirname(tsc))), '.cache', 'iioengine')
   const project = join(work, `tsconfig.pure.${process.pid}.json`)
-  const base = join(root, 'tsconfig.json')
+  const sources = files.map((file) => join(root, file))
+  const base = configFor(tsc, root, sources)
   // The compiler passes over JavaScript unless it is asked to check it.
   const script = files.some((file) => /\.([cm]?js|jsx)$/.test(file)) ? { allowJs: true, checkJs: true, noImplicitAny: false } : {}
   mkdirSync(work, { recursive: true })
   writeFileSync(
     project,
     JSON.stringify({
-      ...(existsSync(base) ? { extends: base } : {}),
-      compilerOptions: { lib: [config.pureLib], types: [], noEmit: true, incremental: false, composite: false, declaration: false, ...script },
+      ...(base ? { extends: base } : {}),
+      compilerOptions: { ...overrides(tsc), lib: [config.pureLib], types: [], ...script },
       include: [],
-      files: files.map((file) => join(root, file)),
+      files: sources,
     }),
   )
   let run
@@ -187,6 +294,7 @@ export function browserFindings(dir, files, config) {
   const local = (path) => relative(root, resolve(root, path)).split(sep).join('/')
   const out = []
   let read = 0
+  const leaking = new Set()
   for (const text of `${run.stdout}\n${run.stderr}`.split('\n')) {
     const line = text.trim()
     if (line === '') continue
@@ -201,6 +309,13 @@ export function browserFindings(dir, files, config) {
       if (!LANGUAGE_LIBRARY.test(basename(line))) out.push(finding('pure/library', 'tsconfig.json', `${basename(line)} is loaded: something reached from the pure layers asks for a library beyond the language's own`))
     } else if (/\.([cm]?[jt]s|[jt]sx)$/.test(line)) {
       read++
+      if (!/\.d\.[cm]?ts$/.test(line)) continue
+      // A package's types may declare what its host has, `process` or `Bun`, for every file.
+      const path = local(line)
+      const owner = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path)?.[1] ?? path
+      if (leaking.has(owner) || !declaresGlobals(readFileSync(resolve(root, line), 'utf8'))) continue
+      leaking.add(owner)
+      out.push(finding('pure/library', 'tsconfig.json', `${owner} is loaded: something reached from the pure layers brings in its types, which declare names beyond the language's own`))
     }
   }
   // No file listed and no error means the compiler did not do the work: say so instead of passing.
