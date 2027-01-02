@@ -2,7 +2,7 @@
 
 Part of [Architecture](index.md). For a game with [a custom game state model](custom-game-state-model.md). The iio game state model draws for you; its rules are on the pages for each view.
 
-Each section says which kind of rule it is ([how to read these pages](index.md#three-kinds-of-rule)).
+Each section says which kind of rule it is ([how to read these pages](index.md#rule-categories)).
 The invariants hold for every game. The recipes here were worked out on a large game drawn on a
 grid; a racer, a platformer or a game of particles keeps the invariants and chooses its own
 recipe.
