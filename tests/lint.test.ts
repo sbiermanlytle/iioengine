@@ -148,11 +148,17 @@ describe('reading imports', () => {
       'class A { #import(path) {} }',
       'class A { import(path: string)\n{ return path } }',
       'interface A { import(path: (x: string) => void): void }',
+      // After a field with no semicolon.
+      'class A {\n  a = 1\n  import(path) { return path }\n}',
+      'class A {\n  a = [f()]\n  import(path: string): string { return path }\n}',
+      'class A {\n  a = `x\n`\n  import(path) { return path }\n}',
+      'class A {\n  a: Map<string, number>\n  import(path: string)\n  { return path }\n}',
+      'interface A {\n  a: string\n  import(path: string): void\n}',
     ]) {
       expect(importsOf(source)).toEqual([])
     }
     // These run an import.
-    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }']) {
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)']) {
       expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
     }
   })
