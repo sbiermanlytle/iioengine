@@ -45,8 +45,9 @@ the list when you connect; do not call a tool it does not list.
 What to rely on:
 
 - **With a shell, prefer the package.** In a repository with `node_modules`, read the guide and
-  the types from the installed package and run `npx iioengine check` and `init` there: they match
-  the installed version exactly. Varia MCP is for an agent that has no shell, or no project yet.
+  the types from the installed package, and run there whichever of iio's commands that version
+  has ([Checks and specs](checks.md#status) says which exist): they match the installed version
+  exactly. Varia MCP is for an agent that has no shell, or no project yet.
 - **A tool says which version of iio it answers for.** Ask for the version the game has
   installed.
 - **It reads and writes nothing in the game's repository.** What it returns is text and files for
