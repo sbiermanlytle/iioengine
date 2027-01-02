@@ -78,6 +78,25 @@ describe('runHeadless', () => {
     expect(() => runHeadless({ state: create(1), step, ticks: 5, issue, script: [{ tick: 0.5, command: { kind: 'double' } }] })).toThrow(RangeError)
     expect(() => runHeadless({ state: create(1), step, ticks: -1 })).toThrow(RangeError)
   })
+
+  it('refuses a hashEvery that would compare nothing on the way', () => {
+    for (const hashEvery of [0, -1, 0.5, Number.NaN]) {
+      expect(() => runHeadless({ state: create(1), step, ticks: 4, hashEvery })).toThrow('hashEvery must be')
+    }
+  })
+
+  it('hands the game copies of the commands, so a game that changes one leaves the script alone', () => {
+    const script = [{ tick: 0, command: { kind: 'add', amount: 1 } as Command }]
+    const spoil = (state: State): void => {
+      const [command] = state.pending
+      step(state)
+      if (command?.kind === 'add') command.amount++
+    }
+    expect(checkDeterminism({ create: () => create(1), step: spoil, issue, script, ticks: 3, hashEvery: 1 })).toMatchObject({ ok: true, divergedAt: null })
+    const { hash } = runHeadless({ state: create(1), step: spoil, issue, script, ticks: 3 })
+    expect(replay({ start: 1, ticks: 3, script, hash }, { create, step: spoil, issue }).ok).toBe(true)
+    expect(script).toEqual([{ tick: 0, command: { kind: 'add', amount: 1 } }])
+  })
 })
 
 describe('replay', () => {
@@ -136,6 +155,13 @@ describe('checkDeterminism', () => {
     expect(result.divergedAt).toBe(13)
   })
 
+  it('refuses a number of runs that compares nothing', () => {
+    let started = 0
+    const game = { create: () => create(++started), step, ticks: 1 }
+    for (const runs of [Number.NaN, 0, 1, 2.5, Infinity]) expect(() => checkDeterminism({ ...game, runs })).toThrow('runs must be')
+    expect(started).toBe(0)
+  })
+
   it('fails runs that part and come together again', () => {
     let run = 0
     const strays = { create: () => ({ tick: 0, value: 0, run: run++ }), ticks: 6, select: (s: { tick: number; value: number }) => [s.tick, s.value] }
@@ -180,11 +206,37 @@ describe('Perf', () => {
     const s = perf.snapshot()
     expect(s.frames).toBe(20)
     expect(s.mean).toBeCloseTo(11.5)
-    expect(s.median).toBe(12)
-    expect(s.p95).toBe(21)
+    expect(s.median).toBe(11.5)
+    expect(s.p95).toBe(20)
     expect(s.worst).toBe(21)
     expect(s.spans.sim).toBe(1)
     expect(s.spans.draw).toBeCloseTo(10.5)
+  })
+
+  it.each([
+    [[7], 7, 7],
+    [[101, 1], 51, 101],
+    [[3, 1, 2], 2, 3],
+    [[...Array<number>(19).fill(1), 101], 1, 1],
+    [[...Array<number>(18).fill(1), 101, 101], 1, 101],
+  ])('takes the middle and the nearest-rank 95th percentile of %j', (times, median, p95) => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    perf.enabled = true
+    for (const ms of times) frame(perf, c, 0, ms)
+    expect(perf.snapshot()).toMatchObject({ median, p95 })
+  })
+
+  it('perfRun refuses a number of frames it cannot run, and never answers with older records', () => {
+    const c = clock()
+    const perf = new Perf({ spans: ['sim', 'draw'], now: c.now })
+    perf.enabled = true
+    frame(perf, c, 0, 5)
+    const draw = (): void => {
+      throw new Error('drew')
+    }
+    for (const frames of [0, -1, 2.5, Number.NaN]) expect(() => perfRun({ perf, draw, frames })).toThrow('frames must be')
+    for (const warmup of [-1, 0.5, Number.NaN]) expect(() => perfRun({ perf, draw, warmup })).toThrow('warmup must be')
   })
 
   it('keeps only the last frames of its window, and a span never lapped counts as nothing', () => {
@@ -299,6 +351,9 @@ describe('Perf', () => {
     expect(perfGate(11.5, { budgetMs: 12 })).toMatchObject({ ok: true, overMs: -0.5 })
     expect(perfGate(12.4, { budgetMs: 12, noiseMs: 0.5 }).ok).toBe(true)
     expect(perfGate(12.4, { budgetMs: 12 }).ok).toBe(false)
+    // Over by exactly the noise, which floating point makes a little more than 0.4.
+    expect(perfGate(12.4, { budgetMs: 12, noiseMs: 0.4 }).ok).toBe(true)
+    expect(perfGate(12.41, { budgetMs: 12, noiseMs: 0.4 }).ok).toBe(false)
     const over = perfGate(14, { budgetMs: 12, noiseMs: 0.5 })
     expect(over.ok).toBe(false)
     expect(over.message).toBe('over budget by 2.00 ms: 14.00 ms against a budget of 12.00 ms (noise 0.50 ms)')

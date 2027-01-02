@@ -1,9 +1,18 @@
 import type { Perf } from './perf.js'
 
+/**
+ * What an overlay needs of the element it is added to; any `HTMLElement` will do. Written out so
+ * that a test run with no browser types can import the test kit.
+ */
+export interface PerfOverlayParent {
+  /** Adds a node as the last child. */
+  append(node: unknown): void
+}
+
 /** Options for `createPerfOverlay()`. */
 export interface PerfOverlayOptions {
   /** The element the readout is added to. Defaults to `document.body`. */
-  readonly parent?: HTMLElement
+  readonly parent?: PerfOverlayParent
   /** Milliseconds between updates of the readout. Defaults to 250. */
   readonly refreshMs?: number
 }
