@@ -70,8 +70,9 @@ export function parseConfig(raw) {
     if (!layer?.pure) continue
     for (const other of layer.imports) if (layers[other] && !layers[other].pure) errors.push(`layer "${name}" is pure but imports "${other}", which is not`)
     for (const file of layer.files) {
-      const other = layerOf(file, { root })
-      if (other !== null && layers[other] && !layers[other].pure) errors.push(`layer "${name}" is pure but may import "${file}", from "${other}", which is not`)
+      // "src/render" is that folder's index.
+      const other = layerOf(`${posix.normalize(file).replace(/\/$/, '')}/index`, { root })
+      if (!layers[other ?? '']?.pure) errors.push(`layer "${name}" is pure but may import "${file}", which is not in a pure layer`)
     }
   }
   const sizes = { ...DEFAULT_SIZES, ...(isObject(raw.sizes) ? raw.sizes : {}) }
