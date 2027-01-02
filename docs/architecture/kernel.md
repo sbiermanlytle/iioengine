@@ -84,7 +84,7 @@ inside the iio game state model, because `Game` drives them each step.
 
 | Export | Why | What a game with a custom game state model does until the kernel has it |
 |---|---|---|
-| `Input` | `Game` calls two internal methods on it every step. Without them a press handler never fires and `wasPressed()` stays true from one tick to the next | Writes its own adapters: listeners on its canvas that turn device events into the game's actions, queued and handed to the tick ([A game with its own engine](custom-game-state-model.md#input)). They are short, and they are the game's to test |
+| `Input` | `Game` calls two internal methods on it every step. Without them a press handler never fires and `wasPressed()` stays true from one tick to the next | Writes its own adapters: listeners on its canvas that turn device events into the game's actions, queued and handed to the tick ([A custom game state model](custom-game-state-model.md#input)). They are short, and they are the game's to test |
 | `Camera` | Setting `pos` and `zoom` and reading `view(1)` works. Drawing between ticks (`view(alpha)`) and `follow()` rely on two internal methods `Game` calls every step, and `follow()` on an `Entity` | Keeps its own view position and fills a `CameraView` for the projection |
 | `CollisionSystem` | It works on `Entity` objects and their tags | Uses `overlap` and `SpatialHash` on its own shapes |
 
