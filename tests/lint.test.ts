@@ -165,6 +165,8 @@ describe('reading imports', () => {
       'class A { import(...paths: string[])\n{ return paths } }',
       'class A { import({ a, b: [c] }: Options)\n{ return a } }',
       'class A { import([a]?: string[])\n{ return a } }',
+      "class A { import(path = 'a.json', overwrite?: boolean)\n{ return path } }",
+      'class A { import(path = f(1, [2]), { a }: Options)\n{ return path } }',
       'interface A { import(path: (x: string) => void): void }',
       // After a field with no semicolon.
       'class A {\n  a = 1\n  import(path) { return path }\n}',
@@ -176,7 +178,7 @@ describe('reading imports', () => {
       expect(importsOf(source)).toEqual([])
     }
     // These run an import.
-    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }']) {
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }', 'import(path, { with: { type: "json" } })\n{ done() }', 'import(path, a ? b : c)\n{ done() }', 'import(f(a, { b: 1 }))\n{ done() }']) {
       expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
     }
   })
