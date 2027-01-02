@@ -46,7 +46,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   - Hex grids (flat-top, odd columns half a tile lower): `hexCenterX`, `hexCenterY`, `hexHalfHeight`, `hexCorners`,
     `hexNeighbor`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset`, `HEX_DIRECTIONS`.
   - `hashState(state)`: a 16-digit hash of plain data, the same for the same state on every run,
-    for comparing two runs of a game.
+    for comparing two runs of a game. It throws on anything it would have to leave out, such as a
+    class instance or a symbol key.
   - `smoothstep`.
 - `Clock`: the fixed-step accounting on its own. Give it the time of each frame and it says how
   many ticks are owed, with a cap on catching up, and how far the time is into the next tick. It
