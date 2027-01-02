@@ -221,7 +221,7 @@ describe('reading imports', () => {
   })
 
   it('does not take another thing called require for a module', () => {
-    for (const source of ['loader.require("./a")', 'a.module.require("./a")', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'export const f = (require: (n: string) => number, n: string) => require(n)', 'export function f(n: string, require?: (n: string) => number) { return require?.(n) }', 'const { a, require } = tools\nrequire(a)', 'export const f = ({ require }: Tools, n: string) => require(n)', 'const a = "require(b)" // require("./a")']) {
+    for (const source of ['loader.require("./a")', 'a.module.require("./a")', 'const module = { require: (n: string) => n }\nmodule.require("./a")', 'const f = (module: M, n: string) => module.require(n)', 'class A { #require(a) {} b() { this.#require("./a") } }', 'const a = { require(path) { return path } }', 'require.resolve("./a")', 'function require(ok) {}\nrequire(a > 0)', 'const require = (ok) => ok\nrequire("./a")', 'export const f = (require: (n: string) => number, n: string) => require(n)', 'export function f(n: string, require?: (n: string) => number) { return require?.(n) }', 'const { a, require } = tools\nrequire(a)', 'export const f = ({ require }: Tools, n: string) => require(n)', 'const a = "require(b)" // require("./a")']) {
       expect(importsOf(source)).toEqual([])
     }
     expect(exact('import { check as require } from "./check"\nrequire(a > 0)')).toEqual(['./check'])
@@ -240,6 +240,7 @@ describe('reading imports', () => {
       'function f({ require }: F) { return `${require("./b")}` }\nrequire("./a")',
       'function f() { const require = g; return require("./b") }\nrequire("./a")',
       'function f() { const { require } = g; if (a) { require("./b") } }\nrequire("./a")',
+      'function f() { const module = g; module.require("./b") }\nmodule.require("./a")',
       'class A { b(require: F) { require("./b") } c() { require("./a") } }',
     ]) {
       expect(exact(source)).toEqual(['./a'])
@@ -765,11 +766,12 @@ describe('names a pure layer may not use', () => {
       'class A extends mix(B)\n{\n  a = 1\n  Date()\n  {\n    return 1\n  }\n  Intl = 2\n  Function\n}',
       'enum A { Date, Intl = 2, Function }',
       'class A { a = `${1}`; Date<T>(b: T) {} }',
+      'const a = { b: { Date() { return 1 } } }\nclass A {\n  a = 1\n  b: { Date(): number }\n}',
       'f({ Date() { return 1 } }, on ? { eval<T>(a: T) {} } : null)',
     ]) {
       expect(rules(source)).toEqual([])
     }
-    for (const source of ['f(a, Date())', 'const a = on ? 2 * Date() : 0', 'const a = on ? Date() : 0', 'const a = on ? 2 * Date : 0', 'const a = { Date }', 'const a = [b, Date ? 1 : 2]', 'if (a) { Date() }', 'a = b\nDate()', 'switch (a) {\n  case 1: {\n    b()\n    Date()\n  }\n}', 'switch (a) { default: { Date() } }', 'class A { a = Date() }', 'class A { b() {\n  c()\n  Date()\n} }', 'class A { a: Map<string, Date> }', 'const a = { b: 1, Date }', 'const a = () => {\n  b()\n  Date()\n}', 'enum A { B = Date.length }']) {
+    for (const source of ['f(a, Date())', 'const a = on ? 2 * Date() : 0', 'const a = on ? Date() : 0', 'const a = on ? 2 * Date : 0', 'const a = { Date }', 'const a = [b, Date ? 1 : 2]', 'if (a) { Date() }', 'a = b\nDate()', 'switch (a) {\n  case 1: {\n    b()\n    Date()\n  }\n}', 'switch (a) { default: { Date() } }', 'work: { Date() }', 'const f = () => {\n  b()\n  work: {\n    b()\n    Date()\n  }\n}', 'if (a) { work: again: { Date() } }', 'class A { a = Date() }', 'class A { b() {\n  c()\n  Date()\n} }', 'class A { a: Map<string, Date> }', 'const a = { b: 1, Date }', 'const a = () => {\n  b()\n  Date()\n}', 'enum A { B = Date.length }']) {
       expect(rules(source)).toEqual(['pure/clock'])
     }
   })
