@@ -30,5 +30,5 @@ export {
   type PerfGateResult,
   type AblationRow,
 } from './perfRun.js'
-export { createPerfOverlay, type PerfOverlay, type PerfOverlayOptions } from './perfOverlay.js'
-export { frameFingerprint, pixelHash } from './fingerprint.js'
+export { createPerfOverlay, type PerfOverlay, type PerfOverlayOptions, type PerfOverlayParent } from './perfOverlay.js'
+export { frameFingerprint, pixelHash, type FingerprintCanvas } from './fingerprint.js'
