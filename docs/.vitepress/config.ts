@@ -74,7 +74,7 @@ const guide: DefaultTheme.SidebarItem[] = [
       { text: 'Drawing', link: '/architecture/drawing' },
       { text: 'The kernel', link: '/architecture/kernel' },
       { text: 'The linter and agent docs', link: '/architecture/linter' },
-      { text: 'The test kit', link: '/architecture/test-kit' },
+      { text: 'iio Engine Test Kit', link: '/architecture/test-kit' },
       { text: 'Formats and MCP', link: '/architecture/formats-and-mcp' },
       { text: 'Private layers', link: '/architecture/private-layers' },
     ],
