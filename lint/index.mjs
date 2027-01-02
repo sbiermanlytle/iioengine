@@ -69,8 +69,9 @@ export function lint(dir) {
     }
   }
   // The compiler may refuse the same import of a stylesheet: one finding says it.
-  const said = new Set(findings.filter((item) => item.rule === 'pure/browser').map((item) => `${item.file}:${item.line}`))
-  findings.push(...browserFindings(dir, pure, config).filter((item) => !said.has(`${item.file}:${item.line}`)))
+  const said = findings.filter((item) => item.rule === 'pure/browser')
+  const isSaid = (item) => said.some((other) => other.file === item.file && other.line === item.line && /^Cannot find module\b[^']*'(.+?)'/.exec(item.message)?.[1] === /"(.+)"/.exec(other.message)?.[1])
+  findings.push(...browserFindings(dir, pure, config).filter((item) => !isSaid(item)))
   // An exception is written in the config, where a review sees it; it lets through one rule in one file.
   const kept = findings.filter((item) => !(config.allow[item.rule] ?? []).includes(item.file))
   return { ok: !kept.some((item) => item.severity === 'error'), findings: kept, files: files.length }
