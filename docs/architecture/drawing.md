@@ -1,7 +1,6 @@
 # Drawing
 
-Part of [Architecture](index.md). For a game with [a top of its own](bespoke-top.md). The entity
-top draws for you; its rules are on the pages for each view.
+Part of [Architecture](index.md). For a game with [a custom game state model](custom-game-state-model.md). The iio game state model draws for you; its rules are on the pages for each view.
 
 Each section says which kind of rule it is ([how to read these pages](index.md#three-kinds-of-rule)).
 The invariants hold for every game. The recipes here were worked out on a large game drawn on a

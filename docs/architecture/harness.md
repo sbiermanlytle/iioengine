@@ -50,6 +50,5 @@ empty start. Every measurement is taken on one of them, so two figures can be co
 To come: all of `iioengine/harness`. Render to image needs a canvas outside a browser, which will
 be an optional development dependency, never a runtime one.
 
-True today: the entity top's `Scene` steps without a browser (`scene.step(dt)`), so a game on the
-entity top can already run headless in a test. A game with its own top writes its timing spans and
+True today: the iio game state model's `Scene` steps without a browser (`scene.step(dt)`), so a game on the iio game state model can already run headless in a test. A game with a custom game state model writes its timing spans and
 its runner itself, following [Drawing](drawing.md).
