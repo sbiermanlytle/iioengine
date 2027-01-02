@@ -46,10 +46,10 @@ limits:
 
 - **`layers`** has a row for each top-level folder of `root`. A folder imports from itself and from
   the layers in its `imports`; `files` names single modules (no extension) it may also import from
-  a layer it otherwise may not. A folder with no row fails, whatever it holds. A file directly in `root`
+  a layer it otherwise may not, or from outside `root`. A folder with no row fails, whatever it holds. A file directly in `root`
   (`main.ts`) wires the layers together: it may import any of them, and no layer may import it.
 - **`pure`** marks a layer that runs with no browser. A pure layer may import only pure layers, and its
-  `files` may name only files of pure layers.
+  `files` may name only files and folders of pure layers.
 - **`kinds`** lists the endings a file in `root` may have. Imports are read in TypeScript and
   JavaScript files (`.ts`, `.tsx`, `.js`, `.jsx` and their `.m` and `.c` forms) and in `.css`; of any
   other kind only the length is read.
@@ -66,10 +66,13 @@ The table in the game's docs is written from this file, and the linter fails whe
 It reads `import` and `export … from` statements, `import()` calls, `import("…")` types,
 `import x = require("…")`, and `@import` in stylesheets. A path that starts with `/` is read from
 the project's root, as a bundler reads it. A path to a layer's folder (`../sim`) is that layer's index
-file. Package names are not in a layer and pass.
+file. What follows a `?` in a path, as in `./map.ts?raw`, is left out. A layer that imports code outside
+`root` by its path fails, since that code is not read and could import any layer; a picture or a data
+file may be outside, and a test may use helpers there. Package names are not in a layer and pass.
 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
-`require()` call on its own, or what a `.md` file says.
+`require()` call on its own, a path outside `root` whose ending is not one of code
+(`../../vite.config`), JSX in a `.js` file, or what a `.md` file says.
 
 It refuses although harmless: any `import()` whose path is not one plain string, every
 `import.meta.glob`, CSS Modules, and an `@import` written inside a CSS string.

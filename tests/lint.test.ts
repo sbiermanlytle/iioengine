@@ -75,8 +75,57 @@ describe('reading imports', () => {
     expect(exact('const a = x.if(b) / 2; void import("./a"); const d = 1 / 2')).toEqual(['./a'])
   })
 
+  it('reads the code in a template past a comment', () => {
+    expect(exact('const a = `use ${ /* } */ import("../ui/x") }`')).toEqual(['../ui/x'])
+    expect(exact("const a = `use ${\n  // don't wait }\n  import('../ui/x')\n}`")).toEqual(['../ui/x'])
+  })
+
+  it('reads a regular expression after a block', () => {
+    expect(importsOf(String.raw`if (found) {} /import "..\/ui\/hud"/.test(text)`)).toEqual([])
+  })
+
+  describe('in a file with JSX', () => {
+    const exactJsx = (source: string) => importsOf(source, true).map((found) => found.specifier)
+
+    it('reads the code around and inside an element, and not its text', () => {
+      for (const text of ["It's ready", 'Press ` to open', 'src/* files', 'see https://iioengine.com', '"', 'import "../ui/no"', 'if (a) /b']) {
+        expect(exactJsx(`const a = <p>${text}</p>; void import("./a")`)).toEqual(['./a'])
+        expect(exactJsx(`const a = () => (\n  <p title="it's">\n    ${text}\n    <b>${text}</b>\n  </p>\n)\nvoid import("./a")`)).toEqual(['./a'])
+      }
+      expect(exactJsx(`const a = <p>it's {import("./a")} <b on={() => import('./b')} {...rest} /> {/* don't */}</p>; import("./c")`)).toEqual(['./a', './b', './c'])
+      expect(exactJsx(`const a = <>it's {ready ? <b>don't {import("./a")}</b> : null}</>\nimport("./b")`)).toEqual(['./a', './b'])
+      expect(exactJsx(`const a = <List<Item> of={items}>it's</List>; import("./a")`)).toEqual(['./a'])
+    })
+
+    it('counts lines through an element', () => {
+      const source = 'const a = (\n  <p\n    title="two\nlines"\n  >\n    it\'s\n  </p>\n)\nvoid import("./a")'
+      expect(importsOf(source, true)).toEqual([{ kind: 'exact', specifier: './a', line: 9 }])
+    })
+
+    it('does not take a type or a comparison for an element', () => {
+      for (const before of ['type F = <T>(x: T) => T', 'const f = <T,>(x: T) => x', 'const f = <T extends object>(x: T) => x', 'const less = a < b && c > d', 'const f = g<T>(x)', 'type F = <A>(x: <B>(y: B) => A) => A']) {
+        expect(exactJsx(`${before}\nconst p = <p>it's</p>; import("./a")`)).toEqual(['./a'])
+      }
+    })
+  })
+
   it('reads on after a closing tag', () => {
     expect(exact('const a = <b>text</b>; void import("./a")')).toEqual(['./a'])
+  })
+
+  it('reads an import past any space the language allows', () => {
+    expect(exact('\ufeffimport { a } from "./a"')).toEqual(['./a'])
+    expect(exact('import\u00a0{ a }\u00a0from\u00a0"./a"')).toEqual(['./a'])
+  })
+
+  it('reads names in quotes, and stops at the end of a clause', () => {
+    expect(exact('import { "draw-frame" as draw } from "./a"')).toEqual(['./a'])
+    expect(exact('export { draw as "draw-frame", type B } from "./a"')).toEqual(['./a'])
+    expect(exact('export * as "draw-frame" from "./a"')).toEqual(['./a'])
+    expect(exact('import def, { from } from "./a"\nimport from from "./b"')).toEqual(['./a', './b'])
+    // With no semicolon, the next statement's import is not this one's.
+    expect(importsOf('export { a }\nimport { b } from "./b"')).toEqual([{ kind: 'exact', specifier: './b', line: 2 }])
+    expect(exact('export { a as "b" }\nconst from = "./c"')).toEqual([])
   })
 
   it('does not take a method named import for an import', () => {
@@ -86,12 +135,13 @@ describe('reading imports', () => {
       'class A { import(path: string): string { return path } }',
       'class A { a = 1; static import({ path }: Options) {} }',
       'class A { #import(path) {} }',
+      'class A { import(path: string)\n{ return path } }',
       'interface A { import(path: (x: string) => void): void }',
     ]) {
       expect(importsOf(source)).toEqual([])
     }
     // These run an import.
-    for (const source of ['const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }']) {
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }']) {
       expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
     }
   })
@@ -179,6 +229,32 @@ describe('the layer rule', () => {
     expect(importFindings('src/render/draw.ts', `import { s } from "../sim";`, config, ['src/sim.ts', 'src/sim/index.ts'])[0]?.rule).toBe('layers/root-file')
   })
 
+  it('lets a row name a folder, or a file loaded with a query', () => {
+    const named = (file: string) => configOf({ layers: { sim: { files: [file] }, render: {} } })
+    const found = (specifier: string, file: string) => importFindings('src/sim/step.ts', `import d from "${specifier}";`, named(file)).map((item) => item.rule)
+    expect(found('../render/draw.ts?raw', 'src/render/draw')).toEqual([])
+    expect(found('../render/draw?worker', 'src/render/draw')).toEqual([])
+    expect(found('../render/other.ts?raw', 'src/render/draw')).toEqual(['layers/import'])
+    expect(found('../render', 'src/render')).toEqual([])
+    expect(found('../render', 'src/render/index')).toEqual([])
+    expect(found('../render/', 'src/render/index')).toEqual([])
+    expect(found('../render/hud', 'src/render')).toEqual(['layers/import'])
+    // A file directly in the root imports any layer, so naming one lets nothing through.
+    expect(found('../main', 'src/main')).toEqual(['layers/root-file'])
+  })
+
+  it('refuses code outside the source folder, which it does not read', () => {
+    const rule = (path: string, source: string, use = config) => importFindings(path, source, use).map((item) => item.rule)
+    expect(rule('src/sim/step.ts', `import { x } from "../../lib/x";`)).toEqual(['layers/outside'])
+    expect(rule('src/sim/step.ts', `import { x } from "../../lib/x.js?raw";`)).toEqual(['layers/outside'])
+    expect(rule('src/sim/step.ts', `import { x } from "/lib/x";`)).toEqual(['layers/outside'])
+    expect(rule('src/ui/hud.css', `@import "../../shared/base.css";`)).toEqual(['layers/outside'])
+    expect(rule('src/sim/step.ts', `import art from "/public/art.png";\nimport { version } from "../../package.json";`)).toEqual([])
+    expect(rule('src/sim/step.test.ts', `import { fake } from "../../tests/helpers";`)).toEqual([])
+    expect(rule('src/main.ts', `import { x } from "../lib/x";`)).toEqual([])
+    expect(rule('src/ui/hud.ts', `import { x } from "../../lib/x";`, configOf({ layers: { ui: { files: ['lib/x'] } } }))).toEqual([])
+  })
+
   it('lets a file directly in the root import any layer, but not an import it cannot read', () => {
     expect(problems('src/main.ts', `void import("./ui/panel");\nimport { draw } from "./render/draw";`)).toBe(0)
     expect(problems('src/main.ts', "const name = 'hex';\nvoid import(`./core/${name}.ts`);")).toBe(1)
@@ -259,6 +335,10 @@ describe('the config', () => {
     const named = (file: string) => parseConfig({ layers: { sim: { pure: true, files: [file] }, core: { pure: true }, render: {} } })
     expect(named('src/render/pick').errors?.[0]).toContain('"sim" is pure but may import "src/render/pick"')
     expect(named('./src/render/pick').errors).toHaveLength(1)
+    expect(named('src/render').errors).toHaveLength(1)
+    expect(named('src/render/').errors).toHaveLength(1)
+    expect(named('lib/pick').errors).toHaveLength(1)
+    expect(named('src/core').errors).toBeUndefined()
     expect(named('src/core/hex').errors).toBeUndefined()
   })
 
@@ -531,6 +611,11 @@ describe('type-checking the pure layers with no browser', () => {
     write('src/sim/later.ts', 'export const later = (run: () => void) => {\n  const start = setTimeout\n  start(run, 10)\n}\n')
     write('src/sim/tick.test.ts', 'export const now = () => performance.now()\n')
     expect(rules()).toEqual(['pure/browser src/sim/later.ts:2', 'pure/browser src/sim/title.ts:1'])
+  })
+
+  it('reads the code of an element in a pure layer, and not its text', () => {
+    const source = "export const a = <p>Today's Date {Date.now()}</p>\nexport const b = Date.now()\n"
+    expect(nameFindings('src/sim/a.tsx', source).map((found) => found.line)).toEqual([1, 2])
   })
 
   it('reads every kind of code in a pure layer, not only .ts', () => {
