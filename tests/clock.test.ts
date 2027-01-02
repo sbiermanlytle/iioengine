@@ -58,6 +58,17 @@ describe('Clock', () => {
     expect(clock.alpha()).toBe(1)
   })
 
+  it('counts a time earlier than the last frame as no time, and measures on from it', () => {
+    const clock = new Clock({ step: 0.125 })
+    clock.frame(1000)
+    expect(run(clock, 875)).toBe(0)
+    expect(clock.alpha()).toBe(0)
+    // 62.5 ms after the earlier time, half a tick: nothing is owed back for the step backwards.
+    expect(run(clock, 937.5)).toBe(0)
+    expect(clock.alpha()).toBe(0.5)
+    expect(run(clock, 1000)).toBe(1)
+  })
+
   it('forgets the last frame on reset', () => {
     const clock = new Clock({ step: 0.1 })
     run(clock, 0)
