@@ -156,10 +156,10 @@ const VALUE_DECLARATION = new Set(['var', 'let', 'const', 'function', 'class', '
 /**
  * Whether a declaration file gives every file a value to use by name with no import: a `declare
  * var` in a file that is no module, or one inside `declare global`. Types alone do not count: a
- * type does nothing when the code runs.
+ * type does nothing when the code runs. `jsx` says the source may hold JSX.
  */
-export function declaresGlobals(source) {
-  const list = tokens(source)
+export function declaresGlobals(source, jsx = false) {
+  const list = tokens(source, undefined, jsx)
   let depth = 0
   const starts = (i) => {
     const prev = list[i - 1]
@@ -309,11 +309,12 @@ export function browserFindings(dir, files, config) {
       if (!LANGUAGE_LIBRARY.test(basename(line))) out.push(finding('pure/library', 'tsconfig.json', `${basename(line)} is loaded: something reached from the pure layers asks for a library beyond the language's own`))
     } else if (/\.([cm]?[jt]s|[jt]sx)$/.test(line)) {
       read++
-      if (!/\.d\.[cm]?ts$/.test(line)) continue
-      // A package's types may declare what its host has, `process` or `Bun`, for every file.
       const path = local(line)
+      // A package's types may declare what its host has, `process` or `Bun`, for every file. They are
+      // in its `.d.ts` files or, when it ships its source, in the `.ts` files outside the game's own.
+      if (!/\.d\.[cm]?ts$/.test(path) && (!/\.([cm]?ts|tsx)$/.test(path) || path.startsWith(`${config.root}/`))) continue
       const owner = /^(?:.*\/)?node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path)?.[1] ?? path
-      if (leaking.has(owner) || !declaresGlobals(readFileSync(resolve(root, line), 'utf8'))) continue
+      if (leaking.has(owner) || !declaresGlobals(readFileSync(resolve(root, line), 'utf8'), mayHoldJsx(path))) continue
       leaking.add(owner)
       out.push(finding('pure/library', 'tsconfig.json', `${owner} is loaded: something reached from the pure layers brings in its types, which declare names beyond the language's own`))
     }
