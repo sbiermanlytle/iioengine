@@ -29,7 +29,7 @@ const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
  * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
  * when it has a `${}`), `regex`, `tag` (a whole JSX element) or `punct` (one character, or `++`,
  * `--`, `...` or `${`). The code inside each `${}` of a template, and each `{}` of an element, comes before
- * the template's or element's own token, after a `${` of its own.
+ * the template's or element's own token, after a `${` of its own. So do an element's type arguments.
  *
  * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
  * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each `//` comment.
@@ -115,13 +115,21 @@ export function tokens(text, onComment, jsx = false) {
     i += 1 + name.length
     // The type arguments of `<List<Item> …>`.
     if (source[i] === '<') {
+      const start = i
       let depth = 0
       do {
-        if (source[i] === '<') depth++
-        else if (source[i] === '>' && source[i - 1] !== '=') depth--
-        else if (source[i] === '\n') line++
+        const c = source[i]
+        if (c === '<') depth++
+        else if (c === '>' && source[i - 1] !== '=') depth--
+        // A `>` in a string closes nothing.
+        else if (c === '"' || c === "'" || c === '`') i = Math.max(i, source.indexOf(c, i + 1))
         i++
       } while (i < n && depth > 0)
+      // They are types, where `import("…")` names a module.
+      push('punct', '${')
+      const types = source.slice(start, i)
+      for (const token of tokens(types)) out.push({ ...token, line: token.line + line - 1, ...(token.endLine ? { endLine: token.endLine + line - 1 } : {}) })
+      line += types.split('\n').length - 1
     }
     // Attributes, to the end of the opening tag.
     while (source[i] !== '>') {
@@ -286,6 +294,21 @@ const is = (token, kind, text) => token !== undefined && token.kind === kind && 
 /** Words that may come before a method's name. */
 const MODIFIERS = new Set(['async', 'static', 'public', 'protected', 'private', 'override', 'abstract'])
 
+/** Whether the parameter that starts at `k` has a type: `a: T`, `a?: T`, `...a: T[]` or `{ a }: T`. */
+function hasType(list, k) {
+  if (is(list[k], 'punct', '...')) k++
+  if (is(list[k], 'punct', '{') || is(list[k], 'punct', '[')) {
+    let depth = 0
+    do {
+      if (is(list[k], 'punct', '{') || is(list[k], 'punct', '[')) depth++
+      else if (is(list[k], 'punct', '}') || is(list[k], 'punct', ']')) depth--
+      k++
+    } while (k < list.length && depth > 0)
+  } else k++
+  if (is(list[k], 'punct', '?')) k++
+  return is(list[k], 'punct', ':')
+}
+
 /**
  * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
  * `import(path: string): void`: it stands where a member starts, and its list of parameters is
@@ -304,7 +327,7 @@ function isMethod(list, i) {
     if (is(list[k], 'punct', '(')) depth++
     else if (is(list[k], 'punct', ')') && --depth === 0) {
       const after = list[k + 1]
-      return is(after, 'punct', ':') || (is(after, 'punct', '{') && (after.line === list[k].line || is(list[i + 3], 'punct', ':')))
+      return is(after, 'punct', ':') || (is(after, 'punct', '{') && (after.line === list[k].line || hasType(list, i + 2)))
     }
   }
   return false
