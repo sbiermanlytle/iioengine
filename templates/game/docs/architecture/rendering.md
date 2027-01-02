@@ -26,7 +26,7 @@ lift anywhere else.
 ## Measuring
 
 - No claim that drawing got faster without a measurement. Use `Perf` and `perfRun` from
-  `iioengine/harness` on a fixed, seeded scene, and `perfAblate` to see what each part costs.
+  `iioengine/testkit` on a fixed, seeded scene, and `perfAblate` to see what each part costs.
 - Compare only like with like: the same machine, browser, window size and pixel ratio. Run the
   same build twice first, to learn how much two runs differ by themselves.
 

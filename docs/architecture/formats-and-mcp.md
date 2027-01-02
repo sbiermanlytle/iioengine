@@ -55,7 +55,7 @@ What to rely on:
 
 ## What iio Engine does not do
 
-- The engine itself runs no server and needs none. The checks and the harness are commands in the
+- The engine itself runs no server and needs none. The checks and the test kit are commands in the
   game's repository, where an agent already has a shell.
 - It holds no user data and makes no art. Art made elsewhere reaches a game as files and a
   manifest valid against iio's schema, whoever made them.

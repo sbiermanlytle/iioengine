@@ -11,7 +11,7 @@
 //   which gives the same namespace shape as the UMD exports.
 // - `iioengine/box2d`: ES only, like box2d3-wasm, which it loads with `import()`, so attw's
 //   cjs-resolves-to-esm (a `require` gets the ES build) is expected.
-// - `iioengine/kernel`, `iioengine/browser` and `iioengine/harness`: ES only too, with the same finding. They are for a
+// - `iioengine/kernel`, `iioengine/browser` and `iioengine/testkit`: ES only too, with the same finding. They are for a
 //   game with layers of its own, which is built as ES modules.
 //
 //   npm run lint:package               build, then lint
@@ -60,7 +60,7 @@ try {
   )
   const tarball = join(work, packed[0].filename)
   lint(bin('attw'), [tarball, '--entrypoints', '.', '--ignore-rules', 'false-esm'])
-  lint(bin('attw'), [tarball, '--entrypoints', './box2d', './kernel', './browser', './harness', '--ignore-rules', 'cjs-resolves-to-esm'])
+  lint(bin('attw'), [tarball, '--entrypoints', './box2d', './kernel', './browser', './testkit', '--ignore-rules', 'cjs-resolves-to-esm'])
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

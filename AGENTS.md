@@ -11,13 +11,13 @@ projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D ro
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
 physics is a second entry point, `iioengine/box2d`; the kernel on its own is `iioengine/kernel`,
 the parts that need a page are `iioengine/browser`, and the tools for checking a game (headless
-runs, replay, perf) are `iioengine/harness`. How a game is built on
-iio (which game state model to use, the kernel, checks, the harness, formats) is the spec in
+runs, replay, perf) are `iioengine/testkit`. How a game is built on
+iio (which game state model to use, the kernel, checks, the test kit, formats) is the spec in
 [`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |
 |---|---|
-| `src/` | The engine, in layers that `iio.config.json` lists and `npm run check` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), `harness/` (`iioengine/harness`: headless runs, replay, perf tools; imports only `kernel/`), and `index.ts` (the public API). `kernel/index.ts` and `browser/index.ts` are the entries `iioengine/kernel` and `iioengine/browser`, and `index.ts` re-exports both |
+| `src/` | The engine, in layers that `iio.config.json` lists and `npm run check` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), `testkit/` (`iioengine/testkit`: headless runs, replay, perf tools; imports only `kernel/`), and `index.ts` (the public API). `kernel/index.ts` and `browser/index.ts` are the entries `iioengine/kernel` and `iioengine/browser`, and `index.ts` re-exports both |
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |

@@ -131,7 +131,7 @@ scale down when frames stay over budget and back up when they recover.
 - Keep a perf log in the repository: the date, the commit, the machine and browser, the window
   size, the figures. Compare only entries taken on the same machine, browser and window.
 
-[The harness](harness.md) supplies the spans, the switches' runner and the fixed scene.
+[The test kit](test-kit.md) supplies the spans, the switches' runner and the fixed scene.
 
 ## Adding something drawn
 
@@ -144,6 +144,6 @@ scale down when frames stay over budget and back up when they recover.
 ## Status
 
 This page is a recipe a game follows today on the Canvas 2D API, with the perf spans, runner and
-overlay from `iioengine/harness`. To come: a cache helper in `iioengine/browser` that enforces the
+overlay from `iioengine/testkit`. To come: a cache helper in `iioengine/browser` that enforces the
 cache rules; and a batched drawing backend behind iio's `Renderer` interface for scenes Canvas
 cannot draw within budget.

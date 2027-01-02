@@ -32,7 +32,7 @@ row here for it.
 ## More context
 
 - This game is built on [iio Engine](https://docs.iioengine.com/architecture/) with a custom game state model: iio supplies the kernel (`iioengine/kernel`), the page parts (`iioengine/browser`) and the
-  tools for checking work (`iioengine/harness`, `npx iioengine check`); the state, rules and
+  tools for checking work (`iioengine/testkit`, `npx iioengine check`); the state, rules and
   drawing here are this game's.
 - A folder under `src/` may hold a `CLAUDE.md` of at most 30 lines: the invariants that break
   silently in that folder. It loads only when you work there.

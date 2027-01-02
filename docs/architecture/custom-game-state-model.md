@@ -2,7 +2,7 @@
 
 Part of [Architecture](index.md).
 
-The shape iio Engine recommends for a game with a custom [game state model](game-state-model.md). Such a game has no `Scene`: it keeps its world as its own state, with its own rules and drawing, and takes the clock, input, assets, canvas set-up, checks and harness from iio. It is a recipe, not a
+The shape iio Engine recommends for a game with a custom [game state model](game-state-model.md). Such a game has no `Scene`: it keeps its world as its own state, with its own rules and drawing, and takes the clock, input, assets, canvas set-up, checks and test kit from iio. It is a recipe, not a
 library: the game writes this code, and [the checks](checks.md) hold it in place.
 
 Rule strength ([the three kinds](index.md#rule-categories)): the layer table, the per-cell
@@ -166,7 +166,7 @@ that a recording made on an older version replays to the same state.
 
 **What holds each rule.** A rule with no check is kept by review, and says so here. Which of
 these checks iio ships, and which a game still writes for itself, is in the Status of
-[Checks and specs](checks.md#status) and [The harness](harness.md#status).
+[Checks and specs](checks.md#status) and [The test kit](test-kit.md#status).
 
 | Rule | Held by |
 |---|---|
@@ -198,7 +198,7 @@ declare function save(state: State): string
 declare function load(text: string): State | { errors: string[] }
 ```
 
-They are imported directly by the tests and by [the harness](harness.md); the entry file in the
+They are imported directly by the tests and by [the test kit](test-kit.md); the entry file in the
 layer table is the page's, and a headless run does not go through it.
 
 ## Saves
@@ -240,7 +240,7 @@ Each of these has a test that fails when the rule is broken:
 | Drawing decisions | against a stand-in for the canvas that records calls: what is visible and what is culled, the order things are drawn in, world to screen and back, picking, cache keys and eviction, whether a frame is drawn at all, where a thing is drawn part-way between two ticks |
 
 What a frame looks like is not unit tested: it is looked at, compared as an image and measured
-([Drawing](drawing.md), [The harness](harness.md)). Everything drawing calculates or decides is.
+([Drawing](drawing.md), [The test kit](test-kit.md)). Everything drawing calculates or decides is.
 
 ## Status
 

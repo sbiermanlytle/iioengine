@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// The parts of `iioengine/harness` that need a page: the overlay and the frame fingerprint.
+// The parts of `iioengine/testkit` that need a page: the overlay and the frame fingerprint.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPerfOverlay, frameFingerprint, Perf, pixelHash } from 'iioengine/harness'
+import { createPerfOverlay, frameFingerprint, Perf, pixelHash } from 'iioengine/testkit'
 
 afterEach(() => {
   vi.useRealTimers()

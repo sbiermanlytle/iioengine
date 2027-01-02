@@ -17,7 +17,7 @@
       "iioengine/box2d": ["./src/box2d/index.ts"],
       "iioengine/kernel": ["./src/kernel/index.ts"],
       "iioengine/browser": ["./src/browser/index.ts"],
-      "iioengine/harness": ["./src/harness/index.ts"]
+      "iioengine/testkit": ["./src/testkit/index.ts"]
     }
   },
   "include": ["src", "tests", "demos", "templates", "docs/tutorials", "vite.config.ts", "vite.umd.config.ts"]
