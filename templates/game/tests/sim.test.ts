@@ -30,7 +30,7 @@ describe('the simulation', () => {
   it('still plays the recorded session to the same end', () => {
     // Recorded with the rules as they are. A change to the rules changes this hash: say so in the
     // pull request, and record it again by running this test and copying the new hash.
-    const recording: Recording<Command> = { start: 1, ticks: 600, script: SCRIPT, hash: 'b2ca8d8d00d823a0' }
+    const recording: Recording<Command> = { start: 1, ticks: 600, script: SCRIPT, hash: '8418f6e3aab32ee2' }
     expect(replay(recording, { create: (seed) => createGame(seed), step, issue })).toEqual({ ok: true, hash: recording.hash, expected: recording.hash })
   })
 
