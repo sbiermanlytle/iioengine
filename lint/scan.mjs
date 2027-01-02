@@ -335,6 +335,8 @@ function anyHasType(list, k) {
  */
 function isMethod(list, i) {
   const prev = list[i - 1]
+  // A setter, which in a type has no body and no type after its parameter.
+  if (is(prev, 'word', 'set') && prev.line === list[i].line) return true
   const opens = prev?.kind === 'punct' ? '{},;*#'.includes(prev.text) : prev?.kind === 'word' && MODIFIERS.has(prev.text)
   const fieldEnds = prev !== undefined && (prev.value || (is(prev, 'punct', '>') && !is(list[i - 2], 'punct', '=')))
   const starts = opens || (fieldEnds && (prev.endLine ?? prev.line) < list[i].line)
