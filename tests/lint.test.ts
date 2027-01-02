@@ -9,7 +9,7 @@ import { assertionFindings } from '../lint/assertions.mjs'
 import { parseConfig } from '../lint/config.mjs'
 import { lint, formatFinding, type Config } from '../lint/index.mjs'
 import { importFindings, kindFinding, layerFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
-import { nameFindings, referenceFindings } from '../lint/pure.mjs'
+import { declareFindings, nameFindings, referenceFindings } from '../lint/pure.mjs'
 import { cssImportsOf, importsOf } from '../lint/scan.mjs'
 
 const RAW = {
@@ -172,6 +172,9 @@ describe('reading imports', () => {
       'class A { import(path: string): string { return path } }',
       'class A { a = 1; static import({ path }: Options) {} }',
       'class A { #import(path) {} }',
+      'class A { set import(path: string) { this.path = path } }',
+      'const a = { set import(path) { b = path }, get import() { return b } }',
+      'interface A { set import(path: string) }',
       'class A { import(path: string)\n{ return path } }',
       'class A { import(path?: string)\n{ return path } }',
       'class A { import(...paths: string[])\n{ return paths } }',
@@ -190,7 +193,7 @@ describe('reading imports', () => {
       expect(importsOf(source)).toEqual([])
     }
     // These run an import.
-    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }', 'import(path, { with: { type: "json" } })\n{ done() }', 'import(path, a ? b : c)\n{ done() }', 'import(f(a, { b: 1 }))\n{ done() }']) {
+    for (const source of ['import(path)\n{ done() }', 'if (a) { import(path)\n{ done() } }', 'const a = b ? import(path) : c', 'const a = b ? await import(path) : c', 'f(a, import(path))', '{ import(path) }', 'const a = b\nimport(path)\n{ done() }', 'const a = b ?\nimport(path) : c', 'const a = b ? await\nimport(path) : c', 'const a = b ? () =>\nimport(path) : c', 'const a = b\nimport(path)', 'const a = set\nimport(path)', 'import(a ? b : c)\n{ done() }', 'import([a, b][0])\n{ done() }', 'import({ a }.a)\n{ done() }', 'import(path, { with: { type: "json" } })\n{ done() }', 'import(path, a ? b : c)\n{ done() }', 'import(f(a, { b: 1 }))\n{ done() }']) {
       expect(importsOf(source).map((found) => found.kind)).toEqual(['unreadable'])
     }
   })
@@ -579,6 +582,39 @@ describe('the assertion rule', () => {
   })
 })
 
+describe('values a pure file declares', () => {
+  const lines = (source: string) => declareFindings('src/sim/a.ts', source).map((item) => item.line)
+
+  it('refuses a value', () => {
+    for (const source of [
+      'declare const document: { title: string }',
+      'export declare let host: number',
+      'declare function setTimeout(run: () => void): number',
+      'declare abstract class Image {}',
+      'declare global { var document: { title: string } }',
+      'declare global { interface Window { a: 1 } namespace Host { const a: number } }',
+      'declare namespace Host { function now(): number }',
+    ]) {
+      expect(lines(source)).toEqual([1])
+    }
+    expect(lines('const a = 1\ndeclare global {\n  interface A { a: 1 }\n  var b: number\n}')).toEqual([4])
+  })
+
+  it('allows types, the mark of a type, and what is not a declaration', () => {
+    for (const source of [
+      'declare const brand: unique symbol\nexport type Id = number & { readonly [brand]: true }',
+      'declare global { interface Array<T> { const: T; function(): T } }',
+      'declare namespace Shapes { interface Box { w: number } }',
+      'declare module "./map" { interface Map { a: 1 } }',
+      'class A { declare x: number; declare const: string }',
+      'const declare = 1\nconst b = declare\nfunction c() {}',
+      '// declare const a: number\nconst b = "declare const a"',
+    ]) {
+      expect(lines(source)).toEqual([])
+    }
+  })
+})
+
 describe('names a pure layer may not use', () => {
   const rules = (source: string) => nameFindings('src/sim/a.ts', source).map((item) => item.rule)
 
@@ -739,6 +775,17 @@ describe('type-checking the pure layers with no browser', () => {
     expect(rules()).toEqual([])
     write('src/sim/uses.ts', "import './uses.css'\nexport const a = 1\n")
     expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
+    // With its types beside it, the compiler takes it.
+    write('src/sim/uses.css.d.ts', 'export declare const box: string\n')
+    for (const source of ["import './uses.css'\nexport const a = 1\n", "export { box } from './uses.css'\n", "export const a = () => import('./uses.css?inline')\n"]) {
+      write('src/sim/uses.ts', source)
+      expect(rules()).toEqual(['pure/browser src/sim/uses.ts:1'])
+    }
+  })
+
+  it('refuses a name that is only declared', () => {
+    write('src/sim/uses.ts', 'declare const document: { title: string }\nexport const title = () => document.title\n')
+    expect(rules()).toEqual(['pure/declare src/sim/uses.ts:1'])
   })
 
   it('refuses a package whose types declare names beyond the language, and allows one whose types do not', () => {
