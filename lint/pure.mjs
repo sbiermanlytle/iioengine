@@ -163,7 +163,7 @@ export function declaresGlobals(source) {
   let depth = 0
   const starts = (i) => {
     const prev = list[i - 1]
-    return !prev || prev.line < list[i].line || ';{}'.includes(prev.text) || prev.text === 'declare' || prev.text === 'export'
+    return !prev || prev.line < list[i].line || ';{}'.includes(prev.text) || prev.text === 'declare' || prev.text === 'export' || prev.text === 'abstract'
   }
   let isModule = false
   let atTop = false
