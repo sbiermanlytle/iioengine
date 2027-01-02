@@ -421,6 +421,16 @@ describe('the assertion rule', () => {
     expect(found('if (!a) return !b\nconst c = a !== b && a != b\nconst d = [!a, !b]\nif (a) !b && run()\nreturn !list[0]\nconst e = typeof !a')).toEqual([])
     expect(found('const a = b\n!c && run()')).toEqual([])
     expect(found('// maybe!\nconst a = "x!"')).toEqual([])
+    expect(found('const a = `${!ready} ${!list[0]}`')).toEqual([])
+    expect(found('if (a) { b() } !c && d()')).toEqual([])
+  })
+
+  it('refuses `!` after an object written out, and after a template or a member with a keyword\'s name', () => {
+    expect(found('const a = { name: "test" }!.name')).toEqual([1])
+    expect(found('const a = f({ b: { c: 1 }! })')).toEqual([1])
+    expect(found('const a = `${list[i]}`!')).toEqual([1])
+    expect(found('const a = `x\ny`!')).toEqual([2])
+    expect(found('const a = o.in!')).toEqual([1])
   })
 })
 
@@ -437,6 +447,14 @@ describe('names a pure layer may not use', () => {
     ['Date as a type', 'export const at = (when: Date) => when.getTime()', 'pure/clock'],
     ['Date under another name', 'const Clock = Date', 'pure/clock'],
     ['Date in a template', 'export const text = () => `${Date.now()}`', 'pure/clock'],
+    ['a call after a comment that holds a brace, in a template', 'export const a = `${/* } */ Math.random()}`', 'pure/chance'],
+    ['a call after a regular expression that holds a brace, in a template', 'export const a = `${/}/.test("x") ? Date.now() : 0}`', 'pure/clock'],
+    ['a call in a template inside a template', 'export const a = `${`${/* ` */ Date.now()}`}`', 'pure/clock'],
+    ['a call divided by, after an increment', 'export const a = (n: number) => n++ / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after a decrement', 'export const a = (n: number) => n-- / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after an assertion', 'export const a = list[0]! / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after a member with a keyword\'s name', 'export const a = o.in / Math.random() / 2', 'pure/chance'],
+    ['a call divided by, after an object', 'export const a = { b: 1 } / Math.random() / 2', 'pure/chance'],
     ['Intl', 'export const clock = () => new Intl.DateTimeFormat().format()', 'pure/locale'],
     ['toLocaleString', 'export const shown = () => (1234.5).toLocaleString()', 'pure/locale'],
     ['localeCompare', 'export const order = (a: string, b: string) => a.localeCompare(b)', 'pure/locale'],
@@ -464,6 +482,20 @@ describe('names a pure layer may not use', () => {
       '// Date.now() and Math.random() are not used here',
     ].join('\n')
     expect(rules(code)).toEqual([])
+  })
+
+  it('reads a regular expression where a statement or an expression starts', () => {
+    expect(rules('if (true) /Date/.test("word")')).toEqual([])
+    expect(rules('for (const a of b) /Date/.test(a)')).toEqual([])
+    expect(rules('if (a) { b() }\n/Date/.test("word")')).toEqual([])
+    expect(rules('const f = () => { b() }\n/Date/.test("word")')).toEqual([])
+    expect(rules('const a = `${/Date/.test("word")}`')).toEqual([])
+    // Not a statement's head: a method that happens to be called `if`, then two divisions.
+    expect(rules('const a = o.if(b) / Date.now() / 2')).toEqual(['pure/clock'])
+  })
+
+  it('does not take text in a string or a block comment for a directive', () => {
+    expect(referenceFindings('src/sim/a.ts', 'export const text = `\n/// <reference lib="dom" />\n`\n/*\n/// <reference lib="dom" />\n*/')).toEqual([])
   })
 
   it('refuses a /// <reference> directive', () => {
@@ -517,8 +549,60 @@ describe('type-checking the pure layers with no browser', () => {
     expect(found.some((item) => item.startsWith('pure/library'))).toBe(true)
   })
 
+  const options = { strict: true, target: 'es2022', module: 'esnext', moduleResolution: 'bundler', lib: ['es2022', 'dom'], noEmit: true }
+  const image = () => write('src/sim/image.ts', 'export const a = new Image()\n')
+
+  it('type-checks even when the game\'s own config turns checking off', () => {
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { ...options, noCheck: true }, include: ['src'] }))
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+  })
+
+  it('works with a config that asks for declarations and build records', () => {
+    const emits = { declaration: true, declarationMap: true, declarationDir: 'types', emitDeclarationOnly: true, isolatedDeclarations: true, composite: true, incremental: true, tsBuildInfoFile: 'node_modules/.tmp/a.tsbuildinfo' }
+    write('tsconfig.json', JSON.stringify({ compilerOptions: { ...options, noEmit: false, ...emits }, include: ['src'] }))
+    expect(rules()).toEqual([])
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+  })
+
+  it('takes the options of the referenced project that holds the pure layers', () => {
+    write('tsconfig.json', '{\n  // As Vite lays a new project out.\n  "files": [],\n  "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.app.json" }]\n}\n')
+    write('tsconfig.node.json', JSON.stringify({ compilerOptions: { ...options, target: 'es5', lib: ['es5'] }, include: ['vite.config.ts'] }))
+    write('vite.config.ts', 'export default {}\n')
+    write('tsconfig.app.json', JSON.stringify({ compilerOptions: { ...options, paths: { '@/*': ['./src/*'] }, tsBuildInfoFile: './node_modules/.tmp/app.tsbuildinfo' }, include: ['src'] }))
+    write('src/sim/counter.ts', 'export { state } from "@/sim/state"\nexport class Counter {\n  #n = 0\n  next(): number {\n    return ++this.#n\n  }\n}\n')
+    expect(rules()).toEqual([])
+    image()
+    expect(rules()).toEqual(['pure/browser src/sim/image.ts:1'])
+  })
+
+  it('refuses a package whose types declare names beyond the language, and allows one whose types do not', () => {
+    const add = (name: string, types: string) => {
+      write(`node_modules/${name}/package.json`, JSON.stringify({ name, version: '1.0.0', types: 'index.d.ts' }))
+      write(`node_modules/${name}/index.d.ts`, types)
+    }
+    add('plain', 'declare global {\n  interface Array<T> { readonly plain?: T }\n  namespace Only { interface Types { a: 1 } }\n}\nexport declare const plain: number\n')
+    write('src/sim/uses.ts', "import { plain } from 'plain'\nexport const a = plain\n")
+    expect(rules()).toEqual([])
+    add('@types/host', 'declare var host: { uptime(): number }\n')
+    add('leaky', '/// <reference types="host" />\nexport declare const leaky: number\n')
+    write('src/sim/uses.ts', "import { leaky } from 'leaky'\nexport const a = leaky + host.uptime()\n")
+    expect(rules()).toEqual(['pure/library tsconfig.json'])
+    expect(lint(project).findings[0]?.message).toContain('@types/host')
+    add('leaky', 'declare global {\n  function uptime(): number\n}\nexport declare const leaky: number\n')
+    write('src/sim/uses.ts', "import { leaky } from 'leaky'\nexport const a = leaky + uptime()\n")
+    expect(rules()).toEqual(['pure/library tsconfig.json'])
+  })
+
   it('says so when the game has no compiler', () => {
     rmSync(join(project, 'node_modules'), { recursive: true, force: true })
+    expect(rules()).toEqual(['pure/compiler package.json'])
+  })
+
+  it('says so when the compiler is installed half-way', () => {
+    rmSync(join(project, 'node_modules/typescript'))
+    write('node_modules/typescript/bin/tsc', '')
     expect(rules()).toEqual(['pure/compiler package.json'])
   })
 

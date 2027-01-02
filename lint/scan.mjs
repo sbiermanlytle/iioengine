@@ -7,150 +7,157 @@
 
 /** Words that are followed by an expression: after one, a `/` starts a regular expression and a `!` is "not". */
 export const EXPRESSION_AFTER_WORD = new Set([
-  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await',
+  'return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'default',
 ])
+/** Of those, the words a `{` after which opens a block and not an object. */
+const BLOCK_AFTER_WORD = new Set(['do', 'else'])
+/** Words whose `(…)` is followed by a statement, so what comes after the `)` starts afresh. */
+const STATEMENT_HEAD = new Set(['if', 'while', 'for', 'with'])
 
 /**
  * The tokens of `source`. Each is `{ kind, text, line }`, where `kind` is `word`, `number`,
  * `string` (text is the string's contents), `template` (text is its contents, with `plain` false
- * when it has a `${}`), `regex` or `punct` (one character). The code inside each `${}` of a
- * template follows the template's own token. `firstLine` is the line `source` starts on.
+ * when it has a `${}`), `regex` or `punct` (one character, or `++`, `--` or `${`). The code inside
+ * each `${}` of a template comes before the template's own token, after a `${` of its own.
+ *
+ * `value` is true on a token that ends a value: after one, `/` divides and `!` asserts. On a `!` it
+ * says the `!` is itself an assertion, `value!`. `onComment(text, line)` is given each `//` comment.
  */
-export function tokens(source, firstLine = 1) {
+export function tokens(source, onComment) {
   const out = []
   let i = 0
-  let line = firstLine
+  let line = 1
   const n = source.length
-  const push = (kind, text, extra) => out.push({ kind, text, line, ...extra })
+  const push = (kind, text, extra) => out.push({ kind, text, line, value: kind !== 'punct', ...extra })
+  /** Whether the code so far ends in a value. */
+  const afterValue = () => out[out.length - 1]?.value === true
 
-  // For each open `(`, whether it holds the condition of an `if`, `for`, `while` or `with`; and
-  // the same of the last one closed. A statement follows such a `)`; anything else divides it.
-  const conditions = []
-  let afterCondition = false
-
-  /** Whether a `/` here starts a regular expression, judged by the token before it. */
-  const regexAllowed = () => {
+  /** Whether a `(` here follows the word of a statement, as in `if (`, and not a method of that name. */
+  const opensHead = () => {
+    let at = out.length - 1
+    if (out[at]?.text === 'await' && out[at - 1]?.text === 'for') at--
+    const word = out[at]
+    return word?.kind === 'word' && STATEMENT_HEAD.has(word.text) && out[at - 1]?.text !== '.'
+  }
+  /** Whether a `{` here opens an object written out, and not a block or a body. */
+  const opensObject = () => {
     const last = out[out.length - 1]
-    if (!last) return true
-    if (last.kind === 'word') return EXPRESSION_AFTER_WORD.has(last.text)
-    if (is(last, 'punct', ')')) return afterCondition
-    // `</` closes a tag.
-    if (last.kind === 'punct') return !']}<'.includes(last.text)
-    return false
+    if (!last) return false
+    if (last.kind === 'word') return !last.value && !BLOCK_AFTER_WORD.has(last.text)
+    if (last.kind !== 'punct' || ')]};'.includes(last.text)) return false
+    // `=> {` opens a function's body. A `{` straight after a `{` starts a block.
+    return last.text !== '{' && !(last.text === '>' && out[out.length - 2]?.text === '=')
   }
 
-  /**
-   * Skips a template from just after its opening backtick. Returns its text, whether it had no
-   * `${}`, and the code of each `${}` directly in it as `{ code, line }`.
-   */
+  /** Reads a template from just after its opening backtick, adding the code in it and then its token. */
   const template = () => {
     let plain = true
-    const parts = []
     const start = i
+    const startLine = line
     while (i < n && source[i] !== '`') {
-      if (source[i] === '\\') i++
-      else if (source[i] === '\n') line++
-      else if (source[i] === '$' && source[i + 1] === '{') {
+      if (source[i] === '$' && source[i + 1] === '{') {
         plain = false
+        push('punct', '${')
         i += 2
-        let depth = 1
-        const partStart = i
-        const partLine = line
-        while (i < n && depth > 0) {
-          const c = source[i]
-          if (c === '{') depth++
-          else if (c === '}') depth--
-          else if (c === '\n') line++
-          else if (c === '`') {
-            i++
-            template()
-            continue
-          } else if (c === '"' || c === "'") {
-            const quote = c
-            i++
-            while (i < n && source[i] !== quote) i += source[i] === '\\' ? 2 : 1
-          }
-          i++
-        }
-        parts.push({ code: source.slice(partStart, i - 1), line: partLine })
+        code(true)
         continue
       }
+      if (source[i] === '\\') i++
+      if (source[i] === '\n') line++
       i++
     }
-    const text = source.slice(start, i)
+    push('template', source.slice(start, i), { plain, line: startLine, endLine: line })
     i++
-    return { plain, text, parts }
   }
 
-  while (i < n) {
-    const c = source[i]
-    if (c === '\n') {
-      line++
-      i++
-    } else if (c === ' ' || c === '\t' || c === '\r') {
-      i++
-    } else if (c === '/' && source[i + 1] === '/') {
-      while (i < n && source[i] !== '\n') i++
-    } else if (c === '/' && source[i + 1] === '*') {
-      const end = source.indexOf('*/', i + 2)
-      const stop = end < 0 ? n : end + 2
-      for (let k = i; k < stop; k++) if (source[k] === '\n') line++
-      i = stop
-    } else if (c === '"' || c === "'") {
-      const startLine = line
-      let text = ''
-      i++
-      while (i < n && source[i] !== c && source[i] !== '\n') {
-        if (source[i] === '\\') {
-          text += source[i + 1] ?? ''
-          i += 2
-        } else text += source[i++]
-      }
-      i++
-      out.push({ kind: 'string', text, line: startLine })
-    } else if (c === '`') {
-      const startLine = line
-      i++
-      const { plain, text, parts } = template()
-      out.push({ kind: 'template', text, plain, line: startLine })
-      for (const part of parts) out.push(...tokens(part.code, part.line))
-    } else if (c === '/' && regexAllowed()) {
-      const start = i
-      let inClass = false
-      i++
-      while (i < n && source[i] !== '\n' && (inClass || source[i] !== '/')) {
-        if (source[i] === '\\') i++
-        else if (source[i] === '[') inClass = true
-        else if (source[i] === ']') inClass = false
+  /** Reads code to the end of the source or, `inTemplate`, past the `}` that closes a `${`. */
+  const code = (inTemplate) => {
+    /** For each bracket open here, whether its closing one ends a value. */
+    const open = []
+    while (i < n) {
+      const c = source[i]
+      if (c === '\n') {
+        line++
+        i++
+      } else if (c === ' ' || c === '\t' || c === '\r') {
+        i++
+      } else if (c === '/' && source[i + 1] === '/') {
+        const start = i
+        while (i < n && source[i] !== '\n') i++
+        onComment?.(source.slice(start, i), line)
+      } else if (c === '/' && source[i + 1] === '*') {
+        const end = source.indexOf('*/', i + 2)
+        const stop = end < 0 ? n : end + 2
+        for (let k = i; k < stop; k++) if (source[k] === '\n') line++
+        i = stop
+      } else if (c === '"' || c === "'") {
+        const startLine = line
+        let text = ''
+        i++
+        while (i < n && source[i] !== c && source[i] !== '\n') {
+          if (source[i] === '\\') {
+            if (source[i + 1] === '\n') line++
+            text += source[i + 1] ?? ''
+            i += 2
+          } else text += source[i++]
+        }
+        i++
+        push('string', text, { line: startLine, endLine: line })
+      } else if (c === '`') {
+        i++
+        template()
+      } else if (c === '/' && !afterValue() && out[out.length - 1]?.text !== '<') {
+        // `</` closes a tag.
+        const start = i
+        let inClass = false
+        i++
+        while (i < n && source[i] !== '\n' && (inClass || source[i] !== '/')) {
+          if (source[i] === '\\') i++
+          else if (source[i] === '[') inClass = true
+          else if (source[i] === ']') inClass = false
+          i++
+        }
+        i++
+        while (i < n && /[a-z]/i.test(source[i])) i++
+        push('regex', source.slice(start, i))
+      } else if (/[A-Za-z_$]/.test(c) || c > '\x7f') {
+        const start = i
+        while (i < n && (/[\w$]/.test(source[i]) || source[i] > '\x7f')) i++
+        const text = source.slice(start, i)
+        // `o.in` is a member's name, not the keyword.
+        push('word', text, { value: !EXPRESSION_AFTER_WORD.has(text) || out[out.length - 1]?.text === '.' })
+      } else if (/[0-9]/.test(c)) {
+        const start = i
+        while (i < n && /[\w.]/.test(source[i])) i++
+        push('number', source.slice(start, i))
+      } else if (c === '(' || c === '[' || c === '{') {
+        open.push(c === '(' ? !opensHead() : c === '[' || opensObject())
+        push('punct', c)
+        i++
+      } else if (c === ')' || c === ']' || c === '}') {
+        if (inTemplate && c === '}' && open.length === 0) {
+          i++
+          return
+        }
+        push('punct', c, { value: open.pop() ?? c !== '}' })
+        i++
+      } else if ((c === '+' || c === '-') && source[i + 1] === c) {
+        // Nothing starts with a regular expression after one, so it ends a value: `n++ / 2`.
+        push('punct', c + c, { value: true })
+        i += 2
+      } else if (c === '!') {
+        // `a != b` compares, and a `!` that starts a line is "not": nothing is written `value⏎!`.
+        const last = out[out.length - 1]
+        push('punct', c, { value: afterValue() && source[i + 1] !== '=' && (last.endLine ?? last.line) === line })
+        i++
+      } else {
+        push('punct', c)
         i++
       }
-      i++
-      while (i < n && /[a-z]/i.test(source[i])) i++
-      push('regex', source.slice(start, i))
-    } else if (/[A-Za-z_$]/.test(c) || c > '\x7f') {
-      const start = i
-      while (i < n && (/[\w$]/.test(source[i]) || source[i] > '\x7f')) i++
-      push('word', source.slice(start, i))
-    } else if (/[0-9]/.test(c)) {
-      const start = i
-      while (i < n && /[\w.]/.test(source[i])) i++
-      push('number', source.slice(start, i))
-    } else {
-      if (c === '(') conditions.push(opensCondition(out))
-      else if (c === ')') afterCondition = conditions.pop() ?? false
-      push('punct', c)
-      i++
     }
   }
+  code(false)
   return out
-}
-
-/** Whether a `(` after the tokens `list` opens the condition of an `if`, `for`, `while` or `with`. */
-function opensCondition(list) {
-  const last = list[list.length - 1]
-  const before = list[list.length - 2]
-  if (is(last, 'word', 'await')) return is(before, 'word', 'for')
-  return last?.kind === 'word' && ['if', 'for', 'while', 'with'].includes(last.text) && !is(before, 'punct', '.')
 }
 
 /** The text of a string token, or of a template with no `${}` in it; else null. */
