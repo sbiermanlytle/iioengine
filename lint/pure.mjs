@@ -342,7 +342,7 @@ function groupsOf(tsc, root, files) {
 }
 
 /** Options of the game's own that stop the check, or cannot stand beside the ones it sets. */
-function overrides(tsc, root) {
+function overrides(tsc) {
   let version = ''
   try {
     version = JSON.parse(readFileSync(join(dirname(dirname(tsc)), 'package.json'), 'utf8')).version
@@ -359,8 +359,6 @@ function overrides(tsc, root) {
     declaration: false,
     declarationMap: false,
     declarationDir: null,
-    // A project's own folder would leave out what it imports of another's. Nothing is written, so any will do.
-    rootDir: parse(root).root,
     emitDeclarationOnly: false,
     // A source file with no import or export keeps its names to itself, as it does when it runs.
     ...(since(4, 7) ? { moduleDetection: 'force' } : {}),
@@ -403,21 +401,27 @@ function projectFindings(tsc, root, work, { base, files }, config) {
   // The compiler passes over JavaScript unless it is asked to check it.
   const script = files.some((file) => /\.([cm]?js|jsx)$/.test(file)) ? { allowJs: true, checkJs: true, noImplicitAny: false } : {}
   mkdirSync(work, { recursive: true })
-  writeFileSync(
-    project,
-    JSON.stringify({
-      ...(base ? { extends: base } : {}),
-      compilerOptions: { ...overrides(tsc, root), lib: [config.pureLib], types: [], ...script },
-      include: [],
-      files,
-    }),
-  )
-  let run
-  try {
-    run = spawnSync(process.execPath, [tsc, '-p', project, '--pretty', 'false', '--listFiles'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  } finally {
-    rmSync(project, { force: true })
+  const compile = (more) => {
+    writeFileSync(
+      project,
+      JSON.stringify({
+        ...(base ? { extends: base } : {}),
+        compilerOptions: { ...overrides(tsc), lib: [config.pureLib], types: [], ...script, ...more },
+        include: [],
+        files,
+      }),
+    )
+    try {
+      return spawnSync(process.execPath, [tsc, '-p', project, '--pretty', 'false', '--listFiles'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    } finally {
+      rmSync(project, { force: true })
+    }
   }
+  let run = compile({})
+  // The game's `rootDir` leads from a built file to its source, so it is kept where it can be. It
+  // leaves out what one project imports of another (TS6059), and where there is none the compiler
+  // may ask for one (TS5011). Nothing is written, so there the whole disk will do.
+  if (/error TS(6059|5011)\b/.test(run.stdout ?? '')) run = compile({ rootDir: parse(root).root })
   if (run.error) return [finding('pure/compiler', 'package.json', `the compiler could not be run: ${run.error.message}`)]
   /** A path the compiler printed, as a path from the project with forward slashes. */
   const local = (path) => relative(root, resolve(root, path)).split(sep).join('/')
