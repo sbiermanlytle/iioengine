@@ -53,6 +53,17 @@ describe('createPerfOverlay', () => {
     expect(document.body.querySelector('pre')).toBe(null)
     expect(perf.enabled).toBe(false)
   })
+
+  it('does not start again once destroyed', () => {
+    vi.useFakeTimers()
+    const perf = new Perf({ spans: ['sim'] })
+    const overlay = createPerfOverlay(perf)
+    overlay.destroy()
+    overlay.toggle()
+    expect(overlay.visible).toBe(false)
+    expect(perf.enabled).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })
 
 describe('frameFingerprint', () => {
