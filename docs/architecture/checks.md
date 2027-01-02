@@ -18,7 +18,7 @@ installed but iio.
 | Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached; and they do not name the clock, unseeded chance or formatting by the machine's language, which are part of the language |
 | Sizes | A file's warning line count and its hard limit |
 | Assertions | `!` only on a read by number from a list, `list[i]!` |
-| Determinism | A fixed seed and command script reach the same state hash every run. Today this is `checkDeterminism` from [the harness](harness.md), called from a test |
+| Determinism | A fixed seed and command script reach the same state hash every run. Today this is `checkDeterminism` from [the test kit](test-kit.md), called from a test |
 
 `--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
 `warning`; only errors fail the check), the `file` and `line`, a `message`, `why` the rule exists

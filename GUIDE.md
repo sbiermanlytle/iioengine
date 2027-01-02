@@ -767,7 +767,7 @@ export function mountGame(el: HTMLElement): () => void {
   <https://github.com/sbiermanlytle/iioengine/tree/main/demos>. `explore` (top-down and isometric),
   `garden` (three-quarter), `platformer`, `racer`, `minesweeper`, `tictactoe`, `snake`, `life`,
   `scrollshooter`, `box2d` and `billiards` (physics), `shapes`, `drawing`, `motion`.
-- **The architecture spec** (which game state model to build on, the kernel, checks, the harness, formats):
+- **The architecture spec** (which game state model to build on, the kernel, checks, the test kit, formats):
   <https://docs.iioengine.com/architecture/>. It marks what is not built yet.
 - **Issues**: <https://github.com/sbiermanlytle/iioengine/issues>.
 

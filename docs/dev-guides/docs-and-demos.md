@@ -9,7 +9,7 @@ instead of picking one.
 |---|---|---|
 | `README.md` | What iio is, install, quick start, concepts, physics, developing, tests | a feature, option, command or install step changes |
 | `docs/` (the site) | docs.iioengine.com: the guide pages (`docs/index.md`, `docs/guide/`), the changelog page and the API reference TypeDoc generates from the doc comments | the code a page describes changes: change it in the same PR |
-| `docs/architecture/` | The spec for agents building games on iio: the layers, the tops, the kernel, checks, the harness, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
+| `docs/architecture/` | The spec for agents building games on iio: the layers, the tops, the kernel, checks, the test kit, formats. On the site | the design changes, or something it marks "to come" is built: move it out of the page's Status section in the same PR |
 | `docs/dev-guides/` | These rules, and the current word on how the engine's own code is built | an interface, the update order or the layout changes; a review catches the same thing twice; a rule turns out wrong |
 | `docs/dev-logs/` | Dated records: the design as first written, plans | never, once written |
 | `CHANGELOG.md` | What changed per version | anything a game would notice |

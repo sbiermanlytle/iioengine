@@ -15,12 +15,12 @@ export default defineConfig({
       { find: /^iioengine\/box2d$/, replacement: fileURLToPath(new URL('./src/box2d/index.ts', import.meta.url)) },
       { find: /^iioengine\/kernel$/, replacement: fileURLToPath(new URL('./src/kernel/index.ts', import.meta.url)) },
       { find: /^iioengine\/browser$/, replacement: fileURLToPath(new URL('./src/browser/index.ts', import.meta.url)) },
-      { find: /^iioengine\/harness$/, replacement: fileURLToPath(new URL('./src/harness/index.ts', import.meta.url)) },
+      { find: /^iioengine\/testkit$/, replacement: fileURLToPath(new URL('./src/testkit/index.ts', import.meta.url)) },
     ],
   },
   build: {
     lib: {
-      entry: { iio: 'src/index.ts', box2d: 'src/box2d/index.ts', kernel: 'src/kernel/index.ts', browser: 'src/browser/index.ts', harness: 'src/harness/index.ts' },
+      entry: { iio: 'src/index.ts', box2d: 'src/box2d/index.ts', kernel: 'src/kernel/index.ts', browser: 'src/browser/index.ts', testkit: 'src/testkit/index.ts' },
       formats: ['es'],
       fileName: (_format, name) => `${name}.js`,
     },

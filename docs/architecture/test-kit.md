@@ -1,13 +1,12 @@
-# The harness
+# The test kit
 
 Part of [Architecture](index.md).
 
-The harness is how you show a change works without a person looking. A claim that a game still
-plays, still gives the same result, or is no slower comes with a harness result.
+The test kit is how you show a change works without a person looking: it steps a game with no browser, hashes its state, replays a session and times it. A claim that a game still plays, still gives the same result, or is no slower comes with a test kit result.
 
 ## The tools
 
-All from `iioengine/harness`. It is for tests and development builds; a shipped game does not
+All from `iioengine/testkit`. It is for tests and development builds; a shipped game does not
 import it.
 
 | Tool | Function | What it answers |
@@ -27,11 +26,11 @@ import it.
 
 ## A headless run
 
-The game gives the harness its own state, step and way of issuing a command; the harness owns
+The game gives the test kit its own state, step and way of issuing a command; the test kit owns
 nothing of the game.
 
 ```ts
-import { checkDeterminism, runHeadless } from 'iioengine/harness'
+import { checkDeterminism, runHeadless } from 'iioengine/testkit'
 import { createGameState, issue, step } from '../src/sim'
 
 const script = [{ tick: 0, command: { kind: 'build', tile: 12 } }]
@@ -50,7 +49,7 @@ to hash the part of the state that is the rules' and leave out what is not.
 ## Timing a frame
 
 ```ts
-import { Perf, perfAblate, perfRun } from 'iioengine/harness'
+import { Perf, perfAblate, perfRun } from 'iioengine/testkit'
 
 const perf = new Perf({ spans: ['setup', 'tiles', 'overlay'] })
 // The renderer calls perf.begin(), perf.lap(0), perf.lap(1), perf.lap(2), perf.end() each frame.

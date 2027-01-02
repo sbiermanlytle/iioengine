@@ -1,4 +1,4 @@
-// `iioengine/harness`: headless runs, replay, the determinism check and the perf tools.
+// `iioengine/testkit`: headless runs, replay, the determinism check and the perf tools.
 import { describe, expect, it } from 'vitest'
 import {
   checkDeterminism,
@@ -12,7 +12,7 @@ import {
   replay,
   runHeadless,
   type Recording,
-} from 'iioengine/harness'
+} from 'iioengine/testkit'
 import { nextRandom, seededRandom, type RandomState } from 'iioengine/kernel'
 
 /** A small game with rules: a counter that drifts by chance and takes commands. */

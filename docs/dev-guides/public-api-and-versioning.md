@@ -73,7 +73,7 @@ a release.
 ## Packaging
 
 The ES build has five entries (`iioengine`, `iioengine/box2d`, `iioengine/kernel`,
-`iioengine/browser`, `iioengine/harness`) sharing chunks, so a class is the same object whichever entry it came from; the UMD build is the core only; declarations come
+`iioengine/browser`, `iioengine/testkit`) sharing chunks, so a class is the same object whichever entry it came from; the UMD build is the core only; declarations come
 from `tsconfig.build.json` (NodeNext, one tree for ES module and CommonJS users, #68). Changes to
 `exports`, `files`, the build config or an entry point run `npm run test:package` and
 `npm run lint:package` (publint, Are the Types Wrong).
