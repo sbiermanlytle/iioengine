@@ -49,8 +49,10 @@ does not aim for it.
    and can be replayed.
 6. **Measured.** A budget, a harness that times a fixed scene, and a log. No claim of speed from
    reading code.
-7. **You can check your own work.** Run the game headless, hash its state, replay inputs, render a
-   frame to an image, time it. A person reads the report, not the code.
+7. **You can check your own work.** A game is built so its rules run with no browser: no rule
+   lives in drawing code, in the page or on a browser timer. Then you can step it headless, hash
+   its state, replay inputs and time it. What a frame looks like is checked separately, by
+   rendering one to an image. A person reads the report, not the code.
 8. **Promoted on second use.** Code moves into iio when a second top needs it, never before.
 
 ## Three kinds of rule
