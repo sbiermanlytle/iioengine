@@ -5,6 +5,11 @@ Part of [Architecture](index.md).
 The shape iio recommends for a game that has [a top of its own](tops.md). It is a recipe, not a
 library: the game writes this code, and [the checks](checks.md) hold it in place.
 
+Rule strength ([the three kinds](index.md#three-kinds-of-rule)): the layer table, the per-cell
+storage and the tests' exact form are defaults. **State, Commands, The tick and Determinism are
+invariants** for any game that promises a replay or a save that keeps playing; a game that
+promises neither may relax them, and says so.
+
 ## The layers
 
 | Layer | What it holds | May import |
@@ -50,18 +55,30 @@ state, and the table written down is the one the check reads.
 - **No key built from a string** for anything looked up every tick or frame.
 - For a game on a grid: per-cell data in typed arrays, indexed by a cell number, and sparse
   per-cell data in a `Map<number, T>`.
+- **State is a tree of values.** One thing is stored in one place. Anything that refers to it
+  holds its id, never the object: no two places in the state point at the same object, and no
+  rule asks whether two objects are the same object. A `Map` has keys that are numbers or
+  strings, and a `Set` holds numbers or strings. A state built this way survives being saved,
+  hashed, migrated or sent to a worker; one that shares objects comes back from a save with the
+  sharing gone and no error.
 - **Things with an identity** (buildings, units, projectiles) get a numeric id that is never
   reused within a game.
 - **View state is separate.** What the player is looking at, hovering or has selected is not game
   state, is not saved with it, and does not affect a tick.
+- **Where a thing was one tick ago** is kept for drawing between ticks and read by no rule, so it
+  is view state too: the renderer or the session copies positions before each tick. After a load
+  there is no tick before, and each thing's earlier position is its current one.
 
 ## Commands
 
 Everything that changes the world is a command: plain data naming what to do. A player's click, an
 opponent's decision and a loaded replay all become the same commands.
 
-- A command is **checked, then applied**. Refused means the state is untouched.
-- Its **preview check** (can this be placed here?) is the same code as its real check.
+- A command is **checked, then applied**, both at the tick that applies it. Refused means the
+  state is untouched.
+- Its **preview check** (can this be placed here?) is the same code as its real check, run
+  earlier on the state as it was then. A preview that passed is a hint: the world may change
+  before the command's tick, and the command may still be refused.
 - Code that plays against the player issues only commands a player could, apart from the few the
   game names as its own.
 
@@ -71,8 +88,10 @@ opponent's decision and a loaded replay all become the same commands.
   runs the ticks owed, up to a cap, and tells the renderer how far the frame is into the next one.
 - **No clock and no unseeded chance in a tick.** Rules take the tick number and a seeded
   generator.
-- **Events say what happened.** A tick emits events (built, destroyed, hit); drawing and sound
-  react to events and do not inspect state for differences.
+- **Events say what happened.** A tick emits events (built, destroyed, hit). They drive what is
+  passing: a sound, a flash, a puff of dust. **Everything that stays on screen is drawn from the
+  state**, so a game loaded from a save, which has no events behind it, draws in full. Drawing
+  never compares two states to work out what happened; that is what events are for.
 
 ## Determinism
 
@@ -83,11 +102,23 @@ tests and bug reports all rest on it, so it is written as a contract and not lef
 **When a command takes effect.**
 
 - A command issued between two ticks is queued. It is applied at the start of the next tick,
-  before any rule runs. Nothing changes state between ticks.
+  before any rule runs. Between ticks the queue is the only part of the state that changes; the
+  world does not.
+- **A hash is taken at the end of a tick**, before anything is queued for the next. That is the
+  one point at which two runs are compared. The queue is in the state all the same, so a save
+  made between ticks keeps the commands that are waiting.
 - Commands queued for the same tick are applied in the order they were issued. Where there are
   several sources, the order between sources is fixed and written down (players by their number,
   lowest first), never the order in which they happened to arrive.
-- A recording is the seed and a list of `(tick, command)`: the tick at which each was applied.
+- A recording is everything needed to build tick zero, then a list of `(tick, command)`: the tick
+  at which each was applied. Tick zero is the seed **and** whatever else the first state is made
+  from: the map or scenario, the difficulty, the rules' settings, each named with its version, or
+  else the first state itself. The same seed on a different map is a different game.
+- A recording holds every command issued, refused or not. Whether one is refused follows from
+  the state, so a replay refuses the same ones.
+- **The expected hash is written down**, in the repository beside the recording, and changed on
+  purpose. "Two runs in one test agree" only shows the rules do not wobble; a kept hash also
+  catches a rule changed by accident, and a browser that disagrees with Node.
 
 **What is recorded.** Only commands that come from outside the simulation: the players'. Code in
 the simulation that plays against the player decides inside the tick, from the state and the
@@ -112,8 +143,10 @@ and anything that can be rebuilt from the state are outside it, and no rule read
   added in different orders are different states, and the hash says so.
 - So the order in which things are added to a collection must itself follow from the seed and the
   commands, never from the frame, a timer or the order a network or a worker answered in.
-- `NaN` and infinities are never stored. `-0` and `0` are different numbers to the hash; a rule
-  that can produce `-0` adds `0` to it.
+- `NaN` and infinities are never stored.
+- `-0` is an ordinary result of a multiply, and replays the same everywhere. What loses it is a
+  save written as JSON, which writes `-0` as `0`. So the save's reader and writer keep it, or the
+  game's hash counts the two as one; either way the save-halfway test is what shows it.
 
 **How far it holds.**
 
@@ -121,11 +154,31 @@ and anything that can be rebuilt from the state are outside it, and no rule read
 |---|---|---|
 | Runs on one machine | yes | |
 | Frame rates and slow frames | yes | rules never read the frame's length or how far into a tick the frame is |
-| Browsers and machines | yes | rules use integers, and on fractions only `+`, `-`, `*`, `/` and `Math.sqrt`; `Math.sin`, `cos`, `pow`, `exp`, `log` and their like differ between JavaScript engines, so a rule that needs one reads a table or a function the game owns |
+| Browsers and machines | yes | rules use only arithmetic every engine computes exactly alike: `+`, `-`, `*`, `/`, `%`, the bit operators, and `Math.sqrt`, `floor`, `ceil`, `round`, `trunc`, `abs`, `sign`, `min`, `max`, `imul`, `fround`, `clz32`. `Math.sin`, `cos`, `tan`, `atan2`, `pow`, `exp`, `log`, `hypot`, `cbrt` and the `**` operator may differ in the last digit between engines, so a rule that needs one reads a table or a function the game owns |
 | Versions of the game or of iio | no | a recording and a save name the versions they were made with; a change to the rules says so, and says that hashes change |
 
 A save made by an older version is still loaded, through its migration. What is not promised is
 that a recording made on an older version replays to the same state.
+
+**What holds each rule.** A rule with no check is kept by review, and says so here.
+
+| Rule | Held by |
+|---|---|
+| No clock, no unseeded chance, no browser in the pure layers | [the purity check](checks.md) |
+| The same seed and commands reach the same state, at every tick | the determinism tests below |
+| Frame timing cannot reach the rules | the frame-rate test |
+| A save holds everything a later tick reads; `-0` survives it | the save-halfway test |
+| No class instances or functions in the state | the state hash, which refuses them |
+| A rule changed by accident | the kept hash |
+| Only exact arithmetic in the rules | not checked today; a test on one machine cannot see it. A check that refuses the other `Math` functions and `**` in pure layers is to come |
+| No shared objects; primitive keys in maps and sets | not checked; the save-halfway test catches most cases |
+| No `NaN` or infinity stored; no rule depending on key order; no module-level state | not checked |
+
+**What a game's simulation exposes.** Its tests, a headless run and a replay all drive the game
+through the same few functions, exported by the pure layers and needing no page: make the first
+state, queue a command, advance one tick, and save and load. They are imported directly by the
+tests and by [the harness](harness.md); the entry file in the layer table is the page's, and a
+headless run does not go through it.
 
 ## Saves
 
@@ -163,7 +216,6 @@ Each of these has a test that fails when the rule is broken:
 | Frame rate | the same recording stepped as if at 30, 60 and 144 frames a second, and through a long stalled frame, reaches the same hash at every tick: drawing and frame timing cannot reach the rules |
 | Saves | save then load gives an equal state; **save halfway through a recording, load, and play the rest: every later hash matches the run that was never saved**; every migration loads its fixture; bad input returns errors |
 | Input | each adapter turns a scripted series of device events into the expected actions |
-
 | Drawing decisions | against a stand-in for the canvas that records calls: what is visible and what is culled, the order things are drawn in, world to screen and back, picking, cache keys and eviction, whether a frame is drawn at all, where a thing is drawn part-way between two ticks |
 
 What a frame looks like is not unit tested: it is looked at, compared as an image and measured
