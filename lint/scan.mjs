@@ -380,14 +380,36 @@ function callEntry(list, k, name, line) {
   return text === null ? { kind: 'unreadable', specifier: `${name}(…)`, line } : { kind: 'exact', specifier: text, line }
 }
 
+/** The index of the bracket that is open at `i`; -1 when none is. */
+function openedBy(list, i) {
+  let depth = 0
+  for (let k = i - 1; k >= 0; k--) {
+    const { kind, text } = list[k]
+    if (kind !== 'punct') continue
+    if (')]}'.includes(text)) depth++
+    else if (['(', '[', '{', '${'].includes(text) && depth-- === 0) return k
+  }
+  return -1
+}
+
+/** Whether a parameter with a type starts at `k`: `a: T` or `{ a }: T`, in the brackets of a function. */
+const isTypedParameter = (list, k) => (is(list[k - 1], 'punct', '(') || is(list[k - 1], 'punct', ',')) && hasType(list, k) && is(list[openedBy(list, k)], 'punct', '(')
+
 /**
  * Whether the `require` at `i` is where the file gives that name to something of its own. One made
  * with `createRequire` loads modules like the usual one, and a `declare` says the usual one is there.
+ * So does a parameter with no type, which is how a module's wrapper is handed it.
  */
 function namesRequire(list, i) {
   const prev = list[i - 1]
   if (is(list[i - 2], 'word', 'declare')) return false
-  if (is(prev, 'word', 'function')) return true
+  if (is(prev, 'word', 'function') || isTypedParameter(list, i)) return true
+  // Taken apart: `const { require } = tools`, `({ require }: Tools) =>`.
+  const next = list[i + 1]
+  if (is(next, 'punct', ',') || is(next, 'punct', '}') || is(next, 'punct', '=')) {
+    const open = openedBy(list, i)
+    if (is(list[open], 'punct', '{') && (['const', 'let', 'var'].includes(list[open - 1]?.text) || isTypedParameter(list, open))) return true
+  }
   if (prev?.kind !== 'word' || !['const', 'let', 'var'].includes(prev.text)) return false
   for (let k = i + 1; k < list.length && list[k].line === list[i].line; k++) if (is(list[k], 'word', 'createRequire')) return false
   return true
@@ -417,9 +439,11 @@ export function importsOf(source, jsx = false) {
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
     if (is(token, 'word', 'require')) {
+      // `require?.(` calls it too.
+      const open = is(list[i + 1], 'punct', '?') && is(list[i + 2], 'punct', '.') ? i + 3 : i + 1
       if (namesRequire(list, i)) ownRequire = true
-      else if (is(list[i + 1], 'punct', '(') && !is(list[i + 2], 'punct', ')') && !is(list[i - 1], 'punct', '.') && !is(list[i - 1], 'punct', '#') && !is(list[i - 1], 'word', 'function') && !isMethod(list, i)) {
-        const entry = callEntry(list, i + 2, 'require', token.line)
+      else if (is(list[open], 'punct', '(') && !is(list[open + 1], 'punct', ')') && !is(list[i - 1], 'punct', '.') && !is(list[i - 1], 'punct', '#') && !is(list[i - 1], 'word', 'function') && !isMethod(list, i)) {
+        const entry = callEntry(list, open + 1, 'require', token.line)
         required.add(entry)
         found.push(entry)
       }
