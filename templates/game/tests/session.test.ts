@@ -63,6 +63,53 @@ describe('a session', () => {
     session.destroy()
   })
 
+  it('marks the tile under a still pointer when the land or the canvas changes under it', () => {
+    let next: FrameRequestCallback = () => {}
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => ((next = callback), 1))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    let now = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const canvas = canvasOnPage()
+    const picture = createPicture(canvas)
+    const draw = vi.spyOn(picture, 'draw')
+    const session = startSession(canvas, picture, 1)
+    /** Runs one frame, 40 ms after the last, and returns the tile marked in the last picture drawn. */
+    const marked = (): number | undefined => {
+      now += 40
+      next(now)
+      return draw.mock.lastCall?.[1]
+    }
+    marked()
+    // A point near the top edge of a raised tile's top, which shows another tile once it is lowered.
+    let point: [number, number] | undefined
+    for (let y = 100; y < 500 && !point; y++) {
+      const tile = picture.tileAt(session.state, 400, y)
+      if ((session.state.level[tile] ?? 0) > 1 && picture.tileAt(session.state, 400, y - 1) !== tile) point = [400, y]
+    }
+    if (!point) throw new Error('this map has no raised tile down its middle')
+    const [x, y] = point
+    canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }))
+    const before = picture.tileAt(session.state, x, y)
+    expect(marked()).toBe(before)
+
+    press(canvas, x, y, true)
+    const lowered = marked()
+    expect(lowered).toBe(picture.tileAt(session.state, x, y))
+    expect(lowered).not.toBe(before)
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 30, top: 10, width: 500, height: 700 } as DOMRect)
+    window.dispatchEvent(new Event('resize'))
+    const resized = marked()
+    expect(resized).toBe(picture.tileAt(session.state, x - 30, y - 10))
+    expect(resized).not.toBe(lowered)
+
+    canvas.dispatchEvent(new PointerEvent('pointerleave'))
+    expect(marked()).toBe(-1)
+    window.dispatchEvent(new Event('resize'))
+    expect(marked()).toBe(-1)
+    session.destroy()
+  })
+
   it('takes its listeners off the canvas when destroyed', () => {
     const canvas = canvasOnPage()
     const session = start(canvas)
