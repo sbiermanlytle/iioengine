@@ -124,7 +124,7 @@ pure layer imports does when it runs, a `declare const brand: unique symbol` rea
 `skipLibCheck`, or, with TypeScript older than 5.6, an import of a file that is
 neither code nor a stylesheet for its effect alone (`import './a.png'`).
 
-It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
+It refuses although harmless: `Date` as a type, as a local variable's name, or as the name of an enum's member, of a class's field given a value, or of an optional method (`Date?(): number`), the refused member
 names written as text, `new Date(value)` with a value, a `@ts-expect-error` over an error that has nothing to do with the browser, an `import type` from a stylesheet or from an
 entry of iio Engine other than the kernel, and a `declare` of
 a constant the build fills in, which does not exist where there is no build.
