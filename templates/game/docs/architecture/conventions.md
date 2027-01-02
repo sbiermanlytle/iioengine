@@ -21,7 +21,7 @@ Applies to every file under `src/`.
 ## Coordinate spaces
 
 Say which space a value is in, in its name or its type. Conversions live in one place
-(`render/layout.ts` and iio's hex functions) and nowhere else.
+(`render/layout.ts` and iio Engine's hex functions) and nowhere else.
 
 | Space | What it is | Typical names |
 |---|---|---|
