@@ -119,8 +119,8 @@ README. `tests/demos.test.ts` keeps the catalog and the folders in step. Demos a
 
 ## The reference game
 
-`templates/game/` is not a demo of the entity API: it is a whole small game with a top of its own,
-laid out as `docs/architecture/bespoke-top.md` describes, and it is what that page points a reader
+`templates/game/` is not a demo of the iio game state model: it is a whole small game with a custom game state model,
+laid out as `docs/architecture/custom-game-state-model.md` describes, and it is what that page points a reader
 at. Keep it small enough to read whole.
 
 - It ships in the package, and `npx iioengine init` copies every file of it as a new game, so

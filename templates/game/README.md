@@ -1,6 +1,6 @@
 # Islands
 
-A small game with a top of its own, built on [iio Engine](https://docs.iioengine.com/): islands
+A small game with a custom game state model, built on [iio Engine](https://docs.iioengine.com/): islands
 on a hex grid. Click a tile to raise it, shift-click to lower it; the tide takes low land beside
 the sea.
 

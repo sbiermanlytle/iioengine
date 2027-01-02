@@ -58,15 +58,15 @@ controls.
 | [`shapes`](demos/shapes/demo.ts), [`drawing`](demos/drawing/demo.ts), [`motion`](demos/motion/demo.ts) | Collider shapes, gradients, shadows and clipping, Bézier paths and pivots |
 | [`box2d`](demos/box2d/demo.ts), [`billiards`](demos/billiards/demo.ts) | Box2D physics in the side-scroller and top-down views |
 
-Those are all built on the entity API. [`templates/game/`](templates/game/) is the other kind: a
-small game with a top of its own (its own state, commands, tick and draw loop, on
+Those are all built on the iio game state model. [`templates/game/`](templates/game/) is the other kind: a
+small game with a custom game state model (its own state, commands, tick and draw loop, on
 `iioengine/kernel`), in layers that `npx iioengine check` holds, with tests that run it headless.
 `npm run dev` serves it at `/templates/game/`.
 
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe.
 
-How a game is built on iio, from a small one on the entity API to one with an engine of its own,
+How a game is built on iio, from a small one on the iio game state model to one with a custom game state model,
 is in [the architecture spec](docs/architecture/index.md).
 
 ## Concepts
@@ -227,7 +227,7 @@ this line to your `AGENTS.md` (or `CLAUDE.md`) by hand:
 This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing game code.
 ```
 
-To start a game with a top of its own (its own state, tick and draw loop on `iioengine/kernel`,
+To start a game with a custom game state model (its own state, tick and draw loop on `iioengine/kernel`,
 in checked layers, with rules for agents):
 
 ```bash
