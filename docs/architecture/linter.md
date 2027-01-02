@@ -96,16 +96,21 @@ A package the pure layers import fails the rule when its types declare values fo
 `@types/node` does with `process`, whether the package does so itself or asks for another that does, and whether it ships
 `.d.ts` files or its TypeScript source.
 
+It refuses any import of a stylesheet there, and a `declare` of a value (`declare const document: …`, or one
+in `declare global`), which makes the compiler take a name that does not exist when the code runs. A
+`declare` of types alone passes, and so does `declare const brand: unique symbol`.
+
 By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` and `localeCompare`;
 and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
 `globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
 
 It does not see: a member read by a name put together when the code runs, what a package the
-pure layer imports does when it runs, or, with TypeScript older than 5.6, an import of a stylesheet or
-another file for its effect alone (`import './a.css'`).
+pure layer imports does when it runs, or, with TypeScript older than 5.6, an import of a file that is
+neither code nor a stylesheet for its effect alone (`import './a.png'`).
 
 It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
-names written as text, and `new Date(value)` with a value.
+names written as text, `new Date(value)` with a value, an `import type` from a stylesheet, and a `declare` of
+a constant the build fills in, which does not exist where there is no build.
 
 ## What the assertion rule reads
 
