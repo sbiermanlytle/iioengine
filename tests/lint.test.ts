@@ -739,14 +739,28 @@ describe('names a pure layer may not use', () => {
     ]) {
       expect(rules(source)).toEqual([])
     }
-    for (const source of ['f(a, Date())', 'const a = on ? 2 * Date() : 0', 'const a = on ? Date() : 0', 'const a = on ? 2 * Date : 0', 'const a = { Date }', 'const a = [b, Date ? 1 : 2]', 'if (a) { Date() }', 'a = b\nDate()']) {
+    for (const source of [
+      'class A { Date<T>(value: T): T { return value } }',
+      'interface A {\n  Date<T>(value: T): T\n  Date?(): number\n  eval?<T>(a: T): void\n}',
+      'const a = {\n  b: 1,\n  Date()\n  {\n    return 1\n  },\n}',
+      'class A extends mix(B)\n{\n  a = 1\n  Date()\n  {\n    return 1\n  }\n  Intl = 2\n  Function\n}',
+      'enum A { Date, Intl = 2, Function }',
+      'f({ Date() { return 1 } }, on ? { eval<T>(a: T) {} } : null)',
+    ]) {
+      expect(rules(source)).toEqual([])
+    }
+    for (const source of ['f(a, Date())', 'const a = on ? 2 * Date() : 0', 'const a = on ? Date() : 0', 'const a = on ? 2 * Date : 0', 'const a = { Date }', 'const a = [b, Date ? 1 : 2]', 'if (a) { Date() }', 'a = b\nDate()', 'switch (a) {\n  case 1: {\n    b()\n    Date()\n  }\n}', 'switch (a) { default: { Date() } }', 'class A { a = Date() }', 'class A { b() {\n  c()\n  Date()\n} }', 'class A { a: Map<string, Date> }', 'const a = { b: 1, Date }', 'const a = () => {\n  b()\n  Date()\n}', 'enum A { B = Date.length }']) {
       expect(rules(source)).toEqual(['pure/clock'])
     }
   })
 
   it('refuses a constructor that is taken apart', () => {
-    for (const source of ['const { constructor } = a', 'const { b, constructor } = a', 'const { constructor = b, c } = a', 'const { constructor: b } = a', 'const f = ({ constructor }) => constructor.name']) {
+    for (const source of ['const { constructor } = a', 'const { b, constructor } = a', 'const { constructor = b, c } = a', 'const { constructor: b } = a', 'const f = ({ constructor }) => constructor.name', 'const f = ({ constructor }: A, b: number): string => b', 'function f(a, { constructor }) {}', '({ constructor } = a)', 'const { b: { constructor } } = a', 'for (const [{ constructor: b }] of a) {}']) {
       expect(rules(source)).toContain('pure/reach')
+    }
+    // Put together, and not taken apart.
+    for (const source of ['const a = { constructor }', 'const a = { b: { constructor }, c: 1 }', 'f({ b, constructor })', 'export { constructor }', 'const a = { constructor: B }', 'const a = on ? { constructor } : null', 'if (a) { constructor = b }', 'interface A { constructor: B }']) {
+      expect(rules(source)).toEqual([])
     }
     expect(rules('class A { constructor(a: number) {} }\nclass B { private constructor() {} }\nconst make = (a, constructor, b) => build(constructor, a)')).toEqual([])
   })
