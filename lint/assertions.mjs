@@ -2,7 +2,7 @@
 // number from a list, `list[i]!`, which the compiler cannot prove is in range. Anywhere else it
 // hides a value that may be missing.
 //
-// The check reads how the code is written, not its types: `x[y]!` passes unless `y` is text.
+// The rule reads how the code is written, not its types: `x[y]!` passes unless `y` is text.
 import { EXPRESSION_AFTER_WORD, tokens } from './scan.mjs'
 
 /** What the rule is for and the plain way to satisfy it. */

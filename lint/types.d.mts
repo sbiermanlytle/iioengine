@@ -28,7 +28,7 @@ export interface Config {
   pureLib: string
 }
 
-/** One thing a check found. */
+/** One thing a rule found. */
 export interface Finding {
   /** The rule's id, such as `layers/import`. */
   rule: string
