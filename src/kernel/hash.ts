@@ -44,6 +44,14 @@ function fieldOf(list: readonly unknown[]): string | undefined {
   return last === 'length' ? undefined : last
 }
 
+/** What is read from a typed array to hash or to copy it: a field of the same name would be read in its place. */
+const VIEW_FIELDS = ['buffer', 'byteOffset', 'byteLength', 'length', 'constructor']
+
+/** The first of `VIEW_FIELDS` a typed array owns itself; listing all its names would list every item. */
+function hiddenBy(view: ArrayBufferView): string | undefined {
+  return VIEW_FIELDS.find((name) => Object.prototype.hasOwnProperty.call(view, name))
+}
+
 /**
  * Whether `value` owns a field called `key`, looked up without running a getter. Throws when the
  * field is a getter or setter, whose value is not state, or is hidden from `Object.keys`.
@@ -90,8 +98,8 @@ function feed(h: Hasher, value: unknown, path: string): void {
   if (builtIn ? depth(value) !== (bytesOf && tag !== '[object DataView]' ? 3 : 2) : !isPlain(value)) {
     throw new TypeError(`iio: cannot hash an instance of a class at ${where}; state is plain data`)
   }
-  const field = list ? fieldOf(list) : isMap || isSet ? Object.getOwnPropertyNames(value)[0] : undefined
-  if (field !== undefined) throw new TypeError(`iio: cannot hash the field "${field}" of ${list ? 'an array' : isMap ? 'a Map' : 'a Set'} at ${where}; state is plain data`)
+  const field = list ? fieldOf(list) : isMap || isSet ? Object.getOwnPropertyNames(value)[0] : bytesOf && hiddenBy(bytesOf)
+  if (field !== undefined) throw new TypeError(`iio: cannot hash the field "${field}" of ${list ? 'an array' : isMap ? 'a Map' : isSet ? 'a Set' : 'a typed array'} at ${where}; state is plain data`)
   if (list) {
     h.text(`[${list.length}`)
     for (let i = 0; i < list.length; i++) {
@@ -149,7 +157,8 @@ function feed(h: Hasher, value: unknown, path: string): void {
  * keys are read in sorted order. Anything else throws a `TypeError` naming where it is: a function,
  * a symbol, an instance of a class (one that extends `Map` or an array too), a symbol key, a getter
  * or setter, a non-enumerable field, and a field added to an array, a `Map` or a `Set`. Fields added
- * to a typed array are not looked for. A hole in an array differs from an item set to `undefined`.
+ * to a typed array are not looked for, but for one that hides its `length`, `buffer`, `byteLength`,
+ * `byteOffset` or `constructor`, which throws. A hole in an array differs from an item set to `undefined`.
  * Walks the whole value once; allocates the list of keys of each object and array.
  */
 export function hashState(state: unknown): string {
