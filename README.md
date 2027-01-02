@@ -61,7 +61,7 @@ controls.
 Plus iio 1's demos rebuilt: scroll shooter, snake, minesweeper, color grid, Conway's Game of Life,
 snow and tic-tac-toe.
 
-How a game is built on iio, from a small one on the entity API to one with an engine of its own,
+How a game is built on iio, from a small one on the iio game state model to one with a custom game state model,
 is in [the architecture spec](docs/architecture/index.md).
 
 ## Concepts

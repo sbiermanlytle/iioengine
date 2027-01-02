@@ -32,7 +32,7 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   Each game's last step is its demo's `demo.ts`. The view guides link to their tutorials.
 - The Tic-Tac-Toe demo takes clicks with `game.onClick` on its nine squares, as its tutorial
   teaches, instead of finding the square under the pointer itself.
-- **An architecture spec** on the docs site, for agents building games: which top to build on (the
+- **An architecture spec** on the docs site, for agents building games: which game state model to build on (the
   entity API, a template, or an engine of the game's own), the kernel, checks, the harness,
   formats and MCP, and private layers. It describes iio as designed; each page's Status section
   says what exists today and what is to come.
