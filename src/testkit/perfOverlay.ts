@@ -25,7 +25,7 @@ export interface PerfOverlay {
   toggle(): void
   /** Hides the readout and stops timing, if it is showing. */
   hide(): void
-  /** Hides the readout and takes its element off the page. */
+  /** Hides the readout and takes its element off the page. `toggle()` does nothing from then on. */
   destroy(): void
 }
 
@@ -58,6 +58,7 @@ export function createPerfOverlay<S extends string>(perf: Perf<S>, options: Perf
   let frames = 0
   let countedFrom = 0
   let counting = 0
+  let destroyed = false
 
   /** Counts the frames the browser actually shows, which the draw time alone does not tell. */
   function count(): void {
@@ -87,6 +88,7 @@ export function createPerfOverlay<S extends string>(perf: Perf<S>, options: Perf
       if (!box.hidden) overlay.toggle()
     },
     toggle() {
+      if (destroyed) return
       // `hidden` may also be "until-found", which this overlay never sets.
       const show = box.hidden !== false
       box.hidden = !show
@@ -104,6 +106,7 @@ export function createPerfOverlay<S extends string>(perf: Perf<S>, options: Perf
     },
     destroy() {
       overlay.hide()
+      destroyed = true
       box.remove()
     },
   }
