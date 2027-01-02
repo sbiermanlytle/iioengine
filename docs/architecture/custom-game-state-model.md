@@ -190,5 +190,5 @@ Unit tests verify what the renderer calculates and decides, rather than the appe
 This page is a recipe a game follows; none of it needs anything from iio Engine that does not exist.
 `iioengine/kernel` supplies the clock, projections, camera and collision tests today, and
 `npx iioengine lint` holds the layers. To come: `npx iioengine init`, which lays this out for a
-new game, and kernel modules for the generator, grids and input actions
+new game, and kernel modules for the generator and grids
 ([The kernel](kernel.md)); until then a game writes those itself.
