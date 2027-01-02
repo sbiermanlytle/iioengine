@@ -358,6 +358,42 @@ describe('hashState', () => {
     expect(hashState(Object.freeze({ a: Object.freeze([1]) }))).toBe(hashState({ a: [1] }))
   })
 
+  it('refuses a class that says it is a Map, without asking it', () => {
+    let asked = 0
+    class Registry {
+      #items = new Map([[1, 'a']])
+      get size() { return this.#items.size }
+      [Symbol.iterator]() { return this.#items[Symbol.iterator]() }
+      get [Symbol.toStringTag]() { asked++; return 'Map' }
+    }
+    class Broken { get [Symbol.toStringTag](): string { throw new Error(`asked ${++asked}`) } }
+    // TypeScript has no plain class type for `DataView` to extend.
+    const Base = DataView as unknown as new (buffer: ArrayBuffer) => object
+    class View extends Base { get [Symbol.toStringTag]() { asked++; return 'DataView' } }
+    for (const actor of [new Registry(), new Broken(), new View(new ArrayBuffer(1)), new (class extends Base {})(new ArrayBuffer(1))]) {
+      expect(() => hashState({ actor })).toThrow('an instance of a class at actor')
+    }
+    expect(asked).toBe(0)
+  })
+
+  it('refuses state that holds itself or is nested too deep, saying where', () => {
+    const parent: Record<string, unknown> = {}
+    parent.child = { parent }
+    expect(() => hashState({ root: parent })).toThrow(/nested more than 1000 deep, or that holds itself, at root\.child\.parent\.child/)
+    const nest = (levels: number): unknown => {
+      let state: unknown = 0
+      for (let i = 0; i < levels; i++) state = i % 2 ? [state] : { state }
+      return state
+    }
+    // The outermost is not inside anything.
+    expect(hashState(nest(1001))).toMatch(/^[0-9a-f]{16}$/)
+    expect(() => hashState(nest(1002))).toThrow(TypeError)
+    expect(() => hashState(nest(10000))).toThrow('nested more than 1000 deep')
+    // The same object in two places is not inside itself.
+    const shared = { hp: 1 }
+    expect(hashState([shared, shared])).toBe(hashState([{ hp: 1 }, { hp: 1 }]))
+  })
+
   it('tells a hole in an array from an item set to undefined', () => {
     expect(hashState(new Array(1))).not.toBe(hashState([undefined]))
     expect(hashState(new Array(2))).toBe(hashState(new Array(2)))
