@@ -1,4 +1,4 @@
-// templates/game, the reference game with a top of its own: iio's checks pass on it as it is
+// templates/game, the reference game with a custom game state model: iio's checks pass on it as it is
 // written, and fail on it the moment a layer rule is broken. Its own tests (templates/game/tests)
 // run with iio's.
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'

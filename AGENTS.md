@@ -12,16 +12,16 @@ collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengi
 physics is a second entry point, `iioengine/box2d`; the kernel on its own is `iioengine/kernel`,
 the parts that need a page are `iioengine/browser`, and the tools for checking a game (headless
 runs, replay, perf) are `iioengine/harness`. How a game is built on
-iio (which top to use, the kernel, checks, the harness, formats) is the spec in
+iio (which game state model to use, the kernel, checks, the harness, formats) is the spec in
 [`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |
 |---|---|
-| `src/` | The engine, in layers that `iio.config.json` lists and `npm run check` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the entity top: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), `harness/` (`iioengine/harness`: headless runs, replay, perf tools; imports only `kernel/`), and `index.ts` (the public API). `kernel/index.ts` and `browser/index.ts` are the entries `iioengine/kernel` and `iioengine/browser`, and `index.ts` re-exports both |
+| `src/` | The engine, in layers that `iio.config.json` lists and `npm run check` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), `harness/` (`iioengine/harness`: headless runs, replay, perf tools; imports only `kernel/`), and `index.ts` (the public API). `kernel/index.ts` and `browser/index.ts` are the entries `iioengine/kernel` and `iioengine/browser`, and `index.ts` re-exports both |
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
-| `templates/game/` | The reference game with a top of its own: `src/sim/` (pure), `src/render/`, `src/game/`, its `iio.config.json` and its tests, which run with iio's. It imports iio by package name only, so a copy runs unchanged against the package |
+| `templates/game/` | The reference game with a custom game state model: `src/sim/` (pure), `src/render/`, `src/game/`, its `iio.config.json` and its tests, which run with iio's. It imports iio by package name only, so a copy runs unchanged against the package |
 | `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), including the spec for agents building games in `docs/architecture/`; plus the rules for changing the engine in `docs/dev-guides/` and the dated records in `docs/dev-logs/` (the design as first written, plans), which the site leaves out and nothing links to |
 | `bin/`, `checks/` | The `iioengine` command a game runs (`agents`, `check`) and the checks behind `check`: plain Node `.mjs` with `.d.mts` types beside them, shipped in the package |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
