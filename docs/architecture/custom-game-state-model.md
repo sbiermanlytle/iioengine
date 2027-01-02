@@ -2,7 +2,7 @@
 
 Part of [Architecture](index.md).
 
-This guide describes the architecture iio Engine recommends for games that implement a custom [game state model](game-state-model.md). These games do not use iio's `Scene` class. Instead, they manage their own world state, simulation rules, and rendering while using iio's shared timing, input, asset loading, canvas setup, linting, and testing tools as those tools become available.
+This guide describes the architecture iio Engine recommends for games that implement a custom [game state model](iio-game-state-model.md). These games do not use iio's `Scene` class. Instead, they manage their own world state, simulation rules, and rendering while using iio's shared timing, input, asset loading, canvas setup, linting, and testing tools as those tools become available.
 
 This architecture is a recipe, not a library. Each game implements its own code and uses [the linter](linter.md) to enforce the architectural rules.
 
