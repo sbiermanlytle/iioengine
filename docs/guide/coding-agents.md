@@ -38,7 +38,7 @@ installed version.
 
 ## How a game should be built
 
-[Architecture](../architecture/index.md) is the spec for a game built on iio: when the entity API
+[Architecture](../architecture/index.md) is the spec for a game built on iio: when the iio game state model
 is the right base and when a game should have a custom game state model, and the layers, checks and
 tools for the second kind. Parts of it describe iio as designed; each page says what exists today.
 
