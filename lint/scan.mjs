@@ -372,9 +372,31 @@ function clauseEnd(list, k) {
   return k
 }
 
+/** The entry for a call whose path starts at `k`: `exact` when one plain string is the whole first argument. */
+function callEntry(list, k, name, line) {
+  // `"./" + name` starts with a string and is not one.
+  const whole = is(list[k + 1], 'punct', ')') || is(list[k + 1], 'punct', ',')
+  const text = whole ? literal(list[k]) : null
+  return text === null ? { kind: 'unreadable', specifier: `${name}(…)`, line } : { kind: 'exact', specifier: text, line }
+}
+
+/**
+ * Whether the `require` at `i` is where the file gives that name to something of its own. One made
+ * with `createRequire` loads modules like the usual one, and a `declare` says the usual one is there.
+ */
+function namesRequire(list, i) {
+  const prev = list[i - 1]
+  if (is(list[i - 2], 'word', 'declare')) return false
+  if (is(prev, 'word', 'function')) return true
+  if (prev?.kind !== 'word' || !['const', 'let', 'var'].includes(prev.text)) return false
+  for (let k = i + 1; k < list.length && list[k].line === list[i].line; k++) if (is(list[k], 'word', 'createRequire')) return false
+  return true
+}
+
 /**
  * Everything a TypeScript source imports: static imports, re-exports, `import()` calls,
- * `import("...")` types and `import x = require("...")`. Each entry has a `line` and is
+ * `import("...")` types, `import x = require("...")` and `require()` calls. Each entry has a `line`
+ * and is
  *
  * - `exact`: `specifier` names one module;
  * - `unreadable`: the module is worked out when the code runs, and `specifier` says what was
@@ -382,12 +404,27 @@ function clauseEnd(list, k) {
  * - `glob`: an `import.meta.glob`, which imports whatever files match when the game is built.
  *
  * `jsx` says the source may hold JSX.
+ *
+ * A file that gives the name `require` to something of its own, such as a check it imports, calls
+ * that and no module.
  */
 export function importsOf(source, jsx = false) {
   const list = tokens(source, undefined, jsx)
   const found = []
+  /** The entries that are calls of `require`, and whether that is a name of the file's own. */
+  const required = new Set()
+  let ownRequire = false
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
+    if (is(token, 'word', 'require')) {
+      if (namesRequire(list, i)) ownRequire = true
+      else if (is(list[i + 1], 'punct', '(') && !is(list[i + 2], 'punct', ')') && !is(list[i - 1], 'punct', '.') && !is(list[i - 1], 'punct', '#') && !is(list[i - 1], 'word', 'function') && !isMethod(list, i)) {
+        const entry = callEntry(list, i + 2, 'require', token.line)
+        required.add(entry)
+        found.push(entry)
+      }
+      continue
+    }
     if (token.kind !== 'word' || (token.text !== 'import' && token.text !== 'export')) continue
     // `x.import`, `#import` and `{ import: 1 }` are names, not the keyword.
     if (is(list[i - 1], 'punct', '.') || is(list[i - 1], 'punct', '#')) continue
@@ -402,10 +439,7 @@ export function importsOf(source, jsx = false) {
       if (is(next, 'punct', '(')) {
         const arg = list[i + 2]
         if (!arg || is(arg, 'punct', ')') || isMethod(list, i)) continue
-        // The path is the whole first argument: `"./" + name` starts with a string and is not one.
-        const whole = is(list[i + 3], 'punct', ')') || is(list[i + 3], 'punct', ',')
-        const text = whole ? literal(arg) : null
-        found.push(text === null ? { kind: 'unreadable', specifier: 'import(…)', line: token.line } : { kind: 'exact', specifier: text, line: token.line })
+        found.push(callEntry(list, i + 2, 'import', token.line))
         continue
       }
       const direct = literal(next)
@@ -421,12 +455,15 @@ export function importsOf(source, jsx = false) {
     const k = clauseEnd(list, i + 1)
     if (is(list[k], 'word', 'from') && literal(list[k + 1]) !== null) {
       found.push({ kind: 'exact', specifier: literal(list[k + 1]), line: token.line })
+      // `import { check as require } from`, and not `import { require as load } from`.
+      if (token.text === 'import' && list.slice(i + 1, k).some((item, at) => is(item, 'word', 'require') && !is(list[i + at + 2], 'word', 'as'))) ownRequire = true
     } else if (token.text === 'import' && is(list[k], 'punct', '=') && is(list[k + 1], 'word', 'require') && is(list[k + 2], 'punct', '(')) {
-      const text = literal(list[k + 3])
-      found.push(text === null ? { kind: 'unreadable', specifier: 'require(…)', line: token.line } : { kind: 'exact', specifier: text, line: token.line })
+      found.push(callEntry(list, k + 3, 'require', token.line))
+      // Read here, so not again as a call.
+      i = k + 1
     }
   }
-  return found
+  return ownRequire ? found.filter((entry) => !required.has(entry)) : found
 }
 
 /**
