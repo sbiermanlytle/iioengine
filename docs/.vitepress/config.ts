@@ -83,7 +83,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     text: 'More',
     items: [
       { text: 'Coding agents', link: '/guide/coding-agents' },
-      { text: 'Coming from iio 1', link: '/guide/iio1' },
+      { text: 'Coming from iio Engine 1', link: '/guide/iio1' },
       { text: 'Changelog', link: '/changelog' },
       { text: 'API reference', link: '/api/' },
     ],
@@ -129,7 +129,7 @@ export default defineConfig({
         items: [
           { text: 'Changelog', link: '/changelog' },
           { text: 'npm', link: 'https://www.npmjs.com/package/iioengine' },
-          { text: 'iio 1 docs', link: 'https://v14.iioengine.com' },
+          { text: 'iio Engine 1 docs', link: 'https://v14.iioengine.com' },
         ],
       },
       { text: 'iioengine.com', link: 'https://iioengine.com' },
