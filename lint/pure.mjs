@@ -13,7 +13,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { readsImports } from './layers.mjs'
+import { mayHoldJsx, readsImports } from './layers.mjs'
 import { tokens } from './scan.mjs'
 
 /** What each rule is for and the plain way to satisfy it, by rule id. */
@@ -85,7 +85,7 @@ const is = (token, kind, text) => token !== undefined && token.kind === kind && 
  * pass; a local variable that happens to be called `Date` is refused.
  */
 export function nameFindings(path, source) {
-  const list = tokens(source)
+  const list = tokens(source, undefined, mayHoldJsx(path))
   const out = []
   for (let i = 0; i < list.length; i++) {
     const token = list[i]
@@ -130,7 +130,7 @@ export function referenceFindings(path, source) {
   const out = []
   tokens(source, (text, line) => {
     if (/^\/\/\/\s*<reference\b/.test(text)) out.push(finding('pure/reference', path, 'a /// <reference> directive', line))
-  })
+  }, mayHoldJsx(path))
   return out
 }
 

@@ -10,6 +10,10 @@ import { cssImportsOf, importsOf } from './scan.mjs'
 const CODE_FILE = /\.([cm]?[jt]s|[jt]sx)$/
 /** The endings an import may put on a module's name, such as ".js" for a .ts file. */
 const MODULE_EXTENSION = CODE_FILE
+/** A file that may hold JSX. */
+export const mayHoldJsx = (path) => /\.[jt]sx$/.test(path)
+/** What follows a path to say how it is loaded, as in "./draw.ts?raw". */
+const QUERY = /[?#].*$/
 /** A test file: what the test runner runs, and what the game never loads. */
 const TEST_FILE = /\.test(\.[cm]?[jt]sx?)?$/
 
@@ -26,6 +30,10 @@ export const RULES = {
   'layers/root-file': {
     why: 'Files directly in the source folder wire the layers together and may import anything, so a layer importing one would import everything.',
     fix: 'Move what is needed into a layer.',
+  },
+  'layers/outside': {
+    why: 'The linter reads only the source folder, so code outside it could import any layer and hand it on.',
+    fix: 'Move the code into a layer, or name the file in the layer\'s "files" in iio.config.json.',
   },
   'layers/unreadable': {
     why: 'An import worked out when the code runs can lead to any folder, so the linter cannot say which layer it reaches.',
@@ -83,7 +91,7 @@ export function layerFinding(path, config) {
 export function importFindings(path, source, config, files = []) {
   const layer = layerOf(path, config)
   const css = path.endsWith('.css')
-  const imports = css ? cssImportsOf(source) : importsOf(source)
+  const imports = css ? cssImportsOf(source) : importsOf(source, mayHoldJsx(path))
   const out = []
   for (const item of imports) {
     if (item.kind === 'glob') out.push(finding('layers/glob', path, 'import.meta.glob is not used in the source', item.line))
@@ -92,7 +100,7 @@ export function importFindings(path, source, config, files = []) {
   if (!css && !TEST_FILE.test(path)) {
     for (const item of imports) {
       // A query, as in "./clock.test?raw", still loads the file.
-      if (item.kind === 'exact' && TEST_FILE.test(item.specifier.replace(/[?#].*$/, ''))) {
+      if (item.kind === 'exact' && TEST_FILE.test(item.specifier.replace(QUERY, ''))) {
         out.push(finding('layers/test-import', path, `imports "${item.specifier}", a test file; only tests import tests`, item.line))
       }
     }
@@ -110,27 +118,43 @@ export function importFindings(path, source, config, files = []) {
     // A bundler reads a path that starts with "/" from the project's root.
     const fromRoot = specifier.startsWith('/')
     if (!fromRoot && !specifier.startsWith('.')) continue
-    const target = posix.normalize(fromRoot ? specifier.slice(1) : posix.join(posix.dirname(path), specifier))
-    // Only what is under the root is in a layer; "/public/..." is not code.
-    if (!`${target}/`.startsWith(`${config.root}/`)) continue
+    const named = specifier.replace(QUERY, '')
+    const target = posix.normalize(fromRoot ? named.slice(1) : posix.join(posix.dirname(path), named)).replace(/\/$/, '')
+    const allowed = allowedFiles.some((file) => isNamed(file, target, files))
+    if (!`${target}/`.startsWith(`${config.root}/`)) {
+      // A picture or a data file, as "/public/art.png", imports nothing. A test may use its helpers.
+      if (!allowed && isCode(target) && !TEST_FILE.test(path)) out.push(finding('layers/outside', path, `imports "${specifier}", code outside ${config.root}/`, item.line))
+      continue
+    }
     const targetLayer = layerOf(target, config) ?? folderOf(target, config, files)
     if (targetLayer === null) {
       out.push(finding('layers/root-file', path, `imports "${specifier}", a file directly in ${config.root}/`, item.line))
-    } else if (targetLayer !== layer && !row.imports.includes(targetLayer)) {
-      if (allowedFiles.includes(target.replace(MODULE_EXTENSION, ''))) continue
-      const named = allowedFiles.filter((file) => layerOf(file, config) === targetLayer)
-      const except = named.length > 0 ? `, except ${named.join(' and ')}` : ''
+    } else if (targetLayer !== layer && !row.imports.includes(targetLayer) && !allowed) {
+      const others = allowedFiles.filter((file) => (layerOf(file, config) ?? folderOf(file, config, [])) === targetLayer)
+      const except = others.length > 0 ? `, except ${others.join(' and ')}` : ''
       out.push(finding('layers/import', path, `"${layer}" may not import from "${targetLayer}"${except} ("${specifier}")`, item.line))
     }
   }
   return out
 }
 
+/** Whether `target`, a path as an import gives it, has the ending of code or none. */
+const isCode = (target) => CODE_FILE.test(target) || target.endsWith('.css') || !posix.basename(target).includes('.')
+
+/** Whether a file called `target`, less its ending, is among `files`. */
+const isFile = (target, files) => files.some((file) => file.replace(CODE_FILE, '') === target)
+
+/** Whether an import of `target` is of `file`, one a row names: itself, or the index of a folder. */
+function isNamed(file, target, files) {
+  const module = target.replace(MODULE_EXTENSION, '')
+  return file === module || (file === `${module}/index` && !isFile(module, files))
+}
+
 /** The layer whose own folder `target` is, as `"../sim"` names `src/sim/index.ts`, or null. */
 function folderOf(target, config, files) {
   const name = target.slice(config.root.length + 1)
   if (!config.layers[name]) return null
-  return files.some((file) => file.replace(CODE_FILE, '') === target) ? null : name
+  return isFile(target, files) ? null : name
 }
 
 /**
