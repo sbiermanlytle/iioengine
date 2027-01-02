@@ -50,11 +50,18 @@ export function makeNoise(rng: Rng): Noise2D {
   }
 }
 
+/** The most layers `fbm` adds up: past about this many, a layer is too faint to change the sum. */
+const MAX_OCTAVES = 50
+
 /**
  * The sum of `octaves` layers of `noise`, each at twice the frequency and half the strength of the
- * one before, in roughly [-1, 1]. `octaves` is a whole number of at least 1.
+ * one before, in roughly [-1, 1]. Throws a `RangeError` unless `octaves` is a whole number from 1
+ * to 50.
  */
 export function fbm(noise: Noise2D, x: number, y: number, octaves: number): number {
+  if (!Number.isInteger(octaves) || octaves < 1 || octaves > MAX_OCTAVES) {
+    throw new RangeError(`iio: octaves must be a whole number from 1 to ${MAX_OCTAVES}, got ${octaves}`)
+  }
   let sum = 0
   let amplitude = 1
   let frequency = 1
