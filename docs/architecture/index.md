@@ -122,4 +122,4 @@ True today:
 To come:
 
 - `iioengine/formats` and `iioengine/templates/*`.
-- The MCP server described in [Formats and MCP](formats-and-mcp.md).
+- Varia MCP, described in [Formats and MCP](formats-and-mcp.md).
