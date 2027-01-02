@@ -11,6 +11,7 @@ export interface Token {
   /** On a string, a template or a tag, the line it ends on. */
   endLine?: number
 }
+export declare const LINE_END: RegExp
 export declare const EXPRESSION_AFTER_WORD: Set<string>
 export declare function tokens(source: string, onComment?: (text: string, line: number) => void, jsx?: boolean): Token[]
 export declare function importsOf(source: string, jsx?: boolean): FoundImport[]
