@@ -72,7 +72,7 @@ Both the private layers and the built-in game state model are optional.
 
 | Page | What it covers | When to read it |
 |---|---|---|
-| [Choosing a game state model](game-state-model.md) | The built-in model, game templates, custom models, and how to choose between them | When starting a game |
+| [iio game state model](iio-game-state-model.md) | The built-in model, game templates, custom models, and how to choose between them | When starting a game |
 | [A custom game state model](custom-game-state-model.md) | Layers, import rules, state, commands, fixed ticks, events, and saves | When building or modifying a game with a custom state model |
 | [Drawing](drawing.md) | Frames, render passes, caches, performance-critical code, and budgets | When implementing per-frame rendering in a game with a custom state model |
 | [The kernel](kernel.md) | Shared modules, their design rules, and which responsibilities belong in game code | When deciding whether to implement a feature in the game or use a shared module |
