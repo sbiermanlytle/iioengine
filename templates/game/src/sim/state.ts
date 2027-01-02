@@ -1,5 +1,5 @@
 // Everything about a game that two players loading the same save would have to agree on. Plain
-// data only, so it can be saved, hashed and copied.
+// data only, so it can be saved, hashed and copied. A new field goes in `load` (`save.ts`) too.
 import { fbm, makeNoise, makeRng, seededRandom, type RandomState } from 'iioengine/kernel'
 import type { Command } from './commands'
 

@@ -248,7 +248,7 @@ console.log(clock.owed() && kernel.Vec2 === iio.Vec2 && kernel.Clock === iio.Clo
     initCheck = String(e.stdout) + String(e.stderr)
     console.error(initCheck)
   }
-  check(initPassed && initCheck.includes('10 file(s), 0 error(s), 0 warning(s)'), 'the game init lays out installs and passes its own npm run check')
+  check(initPassed && initCheck.includes('11 file(s), 0 error(s), 0 warning(s)'), 'the game init lays out installs and passes its own npm run check')
 } finally {
   rmSync(work, { recursive: true, force: true })
 }

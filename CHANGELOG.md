@@ -68,7 +68,7 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   `Camera.savePrev()` and `update()`, are documented public methods, for a game with a loop of
   its own to call at the start and end of each tick.
 - **A reference game with a custom game state model**, in `templates/game/` of the repository: islands on
-  a hex grid, with its own state, commands, tick and draw loop on `iioengine/kernel`, layers that
+  a hex grid, with its own state, commands, tick, saves and draw loop on `iioengine/kernel`, layers that
   `npx iioengine lint` holds, and tests that run it headless with `iioengine/testkit`.
 - `npx iioengine lint` finds the game's TypeScript in a folder above the game too, so a game
   inside a larger repository is checked with that repository's compiler.

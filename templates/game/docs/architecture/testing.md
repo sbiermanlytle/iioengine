@@ -22,6 +22,8 @@ Run it before every commit.
   several frame rates and through a stalled frame, reaching the same hash at every tick; and a
   save made part-way (with a command waiting), loaded, and played on to the same hashes as the
   run that was never saved.
+- **Saves**: a save comes back as the same game, a kept save of every version still loads, and
+  text that is not a sound save gives errors.
 - **Drawing and picking**, against a recorder in place of a canvas: what is drawn for a known
   state, and that a point on a tile picks that tile.
 - **The page layer**, under happy-dom: that input becomes commands, and that `destroy()` leaves

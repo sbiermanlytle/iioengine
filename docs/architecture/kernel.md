@@ -86,9 +86,6 @@ game that uses the iio game state model never needs them.
 | Drawing | `CanvasRenderer`, the `Renderer` type, and the sprites and shapes it draws (`rect`, `image`, `sheet`, …) |
 | Frame loop | `Loop`, which schedules frames in a page and runs a `Clock` |
 
-`Input` and `Camera` are stepped through methods still marked internal (`Game` calls them), so a
-game that uses either on its own relies on something that may change.
-
 To come: square and isometric grid helpers, lines on a hex grid, a command queue and event list,
 and versioned saves in the kernel; caches and platform in the browser entry. `Input` has named
 actions bound to keys and buttons (`input.map`). Perf spans are in [the test kit](test-kit.md).

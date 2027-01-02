@@ -3,6 +3,7 @@ import { checkDeterminism, hashState, replay, runHeadless, type Recording } from
 import { Clock } from 'iioengine/kernel'
 import { describe, expect, it } from 'vitest'
 import { issue, type Command } from '../src/sim/commands'
+import { load, save } from '../src/sim/save'
 import { createGame, MAX_LEVEL } from '../src/sim/state'
 import { step, TIDE_TICKS } from '../src/sim/step'
 
@@ -47,7 +48,6 @@ describe('the simulation', () => {
         while (clock.owed() && hashes.length < 60) {
           for (const entry of SCRIPT) if (entry.tick === state.tick) issue(state, entry.command)
           step(state)
-          state.events.length = 0
           hashes.push(hashState(state))
           clock.take()
         }
@@ -67,7 +67,6 @@ describe('the simulation', () => {
       for (let tick = from; tick < to; tick++) {
         for (const entry of SCRIPT) if (entry.tick === tick) issue(state, entry.command)
         step(state)
-        state.events.length = 0
         hashes.push(hashState(state))
       }
       return hashes
@@ -79,9 +78,10 @@ describe('the simulation', () => {
     // A command is waiting when the save is made, and the generator is part-way through.
     issue(first, { kind: 'raise', tile: 100 })
     const uninterrupted = run(structuredClone(first), 17, 600)
-    const loaded = JSON.parse(JSON.stringify(first)) as typeof first
-    expect(hashState(loaded)).toBe(hashState(first))
-    expect(run(loaded, 17, 600)).toEqual(uninterrupted)
+    const loaded = load(save(first))
+    if (!loaded.ok) throw new Error(loaded.errors.join('; '))
+    expect(hashState(loaded.state)).toBe(hashState(first))
+    expect(run(loaded.state, 17, 600)).toEqual(uninterrupted)
     expect(whole).toHaveLength(600)
     expect(new Set(whole).size).toBeGreaterThan(1)
   })
