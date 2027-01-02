@@ -83,7 +83,7 @@ It refuses although harmless: any `import()` whose path is not one plain string,
 with import text in it that starts a line after a type or a `declare` with no semicolon, a labelled
 block or a `break` to a label. The line of a finding does not count the Unicode line separators.
 
-A method or a setter named `import` may be refused too, wherever it stands: without parsing the whole
+A method named `import` may be refused too, wherever it stands: without parsing the whole
 file it can read as a call, as one does after a field with no semicolon or with its `{` on the next
 line. Give it another name, such as `load`.
 
