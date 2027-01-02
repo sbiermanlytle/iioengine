@@ -78,12 +78,13 @@ file may be outside, and a test may use helpers there. Package names are not in 
 It does not see: a module reached through a package or a path alias (`@/sim/state`), a
 `require()` call on its own, a path outside `root` whose ending is not one of code
 (`../../vite.config`), JSX in a `.js` file, an import on the same line as a
-function or class written out and then divided (`function () {} / 2`), or what a `.md` file says.
+function, a class or a generic type written out and then divided (`function () {} / 2`,
+`n as Score<number> / 2`), or what a `.md` file says.
 
 It refuses although harmless: any `import()` whose path is not one plain string, every
 `import.meta.glob`, CSS Modules, an `@import` written inside a CSS string, and a method named `import`
 whose parameters have no types and whose `{` is on the next line, which reads as a call and a block. A regular expression that starts a line
-after a type or a `declare` with no semicolon is read as a division, so import text in it counts. The
+after a type or a `declare` with no semicolon, a labelled block or a `break` to a label is read as a division, so import text in it counts. The
 line of a finding does not count the Unicode line separators.
 
 ## What the purity rule reads
@@ -103,8 +104,9 @@ By name, it refuses in those files `Date`, `Math.random`, `Intl`, `toLocale…` 
 and the ways of reaching them without naming them: `Math` written any way but `Math.name`,
 `globalThis`, `Reflect`, `Function`, `eval`, `.constructor` and `getOwnPropertyDescriptor`.
 
-It does not see: a member read by a name put together when the code runs, or what a package the
-pure layer imports does when it runs.
+It does not see: a member read by a name put together when the code runs, what a package the
+pure layer imports does when it runs, or, with TypeScript older than 5.6, an import of a stylesheet or
+another file for its effect alone (`import './a.css'`).
 
 It refuses although harmless: `Date` as a type or as a local variable's name, the refused member
 names written as text, and `new Date(value)` with a value.

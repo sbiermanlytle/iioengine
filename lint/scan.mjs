@@ -83,6 +83,18 @@ export function tokens(text, onComment, jsx = false) {
     i++
   }
 
+  /** Where the regular expression that opens at `i` ends, past its closing `/`; -1 if none closes it on its line. */
+  const regexEnd = () => {
+    let inClass = false
+    for (let k = i + 1; k < n && !/[\n\u2028\u2029]/.test(source[k]); k++) {
+      if (source[k] === '\\') k++
+      else if (source[k] === '[') inClass = true
+      else if (source[k] === ']') inClass = false
+      else if (source[k] === '/' && !inClass) return k + 1
+    }
+    return -1
+  }
+
   /** Where a `<` was found not to open an element, so it is not tried again. */
   const notElements = new Set()
 
@@ -223,26 +235,18 @@ export function tokens(text, onComment, jsx = false) {
         template()
       } else if (jsx && c === '<' && !afterValue() && element()) {
         continue
-      } else if (c === '/' && !afterValue() && out[out.length - 1]?.text !== '<') {
-        // `</` closes a tag.
+      } else if (c === '/' && !afterValue() && out[out.length - 1]?.text !== '<' && regexEnd() > 0) {
+        // `</` closes a tag, and a `/` that nothing closes divides.
         const start = i
-        let inClass = false
-        i++
-        while (i < n && source[i] !== '\n' && (inClass || source[i] !== '/')) {
-          if (source[i] === '\\') i++
-          else if (source[i] === '[') inClass = true
-          else if (source[i] === ']') inClass = false
-          i++
-        }
-        i++
+        i = regexEnd()
         while (i < n && /[a-z]/i.test(source[i])) i++
         push('regex', source.slice(start, i))
       } else if (/[A-Za-z_$]/.test(c) || c > '\x7f') {
         const start = i
         while (i < n && (/[\w$]/.test(source[i]) || (source[i] > '\x7f' && !/\s/.test(source[i])))) i++
         const text = source.slice(start, i)
-        // `o.in` is a member's name, not the keyword.
-        push('word', text, { value: !EXPRESSION_AFTER_WORD.has(text) || out[out.length - 1]?.text === '.' })
+        // `o.in` and `#in` are a member's name, not the keyword.
+        push('word', text, { value: !EXPRESSION_AFTER_WORD.has(text) || ['.', '#'].includes(out[out.length - 1]?.text) })
       } else if (/[0-9]/.test(c)) {
         const start = i
         while (i < n && /[\w.]/.test(source[i])) i++
@@ -309,11 +313,24 @@ function hasType(list, k) {
   return is(list[k], 'punct', ':')
 }
 
+/** Whether any of the parameters that start at `k`, just after their `(`, has a type. */
+function anyHasType(list, k) {
+  if (hasType(list, k)) return true
+  for (let depth = 0; k < list.length && depth >= 0; k++) {
+    const { kind, text } = list[k]
+    if (kind !== 'punct') continue
+    if ('([{'.includes(text)) depth++
+    else if (')]}'.includes(text)) depth--
+    else if (text === ',' && depth === 0 && hasType(list, k + 1)) return true
+  }
+  return false
+}
+
 /**
  * Whether the `import` at `i`, with a `(` after it, names a method, as in `{ import(path) {} }` or
  * `import(path: string): void`: it stands where a member starts, and its list of parameters is
  * followed by a body or a type. A module's name in a string is never a parameter. A `{` on the next
- * line may be a block after a call, so there the first parameter must have a type. A member may also
+ * line may be a block after a call, so there a parameter must have a type. A member may also
  * start on the line after a field with no semicolon, which ends in a value or in a type such as `T<U>`.
  */
 function isMethod(list, i) {
@@ -327,7 +344,7 @@ function isMethod(list, i) {
     if (is(list[k], 'punct', '(')) depth++
     else if (is(list[k], 'punct', ')') && --depth === 0) {
       const after = list[k + 1]
-      return is(after, 'punct', ':') || (is(after, 'punct', '{') && (after.line === list[k].line || hasType(list, i + 2)))
+      return is(after, 'punct', ':') || (is(after, 'punct', '{') && (after.line === list[k].line || anyHasType(list, i + 2)))
     }
   }
   return false
