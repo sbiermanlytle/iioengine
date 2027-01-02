@@ -38,6 +38,18 @@ All notable changes to iio Engine are listed here, newest first. The format is b
   browser types. `iioengine/browser` holds the parts that need a page: sprites, `CanvasRenderer`,
   `Input`, `Assets` and `Loop`. Both are ES modules only, which `require` loads too in Node.
   `iioengine` exports everything in them, as the same objects in Node and in ES module builds.
+- **Kernel modules for a game with rules of its own**, from `iioengine/kernel` (and `iioengine`):
+  - Seeded random numbers: `seededRandom(seed)` gives a `RandomState` (plain data, so it saves
+    with the game), `nextRandom(state)` draws from it, `randomInt` draws a whole number, and
+    `makeRng(seed)` is the same generator as a function. The same seed gives the same sequence on
+    every machine.
+  - Noise: `makeNoise(rng)` (2D simplex) and `fbm` (layered).
+  - Hex grids (flat-top, odd columns half a tile lower): `hexCenterX`, `hexCenterY`, `hexHalfHeight`, `hexCorners`,
+    `hexNeighbor`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset`, `HEX_DIRECTIONS`.
+  - `hashState(state)`: a 16-digit hash of plain data, the same for the same state on every run,
+    for comparing two runs of a game. It throws on anything it would have to leave out, such as a
+    class instance, a symbol key or a getter.
+  - `smoothstep`.
 - `Clock`: the fixed-step accounting on its own. Give it the time of each frame and it says how
   many ticks are owed, with a cap on catching up, and how far the time is into the next tick. It
   reads no clock and needs no page; `Loop` is now built on it.

@@ -75,7 +75,10 @@ UMD build, for `<script>` tags and older tools, has its own copies: do not mix i
 | Clock | `Clock` |
 | Projections and camera | `topDown`, `threeQuarter`, `isometric`, `sideScroller`, `road`, `Camera` |
 | Collision tests | `overlap`, `boundsOf`, `containsPoint`, `resolveCollider`, `SpatialHash` |
-| Maths | `Vec2`, `Vec3`, `lerp`, `clamp`, `Color`, the easing functions |
+| Random numbers and noise | `seededRandom`, `nextRandom`, `makeRng`, `randomInt`; `makeNoise`, `fbm` |
+| Grids | hex: `hexCenterX`, `hexCenterY`, `hexHalfHeight`, `hexCorners`, `hexNeighbor`, `HEX_DIRECTIONS`, `hexDistance`, `hexAt`, `offsetToAxial`, `axialToOffset` (flat-top, odd columns half a tile lower) |
+| State hashes | `hashState` |
+| Maths | `Vec2`, `Vec3`, `lerp`, `clamp`, `smoothstep`, `Color`, the easing functions |
 
 | Module | `iioengine/browser` |
 |---|---|
@@ -87,9 +90,10 @@ UMD build, for `<script>` tags and older tools, has its own copies: do not mix i
 `Input` and `Camera` are stepped through methods still marked internal (`Game` calls them), so a
 game that uses either on its own relies on something that may change.
 
-To come: the modules for seeded random numbers and noise, grids, commands and events, state hashes
-and saves in the kernel; caches, perf and platform in the browser entry. `Input` has named actions
-bound to keys and buttons (`input.map`).
+To come: square and isometric grid helpers, lines on a hex grid, a command queue and event list,
+and versioned saves in the kernel; caches, perf and platform in the browser entry. `Input` has
+named actions bound to keys and buttons (`input.map`).
 
 One exception to the kernel's rules stands: `Color.random()` uses unseeded chance. A pure layer
-that must give the same result every run does not call it.
+that must give the same result every run does not call it; it keeps a `RandomState` in its state
+and draws from that.

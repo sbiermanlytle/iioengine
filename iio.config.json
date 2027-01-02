@@ -37,6 +37,9 @@
     "pure/chance": [
       "src/kernel/math/colorMath.ts"
     ],
+    "pure/reach": [
+      "src/kernel/hash.ts"
+    ],
     "assertions/non-null": [
       "src/box2d/debugDraw.ts",
       "src/box2d/physics.ts",
