@@ -191,4 +191,4 @@ This page is a recipe a game follows; none of it needs anything from iio Engine 
 `iioengine/kernel` supplies the clock, the seeded generator, noise, hex grid maths, the state
 hash, projections, camera and collision tests today, and `npx iioengine lint` holds the layers.
 To come: `npx iioengine init`, which lays this out for a new game, and modules for a command
-queue, saves and input actions ([The kernel](kernel.md)); until then a game writes those itself.
+queue and saves ([The kernel](kernel.md)); until then a game writes those itself.
