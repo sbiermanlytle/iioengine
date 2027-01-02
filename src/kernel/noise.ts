@@ -56,7 +56,8 @@ const MAX_OCTAVES = 50
 /**
  * The sum of `octaves` layers of `noise`, each at twice the frequency and half the strength of the
  * one before, in roughly [-1, 1]. Throws a `RangeError` unless `octaves` is a whole number from 1
- * to 50.
+ * to 50. Keep `x` and `y` to the size of a world: far beyond 2^53 the noise is flat, and once a
+ * layer's own coordinates overflow the result is `NaN`.
  */
 export function fbm(noise: Noise2D, x: number, y: number, octaves: number): number {
   if (!Number.isInteger(octaves) || octaves < 1 || octaves > MAX_OCTAVES) {
