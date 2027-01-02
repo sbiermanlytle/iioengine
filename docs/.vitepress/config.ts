@@ -69,7 +69,7 @@ const guide: DefaultTheme.SidebarItem[] = [
     text: 'Architecture',
     items: [
       { text: 'Overview', link: '/architecture/' },
-      { text: 'Choosing a game state model', link: '/architecture/game-state-model' },
+      { text: 'iio game state model', link: '/architecture/iio-game-state-model' },
       { text: 'A custom game state model', link: '/architecture/custom-game-state-model' },
       { text: 'Drawing', link: '/architecture/drawing' },
       { text: 'The kernel', link: '/architecture/kernel' },
