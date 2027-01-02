@@ -1,18 +1,8 @@
 // What a name in curly brackets is: the name of a member, or a value, read from the tokens around it.
-import { hasType, isMethod, openedBy, startsMember } from './scan.mjs'
+import { closedBy, hasType, isMethod, openedBy, startsMember } from './scan.mjs'
 
 const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
 const isPunct = (token, texts) => token?.kind === 'punct' && texts.includes(token.text)
-
-/** The index of the bracket that closes the one at `open`; the list's length when none does. */
-function closedBy(list, open) {
-  let depth = 0
-  for (let k = open; k < list.length; k++) {
-    if (isPunct(list[k], ['(', '[', '{', '${'])) depth++
-    else if (isPunct(list[k], [')', ']', '}']) && --depth === 0) return k
-  }
-  return list.length
-}
 
 /**
  * What the members in the `{` at `open` belong to: a `class` (or an interface), an `enum` or an
