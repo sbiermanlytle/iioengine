@@ -6,7 +6,7 @@
 //   npx iioengine lint             check the game's source against iio.config.json
 //   npx iioengine lint --json      the same, as JSON
 //
-// `check` reads and writes nothing but its report; the checks are in ../lint/.
+// `lint` writes nothing but its report; the linter is in ../lint/.
 //
 // `agents` works in the current directory, which must be the game project (it has a package.json).
 // It only ever writes AGENTS.md, CLAUDE.md and .claude/skills/iioengine/SKILL.md there:

@@ -48,7 +48,7 @@ npx iioengine lint
 ```
 
 It reads the layer table and size limits from `iio.config.json` in the game's root, and exits 1
-when a folder imports one it may not, a file is of a kind the checks do not read, or a file is over
+when a folder imports one it may not, a file is of a kind the linter does not read, or a file is over
 the size limit. `--json` gives each finding its rule, file, line, reason and fix.
 [The linter](../architecture/linter.md) describes the file.
 

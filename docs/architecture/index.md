@@ -59,7 +59,7 @@ iio Engine kernel           iioengine/kernel       environment-independent modul
                             iioengine/browser      browser-dependent modules       (to come)
 
  shared across all layers
-iio Engine linter           npx iioengine lint     layer imports, purity, sizes    (to come)
+iio Engine linter           npx iioengine lint     layer imports, sizes; purity to come
 iio Engine test kit         iioengine/testkit      headless runs, replay, timing    (to come)
 iio Engine formats          iioengine/formats      manifest and scene schemas      (to come)
 ```
@@ -90,6 +90,7 @@ Available today:
 - The built-in game state model, `iioengine`, including its five views, collision detection, input handling, asset loading, and camera.
 - Optional Box2D physics, `iioengine/box2d`.
 - `GUIDE.md` in the package, and `npx iioengine agents` to point a game's agents at it.
+- `npx iioengine lint`, which holds a game's layers to their rules ([The linter](linter.md)).
 
 To come:
 
@@ -97,5 +98,5 @@ To come:
   `iioengine/templates/*`. Today everything is exported from `iioengine`;
   [The kernel](kernel.md#status) lists which of those exports work on their own and which require
   the built-in game state model.
-- `npx iioengine lint` and `npx iioengine init`.
+- `npx iioengine init`.
 - Varia MCP, described in [Formats and MCP](formats-and-mcp.md).

@@ -1,5 +1,5 @@
-// `npx iioengine lint`: runs every check on the project in a folder and reports what it finds.
-// Plain Node, no dependencies. bin/iioengine.mjs calls `runLintCommand`; tests call `check`.
+// `npx iioengine lint`: runs every rule on the project in a folder and reports what it finds.
+// Plain Node, no dependencies. bin/iioengine.mjs calls `runLintCommand`; tests call `lint`.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
@@ -21,7 +21,7 @@ export function listFiles(base, dir) {
 }
 
 /**
- * Checks the project in `dir`. Returns `{ ok, findings, files }`: `ok` is false when any finding
+ * Lints the project in `dir`. Returns `{ ok, findings, files }`: `ok` is false when any finding
  * is an error; `files` is how many files were read. A missing or broken config is one finding of
  * rule `config`.
  */
@@ -33,8 +33,8 @@ export function lint(dir) {
       severity: 'error',
       file: CONFIG_FILE,
       message,
-      why: 'The checks read the layout of the source from this file.',
-      fix: `Write ${CONFIG_FILE} in the project's root; docs/architecture/linter.md describes it.`,
+      why: 'The linter reads the layout of the source from this file.',
+      fix: `Write ${CONFIG_FILE} in the project's root; https://docs.iioengine.com/architecture/linter describes it.`,
     }))
     return { ok: false, findings, files: 0 }
   }
@@ -44,7 +44,7 @@ export function lint(dir) {
   try {
     files = listFiles(dir, config.root)
   } catch {
-    return { ok: false, files: 0, findings: [{ rule: 'config', severity: 'error', file: CONFIG_FILE, message: `"root" is "${config.root}", which is not a folder here`, why: 'The checks read the source under this folder.', fix: 'Set "root" to the folder the game\'s source is in.' }] }
+    return { ok: false, files: 0, findings: [{ rule: 'config', severity: 'error', file: CONFIG_FILE, message: `"root" is "${config.root}", which is not a folder here`, why: 'The linter reads the source under this folder.', fix: 'Set "root" to the folder the game\'s source is in.' }] }
   }
   for (const path of files) {
     const kind = kindFinding(path, config)
@@ -65,7 +65,7 @@ export function formatFinding(item) {
 }
 
 /**
- * Runs the `check` command for the project in `cwd` with the command's own arguments (`--json`).
+ * Runs the `lint` command for the project in `cwd` with the command's own arguments (`--json`).
  * Returns the exit code: 0 when nothing is an error, 1 otherwise.
  */
 export function runLintCommand(args, cwd, out = console) {

@@ -15,11 +15,11 @@ installed but iio Engine.
 |---|---|
 | Layers | Which folder may import which. It reads the plain forms of import and refuses the forms it cannot read |
 | Kinds | The source holds only the kinds of file the linter reads |
-| Purity | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached |
+| Purity (to come) | The layers marked pure type-check with only the language's own library, so no browser name exists there however it is reached |
 | Sizes | A file's warning line count and its hard limit |
-| Assertions | `!` only on a read by number from a list |
-| Names | No clock, unseeded chance or formatting by the machine's language in pure layers |
-| Determinism | A fixed seed and command script reach the same state hash every run |
+| Assertions (to come) | `!` only on a read by number from a list |
+| Names (to come) | No clock, unseeded chance or formatting by the machine's language in pure layers |
+| Determinism (to come) | A fixed seed and command script reach the same state hash every run |
 
 `--json` prints `{ ok, findings, files }`. Each finding has a `rule` id, a `severity` (`error` or
 `warning`; only errors fail the run), the `file` and `line`, a `message`, `why` the rule exists
