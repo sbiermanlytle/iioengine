@@ -379,16 +379,16 @@ describe('hashState', () => {
   it('refuses state that holds itself or is nested too deep, saying where', () => {
     const parent: Record<string, unknown> = {}
     parent.child = { parent }
-    expect(() => hashState({ root: parent })).toThrow(/nested more than 1000 deep, or that holds itself, at root\.child\.parent\.child/)
+    expect(() => hashState({ root: parent })).toThrow(/nested more than 200 deep, or that holds itself, at root\.child\.parent\.child/)
     const nest = (levels: number): unknown => {
       let state: unknown = 0
       for (let i = 0; i < levels; i++) state = i % 2 ? [state] : { state }
       return state
     }
     // The outermost is not inside anything.
-    expect(hashState(nest(1001))).toMatch(/^[0-9a-f]{16}$/)
-    expect(() => hashState(nest(1002))).toThrow(TypeError)
-    expect(() => hashState(nest(10000))).toThrow('nested more than 1000 deep')
+    expect(hashState(nest(201))).toMatch(/^[0-9a-f]{16}$/)
+    expect(() => hashState(nest(202))).toThrow(TypeError)
+    expect(() => hashState(nest(10000))).toThrow('nested more than 200 deep')
     // The same object in two places is not inside itself.
     const shared = { hp: 1 }
     expect(hashState([shared, shared])).toBe(hashState([{ hp: 1 }, { hp: 1 }]))
