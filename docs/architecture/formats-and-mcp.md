@@ -46,7 +46,7 @@ What to rely on:
 
 - **With a shell, prefer the package.** In a repository with `node_modules`, read the guide and
   the types from the installed package, and run there whichever of iio's commands that version
-  has ([Checks and specs](checks.md#status) says which exist): they match the installed version
+  has ([The linter](linter.md#status) says which exist): they match the installed version
   exactly. Varia MCP is for an agent that has no shell, or no project yet.
 - **A tool says which version of iio it answers for.** Ask for the version the game has
   installed.

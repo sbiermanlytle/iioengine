@@ -1,14 +1,14 @@
-// `npx iioengine check` (checks/): the import reader, the layer, kind and size rules, the config
+// `npx iioengine lint` (lint/): the import reader, the layer, kind and size rules, the config
 // parser, and the command run in a temporary project as a game would run it.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { parseConfig } from '../checks/config.mjs'
-import { check, formatFinding, type Config } from '../checks/index.mjs'
-import { importFindings, kindFinding, layerOf, lineCount, sizeFinding } from '../checks/layers.mjs'
-import { cssImportsOf, importsOf } from '../checks/scan.mjs'
+import { parseConfig } from '../lint/config.mjs'
+import { lint, formatFinding, type Config } from '../lint/index.mjs'
+import { importFindings, kindFinding, layerOf, lineCount, sizeFinding } from '../lint/layers.mjs'
+import { cssImportsOf, importsOf } from '../lint/scan.mjs'
 
 const RAW = {
   layers: {
@@ -162,7 +162,7 @@ describe('the layer rule', () => {
 })
 
 describe('kinds and sizes', () => {
-  it('refuses code in a file the checks do not read', () => {
+  it('refuses code in a file the linter does not read', () => {
     for (const path of ['src/render/probe.mts', 'src/ui/panel.tsx', 'src/core/x.js', 'src/x.json', 'src/ui/panel.module.css', 'src/core/Makefile']) {
       expect(kindFinding(path, config)?.rule).toBe('files/kind')
     }
@@ -236,15 +236,15 @@ describe('the command', () => {
   afterEach(() => rmSync(project, { recursive: true, force: true }))
 
   it('passes a sound project and exits 0', () => {
-    const { code, out } = run(['check'])
+    const { code, out } = run(['lint'])
     expect(code).toBe(0)
     expect(out).toContain('3 file(s), 0 error(s), 0 warning(s)')
-    expect(check(project)).toEqual({ ok: true, findings: [], files: 3 })
+    expect(lint(project)).toEqual({ ok: true, findings: [], files: 3 })
   })
 
   it('exits 1 on a broken rule, naming the file, line, rule, reason and fix', () => {
     write('src/sim/bad.ts', `// why\nimport { draw } from '../render/draw'\nexport const again = draw\n`)
-    const { code, out } = run(['check'])
+    const { code, out } = run(['lint'])
     expect(code).toBe(1)
     expect(out).toContain(`error    src/sim/bad.ts:2: "sim" may not import from "render" ("../render/draw") [layers/import]`)
     expect(out).toContain('why: ')
@@ -255,9 +255,9 @@ describe('the command', () => {
   it('gives the same result as JSON', () => {
     write('src/sim/bad.ts', `import { draw } from '../render/draw'\nexport const again = draw\n`)
     write('src/render/panel.tsx', 'export {}\n')
-    const { code, out } = run(['check', '--json'])
+    const { code, out } = run(['lint', '--json'])
     expect(code).toBe(1)
-    const result = JSON.parse(out) as ReturnType<typeof check>
+    const result = JSON.parse(out) as ReturnType<typeof lint>
     expect(result.ok).toBe(false)
     expect(result.findings.map((found) => found.rule).sort()).toEqual(['files/kind', 'layers/import'])
     expect(result.findings.every((found) => found.why && found.fix)).toBe(true)
@@ -265,23 +265,23 @@ describe('the command', () => {
 
   it('passes with only warnings', () => {
     write('iio.config.json', JSON.stringify({ layers: { sim: {}, render: { imports: ['sim'] } }, sizes: { warn: 1, max: 50 } }))
-    const { code, out } = run(['check'])
+    const { code, out } = run(['lint'])
     expect(code).toBe(0)
     expect(out).toContain('warning  src/main.ts: 2 lines, over 1; the limit is 50 [sizes/warn]')
   })
 
   it('reports a missing or broken config, and a root that is not there', () => {
     rmSync(join(project, 'iio.config.json'))
-    expect(run(['check']).code).toBe(1)
-    expect(check(project).findings[0]?.rule).toBe('config')
+    expect(run(['lint']).code).toBe(1)
+    expect(lint(project).findings[0]?.rule).toBe('config')
     write('iio.config.json', '{ not json')
-    expect(check(project).findings[0]?.message).toContain('not valid JSON')
+    expect(lint(project).findings[0]?.message).toContain('not valid JSON')
     write('iio.config.json', JSON.stringify({ root: 'source', layers: { sim: {} } }))
-    expect(check(project).findings[0]?.message).toContain('"source", which is not a folder')
+    expect(lint(project).findings[0]?.message).toContain('"source", which is not a folder')
   })
 
   it('refuses an option it does not know', () => {
-    const { code, out } = run(['check', '--fix'])
+    const { code, out } = run(['lint', '--fix'])
     expect(code).toBe(1)
     expect(out).toContain('unknown option --fix')
   })

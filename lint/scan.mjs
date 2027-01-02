@@ -1,5 +1,5 @@
 // Reads what a TypeScript or CSS file imports, from its text. Plain Node, no dependencies, so
-// `npx iioengine check` runs in any game whatever compiler it uses.
+// `npx iioengine lint` runs in any game whatever compiler it uses.
 //
 // The TypeScript reader splits the source into tokens (skipping comments, and keeping strings,
 // templates and regular expressions whole), then recognises the forms an import can take. It reads

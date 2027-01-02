@@ -1,5 +1,5 @@
-// `npx iioengine check`: runs every check on the project in a folder and reports what it finds.
-// Plain Node, no dependencies. bin/iioengine.mjs calls `runCheckCommand`; tests call `check`.
+// `npx iioengine lint`: runs every check on the project in a folder and reports what it finds.
+// Plain Node, no dependencies. bin/iioengine.mjs calls `runLintCommand`; tests call `check`.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONFIG_FILE, loadConfig } from './config.mjs'
@@ -25,7 +25,7 @@ export function listFiles(base, dir) {
  * is an error; `files` is how many files were read. A missing or broken config is one finding of
  * rule `config`.
  */
-export function check(dir) {
+export function lint(dir) {
   const loaded = loadConfig(dir)
   if (!loaded.config) {
     const findings = loaded.errors.map((message) => ({
@@ -34,7 +34,7 @@ export function check(dir) {
       file: CONFIG_FILE,
       message,
       why: 'The checks read the layout of the source from this file.',
-      fix: `Write ${CONFIG_FILE} in the project's root; docs/architecture/checks.md describes it.`,
+      fix: `Write ${CONFIG_FILE} in the project's root; docs/architecture/linter.md describes it.`,
     }))
     return { ok: false, findings, files: 0 }
   }
@@ -68,14 +68,14 @@ export function formatFinding(item) {
  * Runs the `check` command for the project in `cwd` with the command's own arguments (`--json`).
  * Returns the exit code: 0 when nothing is an error, 1 otherwise.
  */
-export function runCheckCommand(args, cwd, out = console) {
+export function runLintCommand(args, cwd, out = console) {
   const json = args.includes('--json')
   const unknown = args.filter((arg) => arg !== '--json')
   if (unknown.length > 0) {
-    out.error(`iioengine check: unknown option ${unknown.join(' ')}. Options: --json`)
+    out.error(`iioengine lint: unknown option ${unknown.join(' ')}. Options: --json`)
     return 1
   }
-  const result = check(cwd)
+  const result = lint(cwd)
   if (json) {
     out.log(JSON.stringify(result, null, 2))
     return result.ok ? 0 : 1
@@ -91,6 +91,6 @@ export function runCheckCommand(args, cwd, out = console) {
     }
   }
   const errors = result.findings.filter((item) => item.severity === 'error').length
-  out.log(`iioengine check: ${result.files} file(s), ${errors} error(s), ${result.findings.length - errors} warning(s)`)
+  out.log(`iioengine lint: ${result.files} file(s), ${errors} error(s), ${result.findings.length - errors} warning(s)`)
   return result.ok ? 0 : 1
 }

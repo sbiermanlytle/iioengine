@@ -20,7 +20,7 @@ iio (which game state model to use, the kernel, checks, the test kit, formats) i
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
 | `docs/` | The docs site, docs.iioengine.com (VitePress guide pages, `.vitepress/`, TypeDoc's config; a workspace of its own), including the spec for agents building games in `docs/architecture/`; plus the rules for changing the engine in `docs/dev-guides/` and the dated records in `docs/dev-logs/` (the design as first written, plans), which the site leaves out and nothing links to |
-| `bin/`, `checks/` | The `iioengine` command a game runs (`agents`, `check`) and the checks behind `check`: plain Node `.mjs` with `.d.mts` types beside them, shipped in the package |
+| `bin/`, `lint/` | The `iioengine` command a game runs (`agents`, `lint`) and the linter behind `lint`: plain Node `.mjs` with `.d.mts` types beside them, shipped in the package |
 | `scripts/` | `test-package.mjs`, `lint-package.mjs`, and `release.mjs` (the npm publish the release workflow runs) |
 | `archived-v1/` | iio 1, kept as it was. Never edit it |
 

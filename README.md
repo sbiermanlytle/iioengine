@@ -222,9 +222,9 @@ this line to your `AGENTS.md` (or `CLAUDE.md`) by hand:
 This game uses iio Engine: read `node_modules/iioengine/GUIDE.md` before writing game code.
 ```
 
-A game with layers of its own can hold them to their rules with `npx iioengine check`, which reads
+A game with layers of its own can hold them to their rules with `npx iioengine lint`, which reads
 the layer table and size limits from an `iio.config.json` in the game's root and exits 1 when a
-folder imports one it may not. [Checks and specs](https://docs.iioengine.com/architecture/checks)
+folder imports one it may not. [The linter](https://docs.iioengine.com/architecture/linter)
 describes the file and what each check holds.
 
 ## Developing
