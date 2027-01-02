@@ -1,8 +1,12 @@
-# The test kit
+# iio Engine Test Kit
 
 Part of [Architecture](index.md).
 
-The test kit is how you show a change works without a person looking: it steps a game with no browser, hashes its state, replays a session and times it. A claim that a game still plays, still gives the same result, or is no slower comes with a test kit result. [The linter](linter.md) is the other tool: it reads the code without running it.
+The test kit provides a standardized way to verify game behavior and performance through automated tests. Coding agents can use it to run a game without a browser, hash its state, replay recorded sessions, and measure performance.
+
+Claims that a game remains playable, produces consistent results, or maintains its performance must be supported by test kit results.
+
+[The linter](linter.md) complements the test kit by analyzing the source code without executing it. The linter verifies rules that can be checked statically, while the test kit verifies behavior and performance at runtime.
 
 ## The tools
 
@@ -60,31 +64,29 @@ console.table(perfAblate({ parts: ['shadows', 'roads'], skip: (part, off) => (re
 
 ## Reference scenes
 
-A game names a few fixed, seeded scenes: its largest map at its widest zoom, a busy fight, an
-empty start. Every measurement is taken on one of them, so two figures can be compared.
+Each game defines a small set of fixed, seeded reference scenes that represent different workloads. Examples include the largest map at its widest zoom level, a busy combat scenario, and an empty starting scene.
 
-## Reading the figures
+All performance measurements use these reference scenes so that results remain comparable across changes.
 
-- **`run` and `ablate` time the drawing calls.** A browser that rasterises on the GPU does part of
-  the work after they return. They compare code with code; `live` says what a player sees.
-- **Know the noise.** Run the same build twice. A difference smaller than the gap between those
-  two runs means nothing without more frames.
-- **Parts do not add up.** Switching off one part takes with it whatever is drawn only as part of
-  it.
-- **Compare only like with like**: the same machine, browser, window size and pixel ratio.
-- **`live` needs the page visible and in front**, or the browser throttles it.
+## Interpreting performance results
 
-## What goes in a pull request
+- **Distinguish drawing time from frame rate.** The `run` and `ablate` tools measure the time spent executing drawing calls. When the browser uses GPU-accelerated rendering, some work may continue after these calls return. Use these tools to compare implementations and use `live` to measure the frame rate experienced by players.
+- **Account for measurement noise.** Run the same build twice to estimate normal variation. If the difference between two builds falls within that variation, collect more frames before drawing a conclusion.
+- **Account for dependencies between rendering components.** Disabling a component may also disable work that depends on it. The individual costs reported by `ablate` therefore may not add up to the total frame cost.
+- **Keep test conditions consistent.** Compare results from the same machine, browser, window size, and device pixel ratio.
+- **Keep the browser page visible and in the foreground.** Browsers may throttle rendering for background or hidden pages, which can invalidate `live` measurements.
 
-- A change to game rules: the state hash before and after on the determinism script, and whether
-  the change was meant to alter it.
-- A change that claims a speed-up or adds something drawn every frame: before and after figures on
-  a reference scene, added to the game's perf log.
-- A change to drawing: an image of the frame, and what was and was not checked by eye.
+## Pull request requirements
+
+Include the following evidence in a pull request, depending on the type of change:
+
+- **Game rules:** Include the state hashes before and after the change, using the same determinism script. State whether the change was expected to alter the resulting game state.
+- **Performance and per-frame rendering:** Include before-and-after performance measurements from a reference scene when claiming a performance improvement or introducing work that runs every frame. Record the results in the game's performance log.
+- **Visual output:** Include a rendered image of the affected frame. Document which aspects of the visual output were inspected and which were not.
 
 ## Status
 
-True today: everything in the table above not marked "to come". The iio game state model's `Scene` steps
+Available today: everything in the table above not marked "to come". The iio game state model's `Scene` steps
 without a browser (`scene.step(dt)`), so a game that uses it can run headless in a test too.
 
 To come: the input script, which waits on the input actions module; render to image, which needs
