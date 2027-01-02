@@ -10,12 +10,12 @@ iio 2 is a 2D game engine for the browser in TypeScript: one entity model drawn 
 projection (top-down, three-quarter, side-scroller, isometric, or a pseudo-3D road), with
 collisions, input, assets and a Canvas 2D renderer, published to npm as `iioengine`. Optional Box2D
 physics is the second entry point, `iioengine/box2d`. How a game is built on
-iio (which top to use, the kernel, checks, the harness, formats) is the spec in
+iio (which game state model to use, the kernel, checks, the harness, formats) is the spec in
 [`docs/architecture/`](docs/architecture/index.md), written for agents building games.
 
 | Path | What is there |
 |---|---|
-| `src/` | The engine, in layers that `iio.config.json` lists and `npm run check` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the entity top: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), and `index.ts` (the public API) |
+| `src/` | The engine, in layers that `iio.config.json` lists and `npm run check` holds: `kernel/` (pure: maths, `Clock`, projections, `Camera`, collision tests; runs with no browser), `browser/` (sprites, the renderer, input, assets, `Loop`), `entity/` (the iio game state model: Game, Scene, Entity, behaviours, `CollisionSystem`, tilemaps), and `index.ts` (the public API) |
 | `src/box2d/` | `iioengine/box2d`, the only code that knows about Box2D |
 | `tests/` | Vitest, in Node; DOM tests under happy-dom; Box2D tests against the real `box2d3-wasm` |
 | `demos/` | One folder per demo (`demo.ts`, a mountable module, plus `index.html` and `main.ts`), listed in `demos/catalog.json` |
