@@ -40,7 +40,7 @@ entities mirroring its state: every thing would be stored twice and copied each 
 kernel modules directly.
 
 One mix is sound, for a small game that needs the first two reasons and not the last two: **its
-own pure state and tick, with iio's scene as the picture.** The rules live in the game's
+own pure state and tick, with iio Engine's scene as the picture.** The rules live in the game's
 state and are changed only by commands; entities are made from that state to show it, and
 `Game` supplies input, the camera and drawing. The rule that keeps it sound: no game rule ever
 reads an entity. The game's tick runs inside the scene's update, once per fixed step, and moves
@@ -52,7 +52,7 @@ copying, which is why it stops at a small game.
 - **The iio game state model** gives up control of state and of the frame. Its cost grows with the number of
   entities, whatever they are.
 - **A template** gives up everything but the art and the settings.
-- **A custom game state model** gives up iio's ready-made behaviours, collision rules and draw
+- **A custom game state model** gives up iio Engine's ready-made behaviours, collision rules and draw
   order. The game writes its own, and they fit it exactly.
 
 ## Status

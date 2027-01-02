@@ -1,7 +1,7 @@
 # Quick start
 
 Build a small scene: a player you walk with the keys among spinning coins, with a camera that
-follows. Along the way you meet the five things nearly every iio game uses: `iio.start`, a
+follows. Along the way you meet the five things nearly every iio Engine game uses: `iio.start`, a
 projection, entities, behaviours and input actions.
 
 The scene is drawn top-down; the [top-down guide](../guide/top-down) says more about that view.
@@ -38,7 +38,7 @@ state, so one is never shared.
 
 The player's `onUpdate` runs every update. It reads the actions held down and sets the velocity:
 `normalize()` keeps diagonals as fast as straight lines, and `scale(5)` makes it 5 units a second.
-iio moves the entity by its velocity. `game.canvas.focus()` sends the keys to this game.
+iio Engine moves the entity by its velocity. `game.canvas.focus()` sends the keys to this game.
 
 <<< ./quick-start/step-3.ts
 
