@@ -1,5 +1,6 @@
 // The rules, run with no browser. `npm run check` runs these after the linter.
 import { checkDeterminism, hashState, replay, runHeadless, type Recording } from 'iioengine/testkit'
+import { hexNeighbor } from 'iioengine/kernel'
 import { describe, expect, it } from 'vitest'
 import { issue, type Command } from '../src/sim/commands'
 import { createGame, MAX_LEVEL } from '../src/sim/state'
@@ -60,6 +61,23 @@ describe('the simulation', () => {
     expect(step(state).map((event) => event.kind)).toEqual(['commandRefused', 'commandRefused', 'commandRefused', 'commandRefused'])
     expect(state.level[0]).toBe(0)
     expect(state.level[1]).toBe(MAX_LEVEL)
+  })
+
+  it('lets the tide in from any of the six sides of a tile, and from nowhere else', () => {
+    // Column 1 is odd and column 2 even, whose neighbours lie in different rows.
+    for (const [col, row] of [[1, 1], [2, 2]] as const) {
+      const taken = Array.from({ length: 20 }, (_, sea) => {
+        const state = createGame(1, 5, 4)
+        const tile = row * 5 + col
+        if (sea === tile) return false
+        // All high land but one low tile and one of sea, run until the tide has tried every tile.
+        state.level = state.level.map((_level, i) => (i === tile ? 1 : i === sea ? 0 : 3))
+        runHeadless({ state, step, ticks: TIDE_TICKS * 300 })
+        return state.level[tile] === 0
+      })
+      const sides = Array.from({ length: 6 }, (_, dir) => hexNeighbor(col, row, dir)).map(([c, r]) => r * 5 + c)
+      expect(taken.flatMap((was, sea) => (was ? [sea] : []))).toEqual(sides.sort((a, b) => a - b))
+    }
   })
 
   it('lets the tide take low land beside the sea, never anything else', () => {
