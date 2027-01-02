@@ -90,8 +90,8 @@ All notable changes to iio Engine are listed here, newest first. The format is b
 - The Tic-Tac-Toe demo takes clicks with `game.onClick` on its nine squares, as its tutorial
   teaches, instead of finding the square under the pointer itself.
 - **An architecture spec** on the docs site, for agents building games: which game state model to build on (the
-  entity API, a template, or an engine of the game's own), the kernel, checks, the test kit,
-  formats and MCP, and private layers. It describes iio as designed; each page's Status section
+  iio game state model, a template, or a custom game state model), the kernel, the linter, the test
+  kit, formats and MCP, and private layers. It describes iio as designed; each page's Status section
   says what exists today and what is to come.
 - The Markdown copies of the docs' pages, which agents read from `/llms.txt`, link to each other
   correctly: a folder's index page (`/architecture.md`, `/tutorials.md`) had relative links that
