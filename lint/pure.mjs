@@ -14,7 +14,8 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, parse, relative, resolve, sep } from 'node:path'
 import { mayHoldJsx, readsImports } from './layers.mjs'
-import { importsOf, isMethod, openedBy, startsMember, tokens } from './scan.mjs'
+import { isKey, takesApart } from './members.mjs'
+import { importsOf, openedBy, tokens } from './scan.mjs'
 
 /** What each rule is for and the plain way to satisfy it, by rule id. */
 export const RULES = {
@@ -88,18 +89,6 @@ const DESCRIPTOR_MEMBER = /^getOwnPropertyDescriptors?$/
 const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
 
 /**
- * Whether the word at `i` is the name of a property, a field or a method: `{ Date: 1 }`, `readonly
- * Date?: number` or `Date() {}`. In `x ? Date : y` and `x ? new Date : y` it is a value.
- */
-function isKey(list, i) {
-  // `#Date` is a name of the class's own.
-  if (is(list[i - 1], 'punct', '#')) return true
-  if (is(list[i + 1], 'punct', '(')) return isMethod(list, i)
-  const optional = is(list[i + 1], 'punct', '?') ? 1 : 0
-  return is(list[i + 1 + optional], 'punct', ':') && !is(list[i - 1], 'punct', '*') && startsMember(list, i)
-}
-
-/**
  * Findings for the names of the language a pure file may not use. `path` is a `.ts` file in a pure
  * layer. A name is read where it is written: `o.Date` and `{ Date: 1 }` are a property's name and
  * pass; a local variable that happens to be called `Date` is refused.
@@ -127,7 +116,8 @@ export function nameFindings(path, source) {
     } else if (token.text === 'constructor') {
       // A class declares `constructor(`; read as a member or taken apart, as in `{ constructor }` or
       // `{ constructor: a }`, it reaches `Date` and `Function`.
-      const apart = is(next, 'punct', ':') || ([',', '}', '='].includes(next?.text) && (is(prev, 'punct', '{') || is(prev, 'punct', ',')) && is(list[openedBy(list, i)], 'punct', '{'))
+      const open = openedBy(list, i)
+      const apart = [':', ',', '}', '='].includes(next?.text) && (is(prev, 'punct', '{') || is(prev, 'punct', ',')) && is(list[open], 'punct', '{') && takesApart(list, open)
       if (member || apart) out.push(finding('pure/reach', path, '`constructor` reaches `Date` and `Function` without naming them', token.line))
     } else if (member || key) {
       continue
