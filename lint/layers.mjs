@@ -4,7 +4,7 @@
 // The rules read the plain ways of importing and refuse the rest. What they leave unread on
 // purpose is listed in docs/architecture/linter.md.
 import { posix } from 'node:path'
-import { cssImportsOf, importsOf } from './scan.mjs'
+import { cssImportsOf, importsOf, LINE_END } from './scan.mjs'
 
 /** A file whose imports the linter reads as code. */
 const CODE_FILE = /\.([cm]?[jt]s|[jt]sx)$/
@@ -170,7 +170,8 @@ export function kindFinding(path, config) {
 /** Lines of `source`, as an editor counts them. */
 export function lineCount(source) {
   if (source === '') return 0
-  return source.split('\n').length - (source.endsWith('\n') ? 1 : 0)
+  const lines = source.replace(LINE_END, '\n').split('\n')
+  return lines.length - (lines[lines.length - 1] === '' ? 1 : 0)
 }
 
 /** A finding for the length of a file, or null. A file that is not text has no lines to count. */
