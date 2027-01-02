@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { mayHoldJsx, readsImports } from './layers.mjs'
-import { importsOf, tokens } from './scan.mjs'
+import { EXPRESSION_AFTER_WORD, importsOf, tokens } from './scan.mjs'
 
 /** What each rule is for and the plain way to satisfy it, by rule id. */
 export const RULES = {
@@ -33,6 +33,10 @@ export const RULES = {
   'pure/reference': {
     why: 'A `/// <reference>` brings in names the pure layers may not use, whatever the compiler options say.',
     fix: 'Remove the directive.',
+  },
+  'pure/unchecked': {
+    why: 'The comment hides the compiler\'s errors, and with them any name of the browser.',
+    fix: 'Remove the comment and give the code the types it needs.',
   },
   'pure/compiler': {
     why: 'The pure layers are checked with the game\'s own TypeScript compiler.',
@@ -83,6 +87,20 @@ const DESCRIPTOR_MEMBER = /^getOwnPropertyDescriptors?$/
 
 const is = (token, kind, text) => token !== undefined && token.kind === kind && token.text === text
 
+/** Words that may stand before the name of a field, as in `readonly Date: number`. */
+const FIELD_MODIFIER = new Set(['readonly', 'static', 'public', 'protected', 'private', 'override', 'abstract', 'declare', 'accessor'])
+
+/**
+ * Whether the name at `i`, with a `:` after it, is that of a property or a field: `{ Date: 1 }` or
+ * `readonly Date: number`. In `x ? Date : y` and `x ? new Date : y` it is a value.
+ */
+function isKey(list, i) {
+  const prev = list[i - 1]
+  if (!is(list[i + 1], 'punct', ':')) return false
+  if (prev?.kind === 'word') return FIELD_MODIFIER.has(prev.text) || (prev.line < list[i].line && !EXPRESSION_AFTER_WORD.has(prev.text))
+  return is(prev, 'punct', '{') || is(prev, 'punct', ',') || is(prev, 'punct', ';')
+}
+
 /**
  * Findings for the names of the language a pure file may not use. `path` is a `.ts` file in a pure
  * layer. A name is read where it is written: `o.Date` and `{ Date: 1 }` are a property's name and
@@ -103,8 +121,7 @@ export function nameFindings(path, source) {
     }
     if (token.kind !== 'word') continue
     const member = is(prev, 'punct', '.')
-    // `{ Date: 1 }` and `Date: number` in a type name a property; `x ? Date : y` does not.
-    const key = is(next, 'punct', ':') && (is(prev, 'punct', '{') || is(prev, 'punct', ',') || is(prev, 'punct', ';') || prev?.kind === 'word')
+    const key = isKey(list, i)
     if (LOCALE_MEMBER.test(token.text)) {
       out.push(finding('pure/locale', path, `\`${token.text}\` formats by the machine's language`, token.line))
     } else if (DESCRIPTOR_MEMBER.test(token.text)) {
@@ -134,6 +151,21 @@ export function referenceFindings(path, source) {
   const out = []
   tokens(source, (text, line) => {
     if (/^\/\/\/\s*<reference\b/.test(text)) out.push(finding('pure/reference', path, 'a /// <reference> directive', line))
+  }, mayHoldJsx(path))
+  return out
+}
+
+/**
+ * Findings for the comments that stop the compiler's errors in a pure file, `@ts-nocheck`,
+ * `@ts-ignore` and `@ts-expect-error`. The compiler reads one at the start of a line of a comment.
+ */
+export function uncheckedFindings(path, source) {
+  const out = []
+  tokens(source, (text, line) => {
+    for (const [at, row] of text.split('\n').entries()) {
+      const name = /^[\s/*]*@(ts-nocheck|ts-ignore|ts-expect-error)\b/.exec(row)?.[1]
+      if (name) out.push(finding('pure/unchecked', path, `\`@${name}\` hides the compiler's errors`, line + at))
+    }
   }, mayHoldJsx(path))
   return out
 }
@@ -183,10 +215,20 @@ export function declareFindings(path, source) {
   return out
 }
 
-/** The path of the game's TypeScript compiler, or null when it is not installed. */
+/**
+ * The path of the game's TypeScript compiler, or null when it is not installed. Looked for in
+ * `dir` and then in each folder above it, as Node finds a package, so a game inside a larger
+ * repository uses that repository's compiler.
+ */
 export function findCompiler(dir) {
-  const tsc = join(dir, 'node_modules', 'typescript', 'bin', 'tsc')
-  return existsSync(tsc) ? tsc : null
+  let at = resolve(dir)
+  for (;;) {
+    const tsc = join(at, 'node_modules', 'typescript', 'bin', 'tsc')
+    if (existsSync(tsc)) return tsc
+    const up = dirname(at)
+    if (up === at) return null
+    at = up
+  }
 }
 
 /** Words that declare a value, not only a type. */
@@ -246,28 +288,37 @@ function resolvedConfig(tsc, path) {
   }
 }
 
+/** The configs that the one at `path` leads to through `references`, itself first, each with the files it holds. */
+function projectsFrom(tsc, path, seen = new Set()) {
+  if (seen.has(path) || !existsSync(path)) return []
+  seen.add(path)
+  const config = resolvedConfig(tsc, path)
+  const held = new Set((config?.files ?? []).map((file) => resolve(dirname(path), file)))
+  const next = (config?.references ?? []).flatMap((reference) => {
+    const to = resolve(dirname(path), reference.path)
+    return projectsFrom(tsc, existsSync(to) && statSync(to).isDirectory() ? join(to, 'tsconfig.json') : to, seen)
+  })
+  return [{ path, held }, ...next]
+}
+
 /**
- * The config whose options the game compiles `files` (full paths) with, or null when it has none:
- * its tsconfig.json or, when that only points at other projects as Vite lays one out, the one of
- * those that holds the most of them.
+ * `files` (full paths) by the config whose options the game compiles them with, as `{ base, files }`;
+ * `base` is null when the game has none. It is the game's tsconfig.json or, when that points at other
+ * projects as Vite lays one out, the one of those that holds the file: of several, the one that
+ * holds the most of `files`. A file that none holds goes with the most.
  */
-function configFor(tsc, root, files) {
+function groupsOf(tsc, root, files) {
   const base = join(root, 'tsconfig.json')
-  if (!existsSync(base)) return null
-  if (!readFileSync(base, 'utf8').includes('"references"')) return base
-  const wanted = new Set(files)
-  const held = (path, config) => (config?.files ?? []).filter((file) => wanted.has(resolve(dirname(path), file))).length
-  const solution = resolvedConfig(tsc, base)
-  let best = base
-  let most = held(base, solution)
-  for (const reference of solution?.references ?? []) {
-    let path = resolve(root, reference.path)
-    if (existsSync(path) && statSync(path).isDirectory()) path = join(path, 'tsconfig.json')
-    if (!existsSync(path)) continue
-    const count = held(path, resolvedConfig(tsc, path))
-    if (count > most) [best, most] = [path, count]
+  if (!existsSync(base)) return [{ base: null, files }]
+  if (!readFileSync(base, 'utf8').includes('"references"')) return [{ base, files }]
+  const projects = projectsFrom(tsc, base).map((project) => ({ ...project, count: files.filter((file) => project.held.has(file)).length }))
+  projects.sort((a, b) => b.count - a.count)
+  const groups = new Map()
+  for (const file of files) {
+    const { path } = projects.find((project) => project.held.has(file)) ?? projects[0]
+    groups.set(path, [...(groups.get(path) ?? []), file])
   }
-  return best
+  return [...groups].map(([path, held]) => ({ base: path, files: held }))
 }
 
 /** Options of the game's own that stop the check, or cannot stand beside the ones it sets. */
@@ -301,17 +352,32 @@ function overrides(tsc) {
 /**
  * Type errors in `files` (paths from `dir`, in pure layers), and in what they import, when there
  * is no browser: the game's compiler options, but only the language's library and no ambient
- * types. Runs the game's own `tsc`, so it works with whatever version the game uses.
+ * types. Runs the game's own `tsc`, so it works with whatever version the game uses; once for each
+ * of the game's projects that holds some of them.
  */
 export function browserFindings(dir, files, config) {
   if (files.length === 0) return []
   const tsc = findCompiler(dir)
   if (!tsc) return [finding('pure/compiler', 'package.json', 'TypeScript is not installed here, so the pure layers were not type-checked')]
   const root = resolve(dir)
-  const work = join(root, 'node_modules', '.cache', 'iioengine')
+  // Beside the compiler that will read it, so a game with no node_modules of its own gets none.
+  const work = join(dirname(dirname(dirname(tsc))), '.cache', 'iioengine')
+  const groups = groupsOf(tsc, root, files.map((file) => join(root, file)))
+  const out = new Map()
+  for (const group of groups) {
+    // A file another project holds is read here when one of these imports it, and checked there.
+    const elsewhere = new Set(groups.filter((other) => other !== group).flatMap((other) => other.files.map((file) => relative(root, file).split(sep).join('/'))))
+    for (const item of projectFindings(tsc, root, work, group, config)) {
+      // A package read for two projects is said once.
+      if (!elsewhere.has(item.file)) out.set(`${item.rule} ${item.file} ${item.line} ${item.message}`, item)
+    }
+  }
+  return [...out.values()]
+}
+
+/** The findings of one run of the compiler, over the files of one of `groupsOf`. */
+function projectFindings(tsc, root, work, { base, files }, config) {
   const project = join(work, `tsconfig.pure.${process.pid}.json`)
-  const sources = files.map((file) => join(root, file))
-  const base = configFor(tsc, root, sources)
   // The compiler passes over JavaScript unless it is asked to check it.
   const script = files.some((file) => /\.([cm]?js|jsx)$/.test(file)) ? { allowJs: true, checkJs: true, noImplicitAny: false } : {}
   mkdirSync(work, { recursive: true })
@@ -321,7 +387,7 @@ export function browserFindings(dir, files, config) {
       ...(base ? { extends: base } : {}),
       compilerOptions: { ...overrides(tsc), lib: [config.pureLib], types: [], ...script },
       include: [],
-      files: sources,
+      files,
     }),
   )
   let run
