@@ -1,4 +1,7 @@
 import type { Perf, PerfSnapshot } from './perf.js'
+import { refusePromise } from './refusePromise.js'
+
+const TIMED = 'what it does after its first `await` would not be timed'
 
 /** Options for `perfRun()`. */
 export interface PerfRunOptions<S extends string> {
@@ -7,6 +10,7 @@ export interface PerfRunOptions<S extends string> {
   /**
    * Draws one frame. `frame` counts from 0 through the warm-up and the timed frames. Draw a fixed,
    * seeded scene and move only what must move between frames, so two runs draw the same frames.
+   * Not async.
    */
   readonly draw: (frame: number) => void
   /** Frames to time, a whole number from 1. Defaults to 120. */
@@ -22,8 +26,8 @@ export interface PerfRunOptions<S extends string> {
  *
  * Whether the frames draw or one throws, `perf` is left as it was found (enabled or not) with its
  * records cleared. Throws a `RangeError`, drawing nothing, for a `frames` or `warmup` it cannot run,
- * and an `Error` if `draw` did not time exactly one frame on `perf` each time it was called: the
- * figures would leave frames out.
+ * and an `Error` if `draw` did not time exactly one frame on `perf` each time it was called, or
+ * returned a promise: the figures would leave work out.
  */
 export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnapshot<S> {
   const { perf, draw } = options
@@ -40,19 +44,21 @@ export function perfRun<S extends string>(options: PerfRunOptions<S>): PerfSnaps
         // Room for one more than asked for, so that too many frames show as well as too few.
         perf.reset(frames + 1)
       }
-      draw(i)
+      refusePromise(draw(i), '`draw`', TIMED)
+      // Checked after each: a frame timed twice would make up for one not timed at all.
+      const timed = perf.frames - (i - warmup)
+      if (i >= warmup && timed !== 1) {
+        throw new Error(`iio: perfRun's frame ${i} was ${timed < 1 ? 'not timed' : 'timed more than once'}; \`draw\` must call begin() and end() once each time, on the \`perf\` it was given`)
+      }
     }
-    const result = perf.snapshot()
-    if (result.frames !== frames) {
-      const timed = result.frames > frames ? `more than ${frames}` : `${result.frames}`
-      throw new Error(`iio: perfRun drew ${frames} frame(s) and ${timed} were timed; \`draw\` must call begin() and end() once each time, on the \`perf\` it was given`)
-    }
-    return result
+    return perf.snapshot()
   } finally {
     perf.enabled = wasEnabled
     perf.reset()
   }
 }
+
+const SWITCHED = 'the part must be switched before the frame is timed'
 
 /** One line of `perfAblate()`'s result. */
 export interface AblationRow<P extends string = string> {
@@ -68,7 +74,7 @@ export interface AblationRow<P extends string = string> {
 export interface PerfAblateOptions<P extends string> {
   /** The parts of the frame that can be switched off. */
   readonly parts: readonly P[]
-  /** Switches a part off (`true`) or back on. */
+  /** Switches a part off (`true`) or back on, at once: not async. */
   readonly skip: (part: P, off: boolean) => void
   /** Times the frame as it now stands, returning mean milliseconds; usually a `perfRun` and its `mean`. */
   readonly run: () => number
@@ -76,7 +82,8 @@ export interface PerfAblateOptions<P extends string> {
 
 /**
  * Times the frame whole, then with each part switched off in turn, to show what each costs. Every
- * part is switched back on, even when a run throws.
+ * part is switched back on, even when a run throws. Throws an `Error` if `skip` returns a promise,
+ * since the part would still be on while it was timed.
  *
  * The parts do not add up: switching one off takes with it whatever is drawn only as part of it,
  * and the browser batches work differently without it.
@@ -85,12 +92,12 @@ export function perfAblate<P extends string>(options: PerfAblateOptions<P>): Abl
   const base = options.run()
   const rows: AblationRow<P>[] = [{ skipped: 'nothing', meanMs: base, savedMs: 0 }]
   for (const part of options.parts) {
-    options.skip(part, true)
     let mean: number
     try {
+      refusePromise(options.skip(part, true), '`skip`', SWITCHED)
       mean = options.run()
     } finally {
-      options.skip(part, false)
+      refusePromise(options.skip(part, false), '`skip`', SWITCHED)
     }
     rows.push({ skipped: part, meanMs: mean, savedMs: base - mean })
   }

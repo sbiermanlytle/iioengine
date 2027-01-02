@@ -1,5 +1,8 @@
 import { hashState } from '../kernel/hash.js'
 import { checkCommand, copyCommand } from './copyCommand.js'
+import { refusePromise } from './refusePromise.js'
+
+const RULES = 'the rules of a game run to the end of each tick at once'
 
 /** One command of a script: issued just before tick number `tick` runs, counting from 0. */
 export interface ScriptedCommand<C> {
@@ -18,7 +21,8 @@ export interface HeadlessOptions<S, C = never> {
   /**
    * Commands to issue on the way, in any order; those for the same tick keep their order here. They
    * are plain data, as `hashState` reads it: the game is handed a copy of each, so nothing it does to
-   * one changes the script.
+   * one changes the script. The copy leaves out a field added to a typed array, which `hashState`
+   * does not look for either, and a buffer that can be resized is copied at the size it has.
    */
   readonly script?: readonly ScriptedCommand<C>[]
   /** Hands a command to the game, as the page would; required when there is a `script`. */
@@ -72,20 +76,11 @@ export function runHeadless<S, C = never>(options: HeadlessOptions<S, C>): Headl
   const checkpoints: [number, string][] = []
   for (let tick = 0; tick < ticks; tick++) {
     const due = byTick.get(tick)
-    if (due && issue) for (const command of due) refusePromise(issue(state, copyCommand(command)), 'issue')
-    refusePromise(step(state), 'step')
+    if (due && issue) for (const command of due) refusePromise(issue(state, copyCommand(command)), '`issue`', RULES)
+    refusePromise(step(state), '`step`', RULES)
     if (every !== undefined && (tick + 1) % every === 0) checkpoints.push([tick + 1, hashState(select(state))])
   }
   return { ticks, hash: hashState(select(state)), checkpoints }
-}
-
-/** Throws if `result` is a promise, which TypeScript lets a function typed to return `void` give back. */
-function refusePromise(result: unknown, name: string): void {
-  if (typeof result === 'object' && result !== null && 'then' in result && typeof result.then === 'function') {
-    // Nobody will wait for it: if it fails later, that must not end the process that caught the error below.
-    void Promise.resolve(result).catch(() => undefined)
-    throw new Error(`iio: \`${name}\` returned a promise; the rules of a game run to the end of each tick at once`)
-  }
 }
 
 /** A run that was recorded, to be played again later: how it started, what was issued, and how it ended. */

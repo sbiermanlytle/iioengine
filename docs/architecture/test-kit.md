@@ -50,8 +50,9 @@ console.log(runHeadless({ state: createGameState(1), step, issue, script, ticks:
 `hashEvery: 1` compares the runs at every tick. Without it only their ends are compared, so runs that
 part and come together again pass.
 
-A scripted command is plain data too, and the game is handed a copy of it. `step` and `issue` are
-not async.
+A scripted command is plain data too, and the game is handed a copy of it. The copy leaves
+out fields added to a typed array and makes a resizable buffer a fixed one. `step`, `issue`, and the
+`draw` and `skip` of the perf tools below are not async.
 
 `hashState` reads plain data only and throws on anything else, naming where it is. Pass `select`
 to hash the part of the state that is the rules' and leave out what is not.
